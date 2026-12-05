@@ -168,6 +168,11 @@ import {
   FirestoreCacheStatus,
   FIRESTORE_INACTIVITY_THRESHOLD_DAYS
 } from './services/firestoreCacheManager';
+import {
+  buildCourseLessonQueue,
+  getLessonCompletionReward,
+  wordsToTokens
+} from './services/courseLessonService';
 
 // --- CHESS UTILS & TYPES ---
 type ChessColor = 'w' | 'b';
@@ -4629,7 +4634,20 @@ function App() {
       }
     }
 
+    const mathQueue = buildCourseLessonQueue({
+      course: currentCourse,
+      exerciseType: 'translation',
+      difficulty: difficulty,
+      userLanguage: user.language
+    });
+    setLessonSessionQueue(mathQueue);
+    setLessonSessionIndex(0);
+    setLessonSessionFinished(false);
+    setLessonCorrectAnswers(0);
+
     const ex = generateMathExercise(grade, topic, difficulty);
+    const finalQueue = [ex, ...mathQueue.slice(1)];
+    setLessonSessionQueue(finalQueue);
     setCurrentExercise(ex);
     setAvailableTokens((ex.wordBank || []).map(w => ({ id: crypto.randomUUID(), text: w })));
     setSelectedWordIds([]);
@@ -5355,6 +5373,10 @@ const getTodayChallenge = () => {
     }
   };
   const [currentExercise, setCurrentExercise] = useState<Exercise | null>(null);
+  const [lessonSessionQueue, setLessonSessionQueue] = useState<Exercise[]>([]);
+  const [lessonSessionIndex, setLessonSessionIndex] = useState<number>(0);
+  const [lessonSessionFinished, setLessonSessionFinished] = useState<boolean>(false);
+  const [lessonCorrectAnswers, setLessonCorrectAnswers] = useState<number>(0);
   const [selectedWordIds, setSelectedWordIds] = useState<string[]>([]);
   const [availableTokens, setAvailableTokens] = useState<WordToken[]>([]);
   const [feedback, setFeedback] = useState<{ status: 'idle' | 'correct' | 'wrong', message: string }>({ status: 'idle', message: '' });
@@ -7591,13 +7613,24 @@ const getTodayChallenge = () => {
     setReadingInput("");
 
     const speechLangId = (NON_LANGUAGE_IDS.includes(currentCourse.id) || isBetaNonLanguageCourse(currentCourse.id)) ? (user.language || 'ru') : currentCourse.id;
-    const toWordTokens = (bank: any) =>
-      (Array.isArray(bank) ? bank : [])
-        .map(w => String(w ?? '').trim())
-        .filter(Boolean)
-        .map(w => ({ id: crypto.randomUUID(), text: w }));
+    const toWordTokens = (bank: any) => wordsToTokens(bank);
 
     const activeDifficulty: 'easy' | 'medium' | 'hard' = effectiveDiff;
+    
+    // Build initial robust 5-question lesson queue for current course & difficulty
+    const initialQueue = buildCourseLessonQueue({
+      course: currentCourse,
+      exerciseType: type,
+      difficulty: activeDifficulty,
+      userLanguage: user.language,
+      topicOverride: cleanedTopicOverride
+    });
+
+    setLessonSessionQueue(initialQueue);
+    setLessonSessionIndex(0);
+    setLessonSessionFinished(false);
+    setLessonCorrectAnswers(0);
+
     try {
       if (type === 'roleplay') {
         if (user.subscription !== 'max') {
@@ -7612,25 +7645,35 @@ const getTodayChallenge = () => {
         }
         setRoleplayInput("");
         const ex = await startRoleplay(currentCourse.localName, currentCourse.id, user.language, activeDifficulty);
+        const updatedQueue = [ex, ...initialQueue.slice(1)];
+        setLessonSessionQueue(updatedQueue);
         setCurrentExercise(ex);
         setRoleplayTypingNonce(n => n + 1);
         if (ex.roleplayData?.messages[0]) speakText(ex.roleplayData.messages[0].text, speechLangId, false, user.preferredVoice, user.voiceProvider);
       } else if (type === 'illusion') {
         const ex = await generateIllusion(currentCourse.localName, currentCourse.id);
+        const updatedQueue = [ex, ...initialQueue.slice(1)];
+        setLessonSessionQueue(updatedQueue);
         setCurrentExercise(ex);
         if (ex.illusionData) speakText(ex.illusionData.soundText, speechLangId, false, user.preferredVoice, user.voiceProvider);
       } else if (type === 'drawing') {
         const ex = await generateDrawing(currentCourse.localName, currentCourse.id, cleanedTopicOverride, user.language, activeDifficulty);
+        const updatedQueue = [ex, ...initialQueue.slice(1)];
+        setLessonSessionQueue(updatedQueue);
         setCurrentExercise(ex);
         setPaths([]);
         setShowTrace(true);
         if (ex.drawingData) speakText(ex.drawingData.character, speechLangId, false, user.preferredVoice, user.voiceProvider);
       } else if (type === 'ishihara') {
         const ex = await generateIshihara(currentCourse.id);
+        const updatedQueue = [ex, ...initialQueue.slice(1)];
+        setLessonSessionQueue(updatedQueue);
         setCurrentExercise(ex);
         setIshiharaInput("");
       } else if (type === 'reading') {
         const ex = await generateReading(currentCourse.localName, currentCourse.id, user.language, activeDifficulty);
+        const updatedQueue = [ex, ...initialQueue.slice(1)];
+        setLessonSessionQueue(updatedQueue);
         setCurrentExercise(ex);
         setReadingInput("");
         if (ex.readingData?.mode === 'fill-blanks') {
@@ -7639,6 +7682,8 @@ const getTodayChallenge = () => {
         }
       } else {
         const ex = await generateExercise(currentCourse.localName, currentCourse.id, isLanguageCourse, type, user.subscription === 'max', cleanedTopicOverride, user.language, activeDifficulty);
+        const updatedQueue = [ex, ...initialQueue.slice(1)];
+        setLessonSessionQueue(updatedQueue);
         setAvailableTokens(toWordTokens(ex.wordBank));
         setSelectedWordIds([]);
         setCurrentExercise(ex);
@@ -7646,18 +7691,15 @@ const getTodayChallenge = () => {
         if (type === 'listening' && ex.originalSentence) speakText(ex.originalSentence, speechLangId, false, user.preferredVoice, user.voiceProvider);
       }
     } catch (e: any) {
-      console.warn("API exercise generation failed:", e);
-      const isOfflineErr = !isAppOnlineNow() || isNetworkDisconnectError(e) || String(e?.message || '').includes('Нет подключения к интернету');
-      if (isOfflineErr) {
-        notifyNetworkOffline();
-      }
-      setScreen(AppScreen.PATH);
+      console.warn("API exercise generation failed, seamlessly falling back to curated curriculum:", e);
+      // Seamlessly fall back to pre-built queue instead of aborting back to PATH in 1 second!
+      const fallbackEx = initialQueue[0];
+      setCurrentExercise(fallbackEx);
+      setAvailableTokens(toWordTokens(fallbackEx.wordBank));
       setToast(
-        isOfflineErr
-          ? (user.language === 'ru'
-              ? `📡 ${OFFLINE_INTERNET_REQUIRED_MESSAGE}`
-              : '📡 No internet connection. DuoWindo6601 requires internet. Turn on Wi-Fi or mobile data and try again.')
-          : (e?.message || (user.language === 'ru' ? '⚠️ Не удалось загрузить онлайн-упражнение. Попробуйте снова.' : '⚠️ Failed to load online exercise. Please try again.'))
+        user.language === 'ru'
+          ? `⚡ Урок готов (${activeDifficulty === 'hard' ? 'Сложный • +35 XP' : activeDifficulty === 'medium' ? 'Средний • +28 XP' : 'Лёгкий • +20 XP'})`
+          : `⚡ Lesson ready (${activeDifficulty === 'hard' ? 'Hard' : activeDifficulty === 'medium' ? 'Medium' : 'Easy'})`
       );
     } finally {
       setLessonLoading(false);
@@ -7685,7 +7727,91 @@ const getTodayChallenge = () => {
   const checkIllusionAnswer = async (selectedOption: 'A' | 'B') => { if (!currentExercise || !currentExercise.illusionData) return; if (!isAppOnlineNow()) { playSound('wrong'); notifyNetworkOffline(); setToast(user.language === 'ru' ? `📡 ${OFFLINE_INTERNET_REQUIRED_MESSAGE}` : '📡 No internet connection. DuoWindo6601 requires internet.'); return; } setLoading(true); try { const isCorrect = currentExercise.illusionData.correctOption === selectedOption; const effDiff = currentExercise?.difficultyLevel || user.difficultyLevel || 'hard'; const xpEarn = effDiff === 'hard' ? 35 : effDiff === 'medium' ? 28 : 20; if (isCorrect) { playSound('correct'); setFeedback({ status: 'correct', message: currentExercise.illusionData.explanation }); setUser(u => ({ ...u, xp: u.xp + xpEarn })); checkAndAwardDailyChallenge('illusion'); awardLessonStreak(); } else { playSound('wrong'); const correctText = currentExercise.illusionData.correctOption === 'A' ? currentExercise.illusionData.optionA : currentExercise.illusionData.optionB; setFeedback({ status: 'wrong', message: `${t('correctAnswer')} ${correctText}. ${currentExercise.illusionData.explanation}` }); if (user.subscription === 'free') setUser(u => ({ ...u, energy: Math.max(0, u.energy - 1) })); } } finally { setLoading(false); } };
   const checkDrawingAnswer = async () => { if (!currentExercise || !currentExercise.drawingData || !canvasRef.current) return; if (!isAppOnlineNow()) { playSound('wrong'); notifyNetworkOffline(); setToast(user.language === 'ru' ? `📡 ${OFFLINE_INTERNET_REQUIRED_MESSAGE}` : '📡 No internet connection. DuoWindo6601 requires internet.'); return; } playSound('click'); setLoading(true); try { const imageBase64 = canvasRef.current.toDataURL('image/png').split(',')[1]; const result = await checkDrawing(imageBase64, currentExercise.drawingData.character, user.language); const effDiff = currentExercise?.difficultyLevel || user.difficultyLevel || 'hard'; const xpEarn = effDiff === 'hard' ? 35 : effDiff === 'medium' ? 28 : 20; if (result.isFallback && !isCustomApiKeySkipped() && user.subscription !== 'super' && user.subscription !== 'max') setShowLimitModal(true); if (result.isCorrect) { playSound('correct'); setFeedback({ status: 'correct', message: result.feedback }); setUser(u => ({ ...u, xp: u.xp + xpEarn })); checkAndAwardDailyChallenge('drawing'); awardLessonStreak(); } else { playSound('wrong'); setFeedback({ status: 'wrong', message: result.feedback }); if (user.subscription === 'free') setUser(u => ({ ...u, energy: Math.max(0, u.energy - 1) })); } } catch (e: any) { console.error(e); const isOfflineErr = !isAppOnlineNow() || isNetworkDisconnectError(e) || String(e?.message || '').includes('Нет подключения к интернету'); if (isOfflineErr) { notifyNetworkOffline(); setToast(OFFLINE_INTERNET_REQUIRED_MESSAGE); } else { setToast(user.language === 'ru' ? 'Ошибка проверки рисунка' : 'Drawing check error'); } } finally { setLoading(false); } };
   const checkAnswer = async (spokenText?: string) => { if (!currentExercise) return; if (!isAppOnlineNow()) { playSound('wrong'); notifyNetworkOffline(); setToast(user.language === 'ru' ? `📡 ${OFFLINE_INTERNET_REQUIRED_MESSAGE}` : '📡 No internet connection. DuoWindo6601 requires internet.'); return; } const effectiveDifficulty = currentExercise?.difficultyLevel || user.difficultyLevel || 'hard'; const isHardMode = effectiveDifficulty === 'hard'; const isMediumMode = effectiveDifficulty === 'medium'; const xpGain = isHardMode ? 35 : isMediumMode ? 28 : 20; const gemGain = isHardMode ? 10 : isMediumMode ? 7 : 5; if (isRecording) { setIsRecording(false); if (recognitionRef.current) recognitionRef.current.stop(); if (timerRef.current) clearTimeout(timerRef.current); } if (!spokenText && currentExercise.type !== 'ishihara') playSound('click'); if (currentExercise.type === 'ishihara') { const correct = currentExercise.targetTranslation; const userAnswer = ishiharaInput.trim(); if (userAnswer === correct) { playSound('correct'); setFeedback({ status: 'correct', message: "Correct! You have good color vision for this plate." }); setUser(u => ({ ...u, xp: u.xp + (isHardMode ? 30 : 15) })); checkAndAwardDailyChallenge('ishihara'); awardLessonStreak(); } else { playSound('wrong'); setFeedback({ status: 'wrong', message: `Incorrect. The number was ${correct}.` }); if (user.subscription === 'free') setUser(u => ({ ...u, energy: Math.max(0, u.energy - 1) })); } return; } if (currentExercise.type === 'reading') { setLoading(true); try { if (currentExercise.readingData?.mode === 'write') { const ans = readingInput; if (!ans.trim()) { setToast(user.language === 'ru' ? 'Введите текст ответа!' : 'Please write an answer!'); return; } const res = await checkAnswerWithAI(currentCourse.localName, ans, currentExercise.readingData.prompt || "Write something relevant", user.subscription === 'max'); if (res.isFallback && !isCustomApiKeySkipped() && user.subscription !== 'super' && user.subscription !== 'max') setShowLimitModal(true); if (res.isCorrect) { playSound('correct'); setFeedback({ status: 'correct', message: res.feedback }); setUser(u => ({ ...u, xp: u.xp + xpGain, gems: u.gems + gemGain })); checkAndAwardDailyChallenge('reading'); awardLessonStreak(); } else { playSound('wrong'); setFeedback({ status: 'wrong', message: res.feedback }); if (user.subscription === 'free') setUser(u => ({ ...u, energy: Math.max(0, u.energy - 1) })); } return; } else { const tempText = currentExercise.readingData?.text || ''; const blanksCount = (tempText.match(/___/g) || []).length; if (selectedWordIds.length !== blanksCount) { setToast(user.language === 'ru' ? 'Заполните все пропуски!' : 'Fill all blanks!'); return; } const correctWords = (currentExercise.readingData?.blanks || []).map(b => String(b?.word || '')); const userWords = selectedWordIds.map(id => String(availableTokens.find(t => t.id === id)?.text || '')); const isCorrect = correctWords.length > 0 && correctWords.every((w, i) => w.toLowerCase() === (userWords[i] || '').toLowerCase()); if (isCorrect) { playSound('correct'); setFeedback({ status: 'correct', message: user.language === 'ru' ? 'Отлично!' : 'Perfect!' }); setUser(u => ({ ...u, xp: u.xp + xpGain })); checkAndAwardDailyChallenge('reading'); awardLessonStreak(); } else { playSound('wrong'); setFeedback({ status: 'wrong', message: `${t('correctAnswer')} ${currentExercise.targetTranslation || correctWords.join(', ')}` }); if (user.subscription === 'free') setUser(u => ({ ...u, energy: Math.max(0, u.energy - 1) })); } return; } } catch (e: any) { console.error(e); const isOfflineErr = !isAppOnlineNow() || isNetworkDisconnectError(e) || String(e?.message || '').includes('Нет подключения к интернету'); if (isOfflineErr) { notifyNetworkOffline(); setToast(OFFLINE_INTERNET_REQUIRED_MESSAGE); } else { setToast(user.language === 'ru' ? 'Ошибка проверки чтения' : 'Reading check error'); } return; } finally { setLoading(false);  } } setLoading(true); try { const effectiveSpeechMode = currentExercise.type === 'speech' && currentCourse.id !== 'tlh'; let ans = ""; if (typeof spokenText === 'string') ans = spokenText; else if (effectiveSpeechMode) { if (transcriptRef.current.trim()) ans = transcriptRef.current; else if (!recognitionRef.current) ans = currentExercise.originalSentence; else { setLoading(false); setToast(t('t_speech_empty')); return; } } else ans = selectedWordIds.map(id => availableTokens.find(t => t.id === id)?.text).join(' '); const correctAnswer = effectiveSpeechMode ? currentExercise.originalSentence : currentExercise.targetTranslation; const res = await checkAnswerWithAI(currentCourse.localName, ans, correctAnswer, user.subscription === 'max'); if (res.isFallback && !isCustomApiKeySkipped() && user.subscription !== 'super' && user.subscription !== 'max') setShowLimitModal(true); if (res.isCorrect) { playSound('correct'); setFeedback({ status: 'correct', message: res.feedback }); setUser(u => ({ ...u, xp: u.xp + xpGain, gems: u.gems + gemGain })); checkAndAwardDailyChallenge(currentExercise.type); awardLessonStreak(); } else { playSound('wrong'); setFeedback({ status: 'wrong', message: `${t('correctAnswer')} ${correctAnswer}` }); if (user.subscription === 'free') setUser(u => ({ ...u, energy: Math.max(0, u.energy - 1) })); } } catch (e: any) { console.error(e); const isOfflineErr = !isAppOnlineNow() || isNetworkDisconnectError(e) || String(e?.message || '').includes('Нет подключения к интернету'); if (isOfflineErr) { notifyNetworkOffline(); setToast(OFFLINE_INTERNET_REQUIRED_MESSAGE); } else { setToast("Ошибка проверки"); } } finally { setLoading(false); } };
-  const handleContinueAfterLesson = () => { playSound('click'); if (user.subscription === 'free' && Math.random() > 0.5) setShowAd(true); else setScreen(AppScreen.PATH); setFeedback({ status: 'idle', message: '' }); setCurrentExercise(null); setExplanation(null); setShowExplanationModal(false); }
+  const handleContinueAfterLesson = () => {
+    playSound('click');
+    const speechLangId = (NON_LANGUAGE_IDS.includes(currentCourse.id) || isBetaNonLanguageCourse(currentCourse.id)) ? (user.language || 'ru') : currentCourse.id;
+
+    // If answer was wrong, re-append exercise to queue for end-of-lesson mastery (Duolingo signature pattern)
+    if (feedback.status === 'wrong' && currentExercise) {
+      setLessonSessionQueue(prev => [...prev, { ...currentExercise, id: crypto.randomUUID() }]);
+    } else if (feedback.status === 'correct') {
+      setLessonCorrectAnswers(prev => prev + 1);
+    }
+
+    // Check if next exercise exists in the session queue
+    if (lessonSessionIndex + 1 < lessonSessionQueue.length) {
+      const nextIdx = lessonSessionIndex + 1;
+      setLessonSessionIndex(nextIdx);
+      const nextEx = lessonSessionQueue[nextIdx];
+      setCurrentExercise(nextEx);
+      setFeedback({ status: 'idle', message: '' });
+      setSelectedWordIds([]);
+      setReadingInput("");
+      setIshiharaInput("");
+      setPaths([]);
+      setExplanation('');
+      setShowExplanationModal(false);
+      setAvailableTokens(wordsToTokens(nextEx.wordBank));
+      if (nextEx.type === 'listening' && nextEx.originalSentence) {
+        speakText(nextEx.originalSentence, speechLangId, false, user.preferredVoice, user.voiceProvider);
+      }
+    } else {
+      // Completed all exercises in the lesson!
+      playSound('success');
+      triggerHapticFeedback('success');
+      awardLessonStreak();
+      const effDiff = currentExercise?.difficultyLevel || user.difficultyLevel || 'hard';
+      const reward = getLessonCompletionReward(effDiff);
+      setUser(u => ({
+        ...u,
+        xp: u.xp + reward.xp,
+        gems: u.gems + reward.gems,
+        completedLessons: [...(u.completedLessons || []), `lesson_${currentCourse.id}_${Date.now()}`]
+      }));
+      setLessonSessionFinished(true);
+    }
+  };
+
+  const handleLessonDifficultySwitch = (lvl: 'easy' | 'medium' | 'hard') => {
+    if (lvl === (currentExercise?.difficultyLevel || user.difficultyLevel)) return;
+    playSound('select');
+    triggerHapticFeedback('light');
+    setUser(u => ({ ...u, difficultyLevel: lvl }));
+    setMathDifficulty(lvl);
+    try {
+      localStorage.setItem('duo_difficulty_level_6601', lvl);
+      localStorage.setItem('duo_math_difficulty_6601', lvl);
+    } catch {}
+
+    const reward = getLessonCompletionReward(lvl);
+    setToast(
+      user.language === 'ru'
+        ? (lvl === 'hard' ? '🔥 Сложный уровень: углубленные многострочные задания (+35 XP)' : lvl === 'medium' ? '⚡ Средний уровень: структурированные задания (+28 XP)' : '🌱 Лёгкий уровень: базовые упражнения (+20 XP)')
+        : reward.labelEn
+    );
+
+    // Build new exercises for the new difficulty
+    const newQueue = buildCourseLessonQueue({
+      course: currentCourse,
+      exerciseType: currentExercise?.type || 'translation',
+      difficulty: lvl,
+      userLanguage: user.language
+    });
+
+    setLessonSessionQueue(newQueue);
+    setLessonSessionIndex(0);
+    setLessonSessionFinished(false);
+    const newEx = newQueue[0];
+    setCurrentExercise(newEx);
+    setFeedback({ status: 'idle', message: '' });
+    setSelectedWordIds([]);
+    setReadingInput("");
+    setIshiharaInput("");
+    setPaths([]);
+    setExplanation('');
+    setShowExplanationModal(false);
+    setAvailableTokens(wordsToTokens(newEx.wordBank));
+  };
   const openLettersSubTab = (tab: 'letters' | 'words' | 'illusion' | 'audio') => {
     if (!isAppOnlineNow()) {
       playSound('wrong');
