@@ -99,7 +99,177 @@ const CURATED_COURSE_WORDS: Record<string, LetterWordItem[]> = {
       definitionRu: `pIqaD: ${entry.pIqaD} • ${entry.ipa}`,
       definitionEn: `pIqaD: ${entry.pIqaD} • ${entry.ipa}`
     };
-  })
+  }),
+  cu: [
+    {
+      id: 'cu_slovo',
+      char: 'С',
+      word: 'Сло́во',
+      translationRu: 'Слово',
+      translationEn: 'Word',
+      translit: 'slovo',
+      lettersBreakdown: ['С', 'л', 'о́', 'в', 'о'],
+      distractorLetters: ['ѣ', 'і', 'ѳ', 'ꙋ', 'ъ'],
+      soundPronunciation: 'слово',
+      definitionRu: 'Буква С (сло́во) — речь, учение, мысль.'
+    },
+    {
+      id: 'cu_svet',
+      char: 'Ѣ',
+      word: 'Свѣ́тъ',
+      translationRu: 'Свет',
+      translationEn: 'Light',
+      translit: 'svet',
+      lettersBreakdown: ['С', 'в', 'ѣ́', 'т', 'ъ'],
+      distractorLetters: ['е', 'о', 'і', 'д', 'р'],
+      soundPronunciation: 'свет',
+      definitionRu: 'Буква Ѣ (ять) читается как [е], а финальный «ъ» ставится после твёрдых согласных.'
+    },
+    {
+      id: 'cu_vera',
+      char: 'В',
+      word: 'Вѣ́ра',
+      translationRu: 'Вера',
+      translationEn: 'Faith',
+      translit: 'vera',
+      lettersBreakdown: ['В', 'ѣ́', 'р', 'а'],
+      distractorLetters: ['б', 'е', 'л', 'м', 'ъ'],
+      soundPronunciation: 'вера',
+      definitionRu: 'Буква В (вѣ́ди) — основа многих корней, включая вѣ́ра и вѣ́дѣти.'
+    },
+    {
+      id: 'cu_mir',
+      char: 'І',
+      word: 'Мї́ръ',
+      translationRu: 'Мир (вселенная)',
+      translationEn: 'World / Cosmos',
+      translit: 'mir',
+      lettersBreakdown: ['М', 'ї́', 'р', 'ъ'],
+      distractorLetters: ['и', 'н', 'л', 'т', 'о'],
+      soundPronunciation: 'мир',
+      definitionRu: 'С буквой «ї» пишется значение «вселенная», с буквой «и» — «покой».'
+    },
+    {
+      id: 'cu_khleb',
+      char: 'Х',
+      word: 'Хлѣ́бъ',
+      translationRu: 'Хлеб',
+      translationEn: 'Bread',
+      translit: 'khleb',
+      lettersBreakdown: ['Х', 'л', 'ѣ́', 'б', 'ъ'],
+      distractorLetters: ['с', 'е', 'п', 'р', 'в'],
+      soundPronunciation: 'хлеб',
+      definitionRu: 'Традиционное написание с буквой ять «ѣ» и конечным ером «ъ».'
+    },
+    {
+      id: 'cu_uchenie',
+      char: 'Ꙋ',
+      word: 'Ꙋ҆че́нїе',
+      translationRu: 'Учение',
+      translationEn: 'Teaching',
+      translit: 'ucheniye',
+      lettersBreakdown: ['Ꙋ҆', 'ч', 'е́', 'н', 'ї', 'е'],
+      distractorLetters: ['о', 'у', 'и', 'с', 'т'],
+      soundPronunciation: 'учение',
+      definitionRu: 'Лигатура Ꙋ (ꙋ́къ) в начале слова передаёт звук [у].'
+    },
+    {
+      id: 'cu_azbuka',
+      char: 'А',
+      word: 'А҆́збꙋка',
+      translationRu: 'Азбука',
+      translationEn: 'Alphabet',
+      translit: 'azbuka',
+      lettersBreakdown: ['А҆́', 'з', 'б', 'ꙋ', 'к', 'а'],
+      distractorLetters: ['в', 'о', 'л', 'т', 'р'],
+      soundPronunciation: 'азбука',
+      definitionRu: 'Название происходит от первых букв Азъ и Бꙋки.'
+    },
+    {
+      id: 'cu_psalom',
+      char: 'Ѱ',
+      word: 'Ѱало́мъ',
+      translationRu: 'Псалом',
+      translationEn: 'Psalm',
+      translit: 'psalom',
+      lettersBreakdown: ['Ѱ', 'а', 'л', 'о́', 'м', 'ъ'],
+      distractorLetters: ['п', 'с', 'ф', 'р', 'н'],
+      soundPronunciation: 'псалом',
+      definitionRu: 'Буква Ѱ (пси) передаёт сочетание звуков [пс].'
+    },
+    {
+      id: 'cu_ocs_mudr',
+      char: 'Ѫ',
+      word: 'Мѫ́дръ',
+      translationRu: 'Старослав.: Мудрый',
+      translationEn: 'OCS: Wise (nasal *ǫ)',
+      translit: 'mondr',
+      lettersBreakdown: ['М', 'ѫ́', 'д', 'р', 'ъ'],
+      distractorLetters: ['у', 'ю', 'а', 'ѧ', 'о'],
+      soundPronunciation: 'мудр',
+      definitionRu: 'Старославянский юс большой «Ѫ» [о носовой], перешедший в рус. [у].'
+    },
+    {
+      id: 'cu_ocs_pyat',
+      char: 'Ѧ',
+      word: 'Пѧ́ть',
+      translationRu: 'Старослав.: Пять',
+      translationEn: 'OCS: Five (nasal *ę)',
+      translit: 'pyent',
+      lettersBreakdown: ['П', 'ѧ́', 'т', 'ь'],
+      distractorLetters: ['я', 'е', 'ѫ', 'ъ', 'и'],
+      soundPronunciation: 'пять',
+      definitionRu: 'Старославянский юс малый «Ѧ» [е носовой], давший рус. [’а].'
+    },
+    {
+      id: 'cu_ocs_zemlya',
+      char: 'Ꙁ',
+      word: 'Ꙁємлꙗ̀',
+      translationRu: 'Старослав.: Земля',
+      translationEn: 'OCS: Earth / Land',
+      translit: 'zemlya',
+      lettersBreakdown: ['Ꙁ', 'є', 'м', 'л', 'ꙗ̀'],
+      distractorLetters: ['з', 'е', 'и', 'а', 'ѧ'],
+      soundPronunciation: 'земля',
+      definitionRu: 'Старославянская кириллица: начальная Ꙁ (ꙁемлꙗ) и лигатура ꙗ.'
+    },
+    {
+      id: 'cu_proto_gord',
+      char: '*g',
+      word: '*gordъ',
+      translationRu: 'Праслав.: Город / град',
+      translationEn: 'Proto-Slavic: Town / Fortress',
+      translit: 'gord',
+      lettersBreakdown: ['*', 'g', 'o', 'r', 'd', 'ъ'],
+      distractorLetters: ['a', 'e', 'ь', 't', 'v'],
+      soundPronunciation: 'горд',
+      definitionRu: 'Праславянское сочетание *tort (*gordъ) → старослав. «градъ» / вост.-слав. «город».'
+    },
+    {
+      id: 'cu_proto_raka',
+      char: '*ǫ',
+      word: '*rǫka',
+      translationRu: 'Праслав.: Рука',
+      translationEn: 'Proto-Slavic: Hand',
+      translit: 'ronka',
+      lettersBreakdown: ['*', 'r', 'ǫ', 'k', 'a'],
+      distractorLetters: ['ę', 'ě', 'o', 'ъ', 'ь'],
+      soundPronunciation: 'ронка',
+      definitionRu: 'Праславянский носовой *ǫ (*rǫka) → старослав. «рѫка» → рус. «рука».'
+    },
+    {
+      id: 'cu_proto_svet',
+      char: '*ě',
+      word: '*světъ',
+      translationRu: 'Праслав.: Свет',
+      translationEn: 'Proto-Slavic: Light',
+      translit: 'svet',
+      lettersBreakdown: ['*', 's', 'v', 'ě', 't', 'ъ'],
+      distractorLetters: ['e', 'i', 'ǫ', 'ę', 'ь'],
+      soundPronunciation: 'свет',
+      definitionRu: 'Праславянский ять *ě (*světъ) → старослав. и церковнослав. «свѣтъ».'
+    }
+  ]
 };
 
 /**

@@ -123,7 +123,7 @@ const server = http.createServer((req, res) => {
         const envFishKey = (process.env.FISH_AUDIO_API_KEY || '').trim();
         const fishApiKey = (envFishKey && envFishKey.startsWith('sk-fish-'))
           ? envFishKey
-          : 'sk-fish-gG4zvIytNwA_ZIITYYfyVi_-W1BJHbizUFxduVOmJGE';
+          : 'sk-fish-u5Iq7Y832NDeKO1mTkjc5_thtfuYFZ8HIiSX7xfNwyo';
         const response = await fetch('https://api.fish.audio/v1/tts', {
           method: 'POST',
           headers: {

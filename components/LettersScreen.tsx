@@ -18,7 +18,27 @@ import {
   isBetaWritingRestricted, 
   getBetaWritingRestrictedInfo, 
   getDaysRemainingUntilUnlock,
-  isWritingSectionLocked
+  isWritingSectionLocked,
+  isChurchSlavonicLocked,
+  getChurchSlavonicDaysRemaining,
+  CHURCH_SLAVONIC_FONT_INFO,
+  SLAVONIC_FONT_OPTIONS,
+  SlavonicFontMode,
+  getSlavonicFontMode,
+  getSlavonicFontMeta,
+  isValidSlavonicFontMode,
+  setSlavonicFontMode,
+  SLAVONIC_FONT_CHANGE_EVENT,
+  SLAVONIC_LANGUAGE_STAGES,
+  SlavonicLanguageStage,
+  getSlavonicLanguageStage,
+  setSlavonicLanguageStage,
+  getSlavonicStageMeta,
+  isValidSlavonicLanguageStage,
+  SLAVONIC_STAGE_CHANGE_EVENT,
+  isBetaNonLanguageCourse,
+  isBetaNonLanguageLocked,
+  BETA_NON_LANGUAGE_COURSES,
 } from '../services/languageLockService';
 import { LanguageLockModal } from './LanguageLockModal';
 import { LetterWordsLearning } from './LetterWordsLearning';
@@ -31,12 +51,26 @@ import {
   getKlingonSentencePlayerUrl,
   getKlingonSpeechMode,
   KLINGON_HOL_NUQNEH_URL,
+  KLINGON_GITHUB_DICT_URL,
+  KLINGON_HUNSPELL_LATN_CMD,
+  KLINGON_HUNSPELL_PIQAD_CMD,
+  KLINGON_NUSPELL_LATN_CMD,
+  KLINGON_NUSPELL_PIQAD_CMD,
   KLINGON_SAM_HOMEPAGE,
   KlingonSpeechSource,
   playKlingonSpeech,
   setKlingonSpeechMode,
 } from '../services/klingonSpeechService';
-import { notifyNetworkOffline, OFFLINE_INTERNET_REQUIRED_MESSAGE } from '../services/geminiService';
+import {
+  notifyNetworkOffline,
+  OFFLINE_INTERNET_REQUIRED_MESSAGE,
+  speakWithSpeechGenApi,
+} from '../services/geminiService';
+import {
+  CIS_SPEECHGEN_LANGS,
+  CIS_SPEECHGEN_VOICE_MAP,
+  resolveSpeechGenCisVoice,
+} from '../services/multilingualTtsHelper';
 import { DUOWINDO6601_OFFICIAL_CATALOG } from '../services/duowindo6601Catalog';
 import { useOnlineStatus } from './OfflineIndicator';
 
@@ -98,12 +132,42 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
   const [showBetaLockModal, setShowBetaLockModal] = useState<boolean>(false);
   const [courseCategoryTab, setCourseCategoryTab] = useState<'cis' | 'russia' | 'world' | 'easiest' | 'hardest' | 'beta'>('cis');
   const [klingonSpeechMode, setKlingonSpeechModeState] = useState<KlingonSpeechSource>(() => getKlingonSpeechMode());
+  const [slavonicFontMode, setSlavonicFontModeState] = useState<SlavonicFontMode>(() => getSlavonicFontMode());
+  const [slavonicStage, setSlavonicStageState] = useState<SlavonicLanguageStage>(() => getSlavonicLanguageStage());
 
   const isOnline = useOnlineStatus();
 
   useEffect(() => {
     setKlingonSpeechModeState(getKlingonSpeechMode());
+    setSlavonicFontModeState(getSlavonicFontMode());
+    setSlavonicStageState(getSlavonicLanguageStage());
   }, [currentCourse.id, activeLesson, lettersSectionTab]);
+
+  useEffect(() => {
+    const onFontChange = (e: Event) => {
+      const detail = (e as CustomEvent)?.detail;
+      if (isValidSlavonicFontMode(detail)) {
+        setSlavonicFontModeState(detail);
+      } else {
+        setSlavonicFontModeState(getSlavonicFontMode());
+      }
+    };
+    const onStageChange = (e: Event) => {
+      const detail = (e as CustomEvent)?.detail;
+      const nextStage = isValidSlavonicLanguageStage(detail) ? detail : getSlavonicLanguageStage();
+      setSlavonicStageState(nextStage);
+      if (currentCourse.id === 'cu') {
+        setSelectedCategoryIdx(getSlavonicStageMeta(nextStage).alphabetTabIndex);
+        setSelectedLetter(null);
+      }
+    };
+    window.addEventListener(SLAVONIC_FONT_CHANGE_EVENT, onFontChange);
+    window.addEventListener(SLAVONIC_STAGE_CHANGE_EVENT, onStageChange);
+    return () => {
+      window.removeEventListener(SLAVONIC_FONT_CHANGE_EVENT, onFontChange);
+      window.removeEventListener(SLAVONIC_STAGE_CHANGE_EVENT, onStageChange);
+    };
+  }, [currentCourse.id]);
 
   useEffect(() => {
     if (!isOnline) {
@@ -134,10 +198,12 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
     }
   };
 
+  const isSlavonicCourse = currentCourse.id === 'cu';
+  const isSlavonicLocked = isSlavonicCourse && isChurchSlavonicLocked();
   const isWritingLocked = isWritingSectionLocked(currentCourse.id);
   const isBetaRestricted = isWritingLocked || isBetaWritingRestricted(currentCourse.id);
   const betaLockInfo = getBetaWritingRestrictedInfo(currentCourse.id);
-  const daysUntilUnlock = getDaysRemainingUntilUnlock();
+  const daysUntilUnlock = isSlavonicCourse ? getChurchSlavonicDaysRemaining() : getDaysRemainingUntilUnlock();
   
   // Matching Pairs State
   const [matchedPairIds, setMatchedPairIds] = useState<string[]>([]);
@@ -159,7 +225,11 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
 
   // When course changes, automatically reset category index and selected letter
   useEffect(() => {
-    setSelectedCategoryIdx(0);
+    if (currentCourse.id === 'cu') {
+      setSelectedCategoryIdx(getSlavonicStageMeta(getSlavonicLanguageStage()).alphabetTabIndex);
+    } else {
+      setSelectedCategoryIdx(0);
+    }
     setSelectedLetter(null);
     setActiveLesson(false);
     setLessonCompleted(false);
@@ -189,13 +259,14 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
     };
   }, []);
 
-  const difficultyLevel: 'easy' | 'hard' = user.difficultyLevel === 'hard' ? 'hard' : 'easy';
+  const difficultyLevel: 'easy' | 'medium' | 'hard' = user.difficultyLevel === 'easy' ? 'easy' : user.difficultyLevel === 'medium' ? 'medium' : 'hard';
 
-  const handleSwitchDifficulty = (level: 'easy' | 'hard') => {
+  const handleSwitchDifficulty = (level: 'easy' | 'medium' | 'hard') => {
     if (!requireOnline()) return;
     playSound('select');
     const updatedUser: UserProgress = { ...user, difficultyLevel: level };
     setUser(updatedUser);
+    try { localStorage.setItem('duo_math_difficulty_6601', level); } catch {}
     if (onSaveProgress) onSaveProgress(updatedUser);
   };
 
@@ -246,7 +317,8 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
       zh: { ru: 'Китайский', en: 'Chinese', de: 'Chinesisch', fr: 'Chinois', es: 'Chino', ja: '中国語', zh: '中文' },
       ar: { ru: 'Арабский', en: 'Arabic', de: 'Arabisch', fr: 'Arabe', es: 'Árabe', ja: 'アラビア語', zh: '阿拉伯语' },
       he: { ru: 'Иврит', en: 'Hebrew', de: 'Hebräisch', fr: 'Hébreu', es: 'Hebreo', ja: 'ヘブライ語', zh: '希伯来语' },
-      el: { ru: 'Греческий', en: 'Greek', de: 'Griechisch', fr: 'Grec', es: 'Griego', ja: 'ギリシャ語', zh: '希腊语' }
+      el: { ru: 'Греческий', en: 'Greek', de: 'Griechisch', fr: 'Grec', es: 'Griego', ja: 'ギリシャ語', zh: '希腊语' },
+      cu: { ru: 'Церковнославянский', en: 'Church Slavonic', de: 'Kirchenslawisch', fr: 'Slavon d’église', es: 'Eslavo eclesiástico', ja: '教会スラヴ語', zh: '教会斯拉夫语' }
     };
     if (cisCourseNames[c.id]?.[lang]) {
       return cisCourseNames[c.id][lang];
@@ -255,7 +327,7 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
   };
 
   // Get Alphabet list for current course
-  const isNonLangCourse = currentCourse.id === 'math' || currentCourse.id === 'chess' || currentCourse.id === 'music' || currentCourse.id === 'coding' || currentCourse.id === 'art';
+  const isNonLangCourse = ['math', 'chess', 'music', 'coding', 'art'].includes(currentCourse.id) || isBetaNonLanguageCourse(currentCourse.id);
 
   const alphabetCategories: AlphabetCategory[] = useMemo(() => {
     if (isNonLangCourse) {
@@ -558,7 +630,7 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
 
     // 2. Select the correct character for sound
     const soundItem = shuffled[1 % shuffled.length] || targetCharItem;
-    const distractorSlice = difficultyLevel === 'hard' ? 4 : 2;
+    const distractorSlice = difficultyLevel === 'hard' ? 4 : difficultyLevel === 'medium' ? 3 : 2;
     const soundDistractors = currentLetters.filter(l => l.char !== soundItem.char).slice(0, distractorSlice);
     const soundOptions = [
       { id: 'opt_s_1', text: soundItem.char, sound: soundItem.sound, isCorrect: true },
@@ -592,7 +664,7 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
     });
 
     // 4. Tap the matching pairs
-    const pairItems = shuffled.slice(0, difficultyLevel === 'hard' ? 5 : 3);
+    const pairItems = shuffled.slice(0, difficultyLevel === 'hard' ? 5 : difficultyLevel === 'medium' ? 4 : 3);
     if (pairItems.length >= 2) {
       exercises.push({
         id: 'ex_pairs_4',
@@ -606,7 +678,7 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
       });
     }
 
-    // 5. HARD EXERCISE (Included on Hard level, plus extra challenge in hard mode)
+    // 5. HARD / MEDIUM WORD CHALLENGE
     const hardItem = shuffled[3 % shuffled.length] || targetCharItem;
     const testWord = hardItem.word ? hardItem.word.split(' ')[0] : (hardItem.char + (currentLetters[1]?.char || ''));
     const testTranslit = hardItem.translit 
@@ -626,7 +698,7 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
       return [word + '·', '·' + word, word + '°'];
     };
     
-    if (difficultyLevel === 'hard') {
+    if (difficultyLevel === 'medium' || difficultyLevel === 'hard') {
       const variations = genVariations(testWord);
       const hardOptions = [
         { id: 'opt_h_1', text: testWord, isCorrect: true },
@@ -636,13 +708,15 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
       exercises.push({
         id: 'ex_hard_5',
         type: 'hard_word',
-        isHard: true,
+        isHard: difficultyLevel === 'hard',
         title: `${locHardWords[currentLang] || locHardWords['ru']} "${testTranslit}"`,
         targetChar: testWord,
         targetSound: testTranslit,
         options: hardOptions
       });
+    }
 
+    if (difficultyLevel === 'hard') {
       const hardItem2 = shuffled[4 % shuffled.length] || targetCharItem;
       const testWord2 = hardItem2.word ? hardItem2.word.split(' ')[0] : (hardItem2.char + (currentLetters[2]?.char || ''));
       const testTranslit2 = hardItem2.translit
@@ -868,7 +942,7 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
       // Lesson Complete!
       playSound('success');
       triggerHapticFeedback('success');
-      const completionBonus = difficultyLevel === 'hard' ? 40 : 25;
+      const completionBonus = difficultyLevel === 'hard' ? 40 : difficultyLevel === 'medium' ? 32 : 25;
       const updatedUser = { ...user, xp: user.xp + completionBonus };
       setUser(updatedUser);
       if (onSaveProgress) onSaveProgress(updatedUser);
@@ -896,13 +970,14 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
     return char;
   };
 
-  // Dedicated font typography classes for Chinese, Japanese, Arabic, High Valyrian, and Klingon
+  // Dedicated font typography classes for Chinese, Japanese, Arabic, High Valyrian, Klingon, and Church Slavonic
   const getScriptFontClass = (courseId: string) => {
     if (courseId === 'zh') return 'font-chinese';
     if (courseId === 'ja') return 'font-japanese';
     if (courseId === 'ar') return 'font-arabic';
     if (courseId === 'hv') return 'font-valyrian';
     if (courseId === 'tlh') return 'font-klingon';
+    if (courseId === 'cu') return slavonicFontMode === 'kuhlenbach' ? 'font-kuhlenbach' : 'font-slavonic';
     return '';
   };
 
@@ -948,30 +1023,37 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
   }, [allCourses]);
 
   const betaCoursesList = useMemo(() => {
-    return allCourses.filter(c => c.isBeta || ['eo', 'la', 'sv', 'no', 'tt', 'hv', 'tlh', 'yi'].includes(c.id));
+    return allCourses.filter(c => c.isBeta || ['eo', 'la', 'sv', 'no', 'tt', 'hv', 'tlh', 'yi', 'cu', 'logic', 'physics', 'astronomy', 'finance'].includes(c.id));
   }, [allCourses]);
 
-  const isNonLanguage = ['chess', 'math', 'music', 'coding', 'art'].includes(currentCourse.id) || ['chess', 'math', 'music', 'coding', 'art'].includes(currentCourse.flagCode);
+  const isNonLanguage = ['chess', 'math', 'music', 'coding', 'art'].includes(currentCourse.id) || ['chess', 'math', 'music', 'coding', 'art'].includes(currentCourse.flagCode) || isBetaNonLanguageCourse(currentCourse.id);
+  const isBetaNonLangSelected = isBetaNonLanguageCourse(currentCourse.id);
 
   if (isNonLanguage) {
     return (
       <div className={`min-h-screen w-full ${isLightMode ? 'bg-[#F7F9FA] text-slate-900' : 'bg-[#131F24] text-white'} flex flex-col items-center justify-center p-4 sm:p-6 font-din relative`}>
         <div className={`max-w-md w-full rounded-3xl p-6 sm:p-8 border-2 shadow-2xl text-center space-y-5 ${isLightMode ? 'bg-white border-slate-300' : 'bg-[#182329] border-gray-700'}`}>
           <div className="w-20 h-20 mx-auto rounded-3xl bg-amber-500/20 border-2 border-amber-500/40 flex items-center justify-center text-4xl shadow-inner">
-            🔒
+            {isBetaNonLangSelected ? '🚫' : '🔒'}
           </div>
           
           <div>
             <span className="text-[11px] font-black uppercase tracking-widest px-3 py-1 rounded-full bg-amber-500/20 text-amber-400 border border-amber-500/30">
-              {user.language !== 'en' ? 'Раздел недоступен' : 'Section unavailable'}
+              {isBetaNonLangSelected
+                ? '🚫 Раздел «Письмо» не доступен • 🧪 Бета Не Язык'
+                : (user.language !== 'en' ? 'Раздел недоступен' : 'Section unavailable')}
             </span>
             <h2 className="text-2xl font-black mt-3">
-              {user.language !== 'en' ? 'Раздел «Письма» доступен только для языковых курсов' : 'Letters section is only available for language courses'}
+              {isBetaNonLangSelected
+                ? 'Раздел «Письмо» не доступен для Курс-Бета Не Язык'
+                : (user.language !== 'en' ? 'Раздел «Письма» доступен только для языковых курсов' : 'Letters section is only available for language courses')}
             </h2>
             <p className="text-xs sm:text-sm text-gray-400 font-medium mt-2 leading-relaxed">
-              {user.language !== 'en'
-                ? `Курс «${currentCourse.localName || currentCourse.name}» относится к разделу «Предметы & Игры» (не языковой курс). В данном предмете нет алфавита или букв.`
-                : `The course "${currentCourse.name}" is a special subject/game (non-language). Letters and alphabets are only available for language courses.`}
+              {isBetaNonLangSelected
+                ? `Курс «${currentCourse.localName || currentCourse.name}» относится к разделу «Бета Не Язык» (в предмете нет алфавита и букв — раздел «Письмо» не доступен). Сам Курс-Бета Не Язык будет доступен 5 декабря 2026 год.`
+                : (user.language !== 'en'
+                  ? `Курс «${currentCourse.localName || currentCourse.name}» относится к разделу «Предметы & Игры» (не языковой курс). В данном предмете нет алфавита или букв.`
+                  : `The course "${currentCourse.name}" is a special subject/game (non-language). Letters and alphabets are only available for language courses.`)}
             </p>
           </div>
 
@@ -1114,7 +1196,9 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
                       className="w-full p-3.5 rounded-2xl flex items-center justify-between border-2 transition-all cursor-pointer bg-gray-800/60 border-gray-700/60 hover:bg-gray-750 hover:border-gray-600 text-gray-300"
                     >
                       <div className="flex items-center space-x-3">
-                        <span className="text-2xl">{c.flagCode || '🌐'}</span>
+                        <span className="text-2xl">
+                          {BETA_NON_LANGUAGE_COURSES.find((b) => b.id === c.id)?.icon || c.flagCode || '🌐'}
+                        </span>
                         <div className="text-left">
                           <span className="font-black text-sm block text-white">
                             {getCourseDisplayName(c)}
@@ -1139,19 +1223,26 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
   }
 
   if (isNonLangCourse) {
+    const isBetaNonLang = isBetaNonLanguageCourse(currentCourse.id);
     return (
       <div className={`min-h-screen w-full flex flex-col items-center justify-center p-6 text-center space-y-5 ${isLightMode ? 'bg-[#F7F9FA] text-slate-900' : 'bg-[#131F24] text-white'}`}>
         <div className="w-20 h-20 rounded-3xl bg-amber-500/20 border-2 border-amber-500/50 flex items-center justify-center text-4xl shadow-xl">
-          🔒
+          {isBetaNonLang ? '🚫' : '🔒'}
         </div>
         <div className="space-y-2 max-w-md">
           <h2 className="text-2xl font-black">
-            {user.language === 'ru' ? 'Раздел «Письмо» доступен только для языковых курсов' : 'Writing Section Only for Language Courses'}
+            {isBetaNonLang
+              ? (user.language === 'ru' ? 'Раздел «Письмо» не доступен для Курс-Бета Не Язык' : 'Letters Section Unavailable for Beta Non-Language')
+              : (user.language === 'ru' ? 'Раздел «Письмо» доступен только для языковых курсов' : 'Writing Section Only for Language Courses')}
           </h2>
           <p className="text-sm font-bold text-gray-400 leading-relaxed">
-            {user.language === 'ru'
-              ? `Курс «${currentCourse.localName || currentCourse.name}» относится к разделу «Предметы & Игры» (не языковой курс). В данном предмете нет алфавита или букв.`
-              : `The course "${currentCourse.name}" belongs to "Subjects & Games" (non-language course). There is no alphabet or letters in this subject.`}
+            {isBetaNonLang
+              ? (user.language === 'ru'
+                  ? `Курс «${currentCourse.localName || currentCourse.name}» относится к разделу «Бета Не Язык» (нет алфавита и букв). Сам Курс-Бета Не Язык будет доступен 5 декабря 2026 год.`
+                  : `The course "${currentCourse.name}" belongs to "Beta Non-Language" (no alphabet or letters). Access unlocks on December 5, 2026.`)
+              : (user.language === 'ru'
+                  ? `Курс «${currentCourse.localName || currentCourse.name}» относится к разделу «Предметы & Игры» (не языковой курс). В данном предмете нет алфавита или букв.`
+                  : `The course "${currentCourse.name}" belongs to "Subjects & Games" (non-language course). There is no alphabet or letters in this subject.`)}
           </p>
         </div>
         {onBackToPath && (
@@ -1192,15 +1283,19 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
               </div>
               <div className="flex items-center gap-2 flex-wrap justify-center">
                 <span className="px-3 py-1 rounded-full bg-amber-400 text-slate-950 font-black text-xs uppercase tracking-wider shadow">
-                  +{difficultyLevel === 'hard' ? 40 : 25} XP
+                  +{difficultyLevel === 'hard' ? 40 : difficultyLevel === 'medium' ? 32 : 25} XP
                 </span>
                 <span className={`px-3 py-1 rounded-full font-black text-xs uppercase tracking-wider shadow ${
                   difficultyLevel === 'hard'
                     ? 'bg-gradient-to-r from-red-600 to-amber-500 text-white'
+                    : difficultyLevel === 'medium'
+                    ? 'bg-gradient-to-r from-amber-500 to-yellow-400 text-slate-950'
                     : 'bg-emerald-500 text-slate-950'
                 }`}>
                   {difficultyLevel === 'hard'
                     ? (user.language !== 'en' ? '🔥 Сложный уровень' : '🔥 Hard Level')
+                    : difficultyLevel === 'medium'
+                    ? (user.language !== 'en' ? '⚡ Средний уровень' : '⚡ Medium Level')
                     : (user.language !== 'en' ? '🌱 Лёгкий уровень' : '🌱 Easy Level')}
                 </span>
               </div>
@@ -1447,7 +1542,7 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
                     <span className="text-xs font-bold text-gray-400 uppercase block">
                       {currentExercise.subtitle}
                     </span>
-                    <span className="text-2xl font-black text-white">
+                    <span className={`text-2xl font-black text-white ${getScriptFontClass(currentCourse.id)}`}>
                       {currentExercise.targetChar}
                     </span>
                   </div>
@@ -1464,7 +1559,7 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
 
                   {/* Character Ghost Background Template */}
                   <div className="absolute inset-0 flex items-center justify-center pointer-events-none select-none">
-                    <span className="text-[13rem] font-black text-[#2B3840] leading-none">
+                    <span className={`text-[13rem] font-black text-[#2B3840] leading-none ${getScriptFontClass(currentCourse.id)}`}>
                       {currentExercise.targetChar}
                     </span>
                   </div>
@@ -1817,8 +1912,394 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
                 : `Get to know the ${getCourseDisplayName(currentCourse)} writing system`}
             </p>
 
-            {/* Writing Section Unlocked Banner (1 ноября 2026 г.) */}
-            {betaLockInfo ? (
+            {/* Writing Section Banner (Dec 5, 2026 for Church Slavonic 'cu'; Nov 1, 2026 unlocked for others) */}
+            {currentCourse.id === 'cu' ? (
+              <div className={`w-full max-w-2xl mt-4 p-4 sm:p-5 rounded-3xl border-2 shadow-xl text-left space-y-3 animate-in fade-in ${
+                isSlavonicLocked
+                  ? 'bg-amber-950/50 border-amber-500/60'
+                  : 'bg-emerald-950/40 border-emerald-500/50'
+              }`}>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className={`flex items-center space-x-2 font-black text-xs sm:text-sm uppercase tracking-wider ${
+                    isSlavonicLocked ? 'text-amber-300' : 'text-emerald-300'
+                  }`}>
+                    <span>{isSlavonicLocked ? '🔒' : '🎉'}</span>
+                    <span>
+                      {isSlavonicLocked
+                        ? '5 декабря 2026 год • Раздел «Письмо» и уроки скоро откроются'
+                        : '5 декабря 2026 г. • Церковнославянский (Бета) открыт!'}
+                    </span>
+                  </div>
+                  <span className={`px-3 py-1 rounded-full text-[11px] font-black uppercase border ${
+                    isSlavonicLocked
+                      ? 'bg-amber-500/20 text-amber-200 border-amber-500/50'
+                      : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
+                  }`}>
+                    {isSlavonicLocked
+                      ? `⏳ Осталось дн.: ${daysUntilUnlock}`
+                      : '✅ 5 дек. 2026 • Открыто'}
+                  </span>
+                </div>
+
+                <div className="text-xs font-bold text-gray-200">
+                  {isSlavonicLocked
+                    ? 'Курс Язык Бета «Церковнославянский»: Праславянский • Старославянский (46 букв) • Церковнославянский. Раздел «Письмо» (Буквы, Изучение слов, Аудио: ЧТО ВЫ УСЛЫШАЛИ?) и тренировка во время урока будут доступны 5 декабря 2026 год.'
+                    : '✨ Церковнославянский (Словѣ́ньскїй) — Праславянский • Старославянский (46 букв) • Церковнославянский активны!'}
+                </div>
+
+                {/* 3-Stage Slavonic Tradition Selector: Праславянский → Старославянский → Церковнославянский */}
+                <div className="p-3 rounded-2xl bg-black/40 border border-amber-500/35 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[10px] font-black uppercase tracking-wider text-amber-300">
+                      🕊️ Ступени славянской письменности и языка
+                    </span>
+                    <span className="text-[10px] font-bold text-amber-200/80">
+                      {getSlavonicStageMeta(slavonicStage).era}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+                    {SLAVONIC_LANGUAGE_STAGES.map((st) => {
+                      const active = slavonicStage === st.id;
+                      return (
+                        <button
+                          key={st.id}
+                          type="button"
+                          onClick={() => {
+                            playSound('select');
+                            setSlavonicLanguageStage(st.id);
+                            setSlavonicStageState(st.id);
+                            setSelectedCategoryIdx(st.alphabetTabIndex);
+                            setSelectedLetter(null);
+                          }}
+                          className={`p-2 rounded-xl border text-left transition-all cursor-pointer ${
+                            active
+                              ? 'bg-amber-500 text-black border-amber-300 shadow-lg'
+                              : 'bg-black/40 hover:bg-amber-500/15 text-gray-200 border-white/15'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="text-[11px] font-black">{st.titleRu}</span>
+                            <span className={`text-[9px] font-mono ${active ? 'text-black/80 font-bold' : 'text-amber-300/80'}`}>
+                              {st.era}
+                            </span>
+                          </div>
+                          <div className={`text-[10px] mt-0.5 truncate ${active ? 'text-black/85 font-bold' : 'text-gray-400'}`}>
+                            {st.nativeSample}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <p className="text-[11px] text-gray-300 leading-snug">
+                    {getSlavonicStageMeta(slavonicStage).descriptionRu}
+                  </p>
+                </div>
+
+                {/* Ponomar & All OTF Fonts + Kuhlenbach Block */}
+                <div className="p-3 rounded-2xl bg-black/35 border border-amber-500/30 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <div className="text-[11px] font-black text-amber-300 uppercase tracking-wider flex items-center gap-2 flex-wrap">
+                        <span>{getSlavonicFontMeta(slavonicFontMode).name}</span>
+                        <span className="px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-500/30 text-[9px] font-mono text-amber-200 lowercase">
+                          {getSlavonicFontMeta(slavonicFontMode).otfFile}
+                        </span>
+                      </div>
+                      <div className={`${slavonicFontMode === 'kuhlenbach' ? 'font-kuhlenbach' : 'font-slavonic'} text-xl sm:text-2xl text-white mt-0.5`}>
+                        {getSlavonicStageMeta(slavonicStage).nativeSample}
+                      </div>
+                    </div>
+
+                    {/* Interactive OTF & Civil Script Font Switcher */}
+                    <div className="flex flex-wrap items-center gap-1.5 p-1 rounded-xl bg-black/50 border border-indigo-500/40">
+                      <select
+                        aria-label="Выбрать церковнославянский шрифт OTF"
+                        value={slavonicFontMode}
+                        onChange={(e) => {
+                          const next = e.target.value;
+                          if (isValidSlavonicFontMode(next)) {
+                            playSound('select');
+                            setSlavonicFontMode(next);
+                            setSlavonicFontModeState(next);
+                          }
+                        }}
+                        className="bg-slate-900 text-amber-200 border border-amber-500/40 rounded-lg px-2 py-1 text-[10px] font-black outline-none cursor-pointer"
+                      >
+                        {CHURCH_SLAVONIC_FONT_INFO.categories.map((cat) => {
+                          const selectable = cat.fonts.filter((f): f is { id: SlavonicFontMode; name: string; otfFile?: string; description: string } => Boolean(f.id));
+                          if (selectable.length === 0) return null;
+                          return (
+                            <optgroup key={cat.title} label={cat.title}>
+                              {selectable.map((f) => (
+                                <option key={f.id} value={f.id}>
+                                  {f.name}
+                                </option>
+                              ))}
+                            </optgroup>
+                          );
+                        })}
+                      </select>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playSound('select');
+                          setSlavonicFontMode('ponomar');
+                          setSlavonicFontModeState('ponomar');
+                        }}
+                        className={`px-2 py-1 rounded-lg text-[10px] font-black transition-all cursor-pointer flex items-center gap-1 ${
+                          slavonicFontMode === 'ponomar'
+                            ? 'bg-amber-500 text-black shadow'
+                            : 'bg-transparent text-amber-200/80 hover:text-white'
+                        }`}
+                        title="Включить шрифт Ponomar-Regular.otf"
+                      >
+                        <span className="font-ponomar text-xs">А҆</span>
+                        <span>Ponomar.otf</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playSound('select');
+                          setSlavonicFontMode('kuhlenbach');
+                          setSlavonicFontModeState('kuhlenbach');
+                        }}
+                        className={`px-2 py-1 rounded-lg text-[10px] font-black transition-all cursor-pointer flex items-center gap-1 ${
+                          slavonicFontMode === 'kuhlenbach'
+                            ? 'bg-indigo-500 text-white shadow'
+                            : 'bg-transparent text-indigo-200/80 hover:text-white'
+                        }`}
+                        title="Переключить на Гражданский шрифт Петра 1 (Kuhlenbach)"
+                      >
+                        <span className="font-kuhlenbach text-xs">А</span>
+                        <span>Петра 1</span>
+                      </button>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      {/* Active Engine Switcher for Church Slavonic */}
+                      <div className="flex items-center gap-1 p-1 rounded-xl bg-black/40 border border-white/10">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            playSound('select');
+                            const updatedUser = {
+                              ...user,
+                              voiceProvider: 'speechgen' as const,
+                              speechGenVoice: 'Nikolai HD',
+                              preferredVoice: 'Nikolai HD',
+                            };
+                            setUser(updatedUser);
+                            try { localStorage.setItem('duo_user_progress_6601', JSON.stringify(updatedUser)); } catch {}
+                            if (onSaveProgress) onSaveProgress(updatedUser);
+                          }}
+                          className={`px-2.5 py-1 rounded-lg text-[10px] font-black uppercase transition-all cursor-pointer ${
+                            user.voiceProvider === 'speechgen' || !user.voiceProvider
+                              ? 'bg-amber-500 text-black shadow'
+                              : 'bg-transparent text-amber-200/70 hover:text-white'
+                          }`}
+                        >
+                          🎙️ SpeechGen (Nikolai HD)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            playSound('select');
+                            const updatedUser = {
+                              ...user,
+                              voiceProvider: 'fish' as const,
+                              fishModel: 's2.1-pro-free',
+                            };
+                            setUser(updatedUser);
+                            try { localStorage.setItem('duo_user_progress_6601', JSON.stringify(updatedUser)); } catch {}
+                            if (onSaveProgress) onSaveProgress(updatedUser);
+                          }}
+                          className={`px-2.5 py-1 rounded-lg text-[10px] font-black uppercase transition-all cursor-pointer ${
+                            user.voiceProvider === 'fish' || user.voiceProvider === 'fish-drama-3'
+                              ? 'bg-cyan-500 text-black shadow'
+                              : 'bg-transparent text-cyan-200/70 hover:text-white'
+                          }`}
+                        >
+                          🐋 Fish Audio (S2.1 Pro Free)
+                        </button>
+                      </div>
+
+                      {/* Test Audio Buttons */}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!requireOnline()) return;
+                          playSound('click');
+                          speakText('А҆́зъ Бꙋ́ки Вѣ́ди Глаго́ль', 'cu', false, 'Nikolai HD', 'speechgen');
+                        }}
+                        className="px-2.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 border border-amber-500/40 text-amber-200 text-[10px] font-black transition-all cursor-pointer"
+                        title="Озвучить через SpeechGen API (Nikolai HD)"
+                      >
+                        🔊 SpeechGen
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!requireOnline()) return;
+                          playSound('click');
+                          speakText('А҆́зъ Бꙋ́ки Вѣ́ди Глаго́ль', 'cu', false, undefined, 'fish');
+                        }}
+                        className="px-2.5 py-1.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-500/40 text-cyan-200 text-[10px] font-black transition-all cursor-pointer"
+                        title="Озвучить через Fish Audio 🐋 S2.1 Pro Free (model: s2.1-pro-free)"
+                      >
+                        🔊 Fish Audio 🐋
+                      </button>
+
+                      {isSlavonicLocked && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            playSound('click');
+                            setShowBetaLockModal(true);
+                          }}
+                          className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-black text-[11px] font-black transition-all cursor-pointer"
+                        >
+                          📅 Подробнее о дате
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Interactive Categorized Font Picker (All 16 OTF Fonts + Kuhlenbach) */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[10px]">
+                    {CHURCH_SLAVONIC_FONT_INFO.categories.map((cat) => (
+                      <div key={cat.title} className="p-2 rounded-xl bg-white/5 border border-white/10 space-y-1">
+                        <div className="font-black text-amber-200">{cat.title}</div>
+                        <div className="flex flex-wrap gap-1">
+                          {cat.fonts.map((f) => {
+                            const fontId = f.id;
+                            const opt = fontId ? SLAVONIC_FONT_OPTIONS.find((o) => o.id === fontId) : undefined;
+                            const isActive = fontId ? slavonicFontMode === fontId : false;
+                            if (!fontId || !opt) {
+                              return (
+                                <span
+                                  key={f.name}
+                                  className="px-2 py-0.5 rounded-lg bg-black/30 border border-white/10 text-gray-400"
+                                  title={f.description}
+                                >
+                                  {f.name}
+                                </span>
+                              );
+                            }
+                            return (
+                              <button
+                                key={f.name}
+                                type="button"
+                                onClick={() => {
+                                  playSound('select');
+                                  setSlavonicFontMode(fontId);
+                                  setSlavonicFontModeState(fontId);
+                                }}
+                                title={`${f.description} (${opt.otfFile})`}
+                                className={`px-2 py-0.5 rounded-lg border transition-all cursor-pointer flex items-center gap-1 ${
+                                  isActive
+                                    ? 'bg-amber-500 text-black border-amber-300 font-black shadow'
+                                    : 'bg-black/35 hover:bg-amber-500/20 text-gray-200 border-white/15'
+                                }`}
+                              >
+                                <span className={`${opt.swatchClass} text-xs`}>А҆</span>
+                                <span>{opt.shortName}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Portal, Tools, Wikipedia, GitHub & Raw Font Links */}
+                  <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
+                    <a
+                      href={CHURCH_SLAVONIC_FONT_INFO.wikiChurchSlavonicUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/50 text-emerald-200 font-bold"
+                    >
+                      Википедия: Церковнославянский язык ↗
+                    </a>
+                    <a
+                      href={CHURCH_SLAVONIC_FONT_INFO.wikiOldSlavonicCyrillicUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-2.5 py-1 rounded-lg bg-teal-500/20 hover:bg-teal-500/30 border border-teal-400/50 text-teal-200 font-bold"
+                    >
+                      Википедия: Старославянская кириллица (46 букв) ↗
+                    </a>
+                    <a
+                      href={CHURCH_SLAVONIC_FONT_INFO.toolsUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-2.5 py-1 rounded-lg bg-amber-500/25 hover:bg-amber-500/35 border border-amber-400/50 text-amber-200 font-bold"
+                    >
+                      sci.ponomar.net/ru/tools.html ↗
+                    </a>
+                    <a
+                      href="https://www.fonts.uprock.ru/fonts/kuhlenbach"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-2.5 py-1 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-500/40 text-indigo-200 font-bold"
+                    >
+                      fonts.uprock.ru/fonts/kuhlenbach ↗
+                    </a>
+                    <a
+                      href={CHURCH_SLAVONIC_FONT_INFO.portalUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-200 font-bold"
+                    >
+                      sci.ponomar.net/ru/fonts.html ↗
+                    </a>
+                    <a
+                      href={CHURCH_SLAVONIC_FONT_INFO.repoUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 font-bold"
+                    >
+                      github.com/slavonic/Ponomar ↗
+                    </a>
+                    <a
+                      href={CHURCH_SLAVONIC_FONT_INFO.speechGenDocsUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-2.5 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/40 text-sky-200 font-bold"
+                    >
+                      speechgen.io/en/node/api/ ↗
+                    </a>
+                    <a
+                      href={CHURCH_SLAVONIC_FONT_INFO.speechGenHomeUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-2.5 py-1 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-sky-200 font-bold"
+                    >
+                      speechgen.io/ ↗
+                    </a>
+                    {CHURCH_SLAVONIC_FONT_INFO.rawDownloads.map((dl) => (
+                      <a
+                        key={dl.url}
+                        href={dl.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-2 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-200 font-mono"
+                      >
+                        {dl.label.split(' ')[0]} ↓
+                      </a>
+                    ))}
+                  </div>
+
+                  {/* Build Commands */}
+                  <div className="px-2.5 py-1.5 rounded-xl bg-black/50 border border-gray-800 font-mono text-[10px] text-emerald-300 flex flex-wrap gap-x-3 gap-y-0.5">
+                    {CHURCH_SLAVONIC_FONT_INFO.buildCommands.map((cmd) => (
+                      <span key={cmd}>$ {cmd}</span>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            ) : betaLockInfo ? (
               <div className="w-full max-w-lg mt-4 p-4 rounded-3xl bg-emerald-950/40 border-2 border-emerald-500/50 shadow-xl text-center space-y-2 animate-in fade-in">
                 <div className="flex items-center justify-center space-x-2 text-emerald-300 font-black text-xs sm:text-sm uppercase tracking-wider">
                   <span>🎉</span>
@@ -1850,31 +2331,110 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
               </div>
             ) : null}
 
-            {/* Difficulty Switcher: Лёгкий уровень / Сложный уровень */}
-            <div className={`w-full max-w-md mt-5 p-1.5 rounded-2xl border grid grid-cols-2 gap-1.5 shadow-md ${isLightMode ? 'bg-slate-200/90 border-slate-300' : 'bg-[#182329] border-gray-700/80'}`}>
+            {/* SpeechGen API Speech Panel for CIS Courses (Курс СНГ) */}
+            {CIS_SPEECHGEN_LANGS.has(currentCourse.id) && (
+              <div className="w-full max-w-2xl mt-4 p-3.5 rounded-2xl bg-amber-950/30 border border-amber-500/40 shadow-lg text-left space-y-2 animate-in fade-in">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="space-y-0.5">
+                    <div className="flex items-center flex-wrap gap-2">
+                      <span className="text-base">🎙️</span>
+                      <span className="text-xs font-black uppercase tracking-wider text-amber-300">
+                        Курс СНГ • SpeechGen API Speech
+                      </span>
+                      <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-200 border border-amber-500/40">
+                        {resolveSpeechGenCisVoice(currentCourse.id, user.speechGenVoice)}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 text-[10px] text-amber-200/80">
+                      <a href="https://speechgen.io/en/node/api/" target="_blank" rel="noopener noreferrer" className="text-sky-300 hover:underline font-bold">
+                        ↗ speechgen.io/en/node/api/
+                      </a>
+                      <span>•</span>
+                      <a href="https://speechgen.io/" target="_blank" rel="noopener noreferrer" className="text-sky-300 hover:underline font-bold">
+                        ↗ speechgen.io/
+                      </a>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!requireOnline()) return;
+                        playSound('click');
+                        const sample = CIS_SPEECHGEN_VOICE_MAP[currentCourse.id]?.nativeSample || 'Привет! Это тестовая озвучка текста.';
+                        const cisVoice = resolveSpeechGenCisVoice(currentCourse.id, user.speechGenVoice);
+                        void speakWithSpeechGenApi(sample, currentCourse.id, false, cisVoice, user.speechGenFormat || 'mp3').catch(() => {});
+                      }}
+                      className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-black text-[11px] uppercase tracking-wider shadow cursor-pointer active:scale-95 transition-all"
+                    >
+                      🔊 Тест SpeechGen
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playSound('select');
+                        const nextVoice = resolveSpeechGenCisVoice(currentCourse.id, user.speechGenVoice);
+                        setUser(prev => {
+                          const updated: UserProgress = {
+                            ...prev,
+                            voiceProvider: 'speechgen',
+                            speechGenVoice: prev.speechGenVoice || nextVoice,
+                            preferredVoice: prev.speechGenVoice || nextVoice,
+                          };
+                          if (onSaveProgress) onSaveProgress(updated);
+                          return updated;
+                        });
+                      }}
+                      className={`px-3 py-1.5 rounded-xl font-black text-[11px] uppercase tracking-wider border cursor-pointer transition-all ${
+                        user.voiceProvider === 'speechgen'
+                          ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/50'
+                          : 'bg-black/40 hover:bg-black/60 text-amber-200 border-amber-500/40'
+                      }`}
+                    >
+                      {user.voiceProvider === 'speechgen' ? '✅ SpeechGen активен' : '🎙️ Включить SpeechGen'}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Difficulty Switcher: Лёгкий / Средний / Сложный уровень */}
+            <div className={`w-full max-w-lg mt-5 p-1.5 rounded-2xl border grid grid-cols-3 gap-1.5 shadow-md ${isLightMode ? 'bg-slate-200/90 border-slate-300' : 'bg-[#182329] border-gray-700/80'}`}>
               <button
                 type="button"
                 onClick={() => handleSwitchDifficulty('easy')}
-                className={`py-2.5 px-3 rounded-xl font-black text-xs uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                className={`py-2.5 px-2 sm:px-3 rounded-xl font-black text-[11px] sm:text-xs uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-1 ${
                   difficultyLevel === 'easy'
                     ? 'bg-emerald-500 text-slate-950 shadow-md border-b-2 border-emerald-700'
                     : isLightMode ? 'text-slate-700 hover:bg-white/80' : 'text-gray-300 hover:text-white hover:bg-white/5'
                 }`}
               >
                 <span>🌱</span>
-                <span>{user.language !== 'en' ? 'Лёгкий уровень' : 'Easy Level'}</span>
+                <span>{user.language !== 'en' ? 'Лёгкий (+25 XP)' : 'Easy (+25 XP)'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSwitchDifficulty('medium')}
+                className={`py-2.5 px-2 sm:px-3 rounded-xl font-black text-[11px] sm:text-xs uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-1 ${
+                  difficultyLevel === 'medium'
+                    ? 'bg-amber-400 text-slate-950 shadow-md border-b-2 border-amber-600'
+                    : isLightMode ? 'text-slate-700 hover:bg-white/80' : 'text-gray-300 hover:text-white hover:bg-white/5'
+                }`}
+              >
+                <span>⚡</span>
+                <span>{user.language !== 'en' ? 'Средний (+32 XP)' : 'Medium (+32 XP)'}</span>
               </button>
               <button
                 type="button"
                 onClick={() => handleSwitchDifficulty('hard')}
-                className={`py-2.5 px-3 rounded-xl font-black text-xs uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                className={`py-2.5 px-2 sm:px-3 rounded-xl font-black text-[11px] sm:text-xs uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-1 ${
                   difficultyLevel === 'hard'
                     ? 'bg-gradient-to-r from-red-600 to-amber-500 text-white shadow-md border-b-2 border-red-800'
                     : isLightMode ? 'text-slate-700 hover:bg-white/80' : 'text-gray-300 hover:text-white hover:bg-white/5'
                 }`}
               >
                 <span>🔥</span>
-                <span>{user.language !== 'en' ? 'Сложный уровень (+40 XP)' : 'Hard Level (+40 XP)'}</span>
+                <span>{user.language !== 'en' ? 'Сложный (+40 XP)' : 'Hard (+40 XP)'}</span>
               </button>
             </div>
 
@@ -1951,12 +2511,20 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
                   {isWritingLocked ? (
                     <>
                       <span>🔒</span>
-                      <span>{user.language !== 'en' ? 'РАЗДЕЛ ПИСЬМО (ДО 1 НОЯБРЯ 2026)' : 'LETTERS LOCKED (UNTIL NOV 1, 2026)'}</span>
+                      <span>
+                        {isSlavonicLocked
+                          ? (user.language !== 'en' ? 'РАЗДЕЛ ПИСЬМО (ДО 5 ДЕКАБРЯ 2026)' : 'LETTERS LOCKED (UNTIL DEC 5, 2026)')
+                          : (user.language !== 'en' ? 'РАЗДЕЛ ПИСЬМО (ДО 1 НОЯБРЯ 2026)' : 'LETTERS LOCKED (UNTIL NOV 1, 2026)')}
+                      </span>
                     </>
                   ) : isBetaRestricted ? (
                     <>
                       <span>🔒</span>
-                      <span>{user.language !== 'en' ? 'ОГРАНИЧЕНИЕ ПИСЬМА (ДО 1 НОЯ 2026)' : 'WRITING RESTRICTED (UNTIL NOV 1 2026)'}</span>
+                      <span>
+                        {isSlavonicLocked
+                          ? (user.language !== 'en' ? 'ОГРАНИЧЕНИЕ ПИСЬМА (ДО 5 ДЕК 2026)' : 'WRITING RESTRICTED (UNTIL DEC 5 2026)')
+                          : (user.language !== 'en' ? 'ОГРАНИЧЕНИЕ ПИСЬМА (ДО 1 НОЯ 2026)' : 'WRITING RESTRICTED (UNTIL NOV 1 2026)')}
+                      </span>
                     </>
                   ) : (
                     <>
@@ -2021,34 +2589,33 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
             )}
             {/* Klingon hol.kag.org Voice, SAM Speech, PanderMusubi/klingon (tlh_Latn / tlh) & Audio File Bar (Раздел Письмо) */}
             {currentCourse.id === 'tlh' && lettersSectionTab !== 'illusion' && (
-              <div className="w-full max-w-2xl mt-4 p-3.5 bg-[#182329] border border-purple-500/40 rounded-2xl flex flex-col gap-2.5 shadow-lg text-left">
+              <div className="w-full max-w-2xl mt-4 p-4 bg-[#182329] border-2 border-purple-500/50 rounded-2xl flex flex-col gap-3 shadow-xl text-left">
                 <div className="flex items-center justify-between flex-wrap gap-2">
                   <div className="flex items-center gap-2">
-                    <span className="text-lg">🖖</span>
-                    <span className="text-xs font-black text-purple-300 uppercase tracking-wider">
-                      {user.language !== 'en'
-                        ? 'Раздел Письмо • hol.kag.org + SAM + tlh_Latn / tlh'
-                        : 'Writing • hol.kag.org + SAM + tlh_Latn / tlh'}
-                    </span>
+                    <span className="text-xl">🖖</span>
+                    <div>
+                      <span className="text-xs font-black text-purple-300 uppercase tracking-wider block">
+                        {user.language !== 'en'
+                          ? 'Раздел Письмо • hol.kag.org + SAM + tlh_Latn / tlh'
+                          : 'Writing Section • hol.kag.org + SAM + tlh_Latn / tlh'}
+                      </span>
+                      <span className="text-[10px] text-gray-400 font-mono block">
+                        PanderMusubi/klingon • hunspell & nuspell dictionaries
+                      </span>
+                    </div>
                   </div>
                   <div className="flex items-center gap-1.5 flex-wrap">
                     <span className="font-piqad text-sm px-2.5 py-0.5 rounded-full bg-purple-500/20 text-purple-200 border border-purple-500/30">
                       {tlhToPIqaD('tlhIngan Hol')}
                     </span>
-                    <span
-                      className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-lg bg-emerald-950/70 border border-emerald-500/40 text-emerald-300"
-                      title="hunspell -d tlh_Latn /usr/share/dict/klingon-latin • nuspell -d tlh /usr/share/dict/klingon"
-                    >
-                      tlh_Latn • hunspell/nuspell
-                    </span>
                     <a
-                      href={KLINGON_SAM_HOMEPAGE}
+                      href={KLINGON_GITHUB_DICT_URL}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-[10px] font-black px-2 py-0.5 rounded-lg bg-sky-950/70 border border-sky-500/40 text-sky-300 hover:text-white transition-colors"
-                      title="SAM Software Automatic Mouth (https://discordier.github.io/sam/)"
+                      className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-lg bg-emerald-950/70 border border-emerald-500/40 text-emerald-300 hover:text-white transition-colors"
+                      title="GitHub: PanderMusubi/klingon (hunspell & nuspell)"
                     >
-                      SAM ↗
+                      GitHub ↗
                     </a>
                     <a
                       href={KLINGON_HOL_NUQNEH_URL}
@@ -2059,28 +2626,59 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
                     >
                       hol.kag.org ↗
                     </a>
+                    <a
+                      href={KLINGON_SAM_HOMEPAGE}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-[10px] font-black px-2 py-0.5 rounded-lg bg-sky-950/70 border border-sky-500/40 text-sky-300 hover:text-white transition-colors"
+                      title="SAM Software Automatic Mouth (https://discordier.github.io/sam/)"
+                    >
+                      SAM ↗
+                    </a>
                   </div>
                 </div>
+
+                {/* Dictionary Commands Badges */}
+                <div className="p-2.5 bg-black/40 border border-purple-900/60 rounded-xl space-y-1">
+                  <div className="text-[10px] font-bold text-stone-400 uppercase tracking-wider">
+                    {user.language !== 'en' ? 'Словари и проверка орфографии (PanderMusubi/klingon):' : 'Dictionaries & Spellcheck (PanderMusubi/klingon):'}
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1 text-[10px] font-mono text-emerald-300/90">
+                    <div className="bg-stone-900/80 px-2 py-0.5 rounded border border-stone-800 truncate" title={KLINGON_HUNSPELL_LATN_CMD}>
+                      {KLINGON_HUNSPELL_LATN_CMD}
+                    </div>
+                    <div className="bg-stone-900/80 px-2 py-0.5 rounded border border-stone-800 truncate" title={KLINGON_HUNSPELL_PIQAD_CMD}>
+                      {KLINGON_HUNSPELL_PIQAD_CMD}
+                    </div>
+                    <div className="bg-stone-900/80 px-2 py-0.5 rounded border border-stone-800 truncate" title={KLINGON_NUSPELL_LATN_CMD}>
+                      {KLINGON_NUSPELL_LATN_CMD}
+                    </div>
+                    <div className="bg-stone-900/80 px-2 py-0.5 rounded border border-stone-800 truncate" title={KLINGON_NUSPELL_PIQAD_CMD}>
+                      {KLINGON_NUSPELL_PIQAD_CMD}
+                    </div>
+                  </div>
+                </div>
+
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     onClick={() => handleSwitchKlingonSpeechMode('hol', 'nuqneH')}
                     className={`flex-1 min-w-[140px] py-2 px-3 rounded-xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer transition-all border ${
                       klingonSpeechMode !== 'client'
-                        ? 'bg-indigo-600/85 border-indigo-400 text-white shadow-md'
+                        ? 'bg-indigo-600/90 border-indigo-400 text-white shadow-md'
                         : 'bg-gray-800 hover:bg-gray-700 border-gray-700 text-indigo-200'
                     }`}
                     title="hol.kag.org (https://hol.kag.org/sentence/nuqneH)"
                   >
                     <span>🎧</span>
-                    <span>hol.kag.org</span>
+                    <span>hol.kag.org (nuqneH)</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => handleSwitchKlingonSpeechMode('client', 'nuqneH')}
                     className={`flex-1 min-w-[130px] py-2 px-3 rounded-xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer transition-all border ${
                       klingonSpeechMode === 'client'
-                        ? 'bg-sky-600/80 border-sky-400 text-white shadow-md'
+                        ? 'bg-sky-600/90 border-sky-400 text-white shadow-md'
                         : 'bg-gray-800 hover:bg-gray-700 border-gray-700 text-sky-200'
                     }`}
                     title="SAM Software Automatic Mouth (https://discordier.github.io/sam/)"
@@ -2094,16 +2692,21 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
                     className="py-2 px-3 rounded-xl bg-purple-600/80 hover:bg-purple-500 text-white text-xs font-black uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer transition-all"
                   >
                     <VolumeIcon className="w-4 h-4" />
-                    <span>{user.language !== 'en' ? 'Тест' : 'Test'}</span>
+                    <span>{user.language !== 'en' ? 'Тест звука' : 'Test Audio'}</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => {
                       if (!requireOnline()) return;
                       playSound('click');
-                      void downloadKlingonAudioFile('nuqneH', false, klingonSpeechMode).catch(() => {});
+                      void downloadKlingonAudioFile('nuqneH', false, klingonSpeechMode)
+                        .then(info => {
+                          console.log("Audio saved:", info.filename);
+                        })
+                        .catch(() => {});
                     }}
                     className="py-2 px-3 rounded-xl bg-gray-800 hover:bg-gray-700 text-emerald-300 border border-emerald-500/40 text-xs font-black uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer transition-all"
+                    title={user.language !== 'en' ? 'Скачать аудио-файл клингонский (.mp3 / .wav)' : 'Download Klingon audio file (.mp3 / .wav)'}
                   >
                     <span>💾</span>
                     <span>{user.language !== 'en' ? 'Аудио-файл' : 'Audio File'}</span>
@@ -2484,7 +3087,9 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
                         }`}
                       >
                         <div className="flex items-center space-x-3 min-w-0">
-                          <span className="text-2xl">{c.flagCode || '🌐'}</span>
+                          <span className="text-2xl">
+                            {BETA_NON_LANGUAGE_COURSES.find((b) => b.id === c.id)?.icon || c.flagCode || '🌐'}
+                          </span>
                           <div className="text-left min-w-0">
                             <div className="flex items-center space-x-2">
                               <span className="font-black text-sm block text-white truncate">
@@ -2499,12 +3104,44 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
                             <span className="text-xs text-gray-400 font-bold block truncate">
                               {c.name}
                             </span>
-                            {c.isBeta || ['kk', 'uz', 'hy', 'ka', 'az'].includes(c.id) ? (
+                            {isBetaNonLanguageCourse(c.id) ? (
+                              <div className="mt-1 flex flex-wrap gap-1 text-[10px] font-black">
+                                <span className="px-2 py-0.5 rounded-md bg-rose-500/20 border border-rose-500/40 text-rose-200">
+                                  🚫 Письмо не доступ
+                                </span>
+                                <span className={`px-2 py-0.5 rounded-md border ${
+                                  isBetaNonLanguageLocked()
+                                    ? 'text-amber-300 bg-amber-500/20 border-amber-500/40'
+                                    : 'text-emerald-300 bg-emerald-500/20 border-emerald-500/40'
+                                }`}>
+                                  {isBetaNonLanguageLocked() ? '🔒 Бета Не Язык: доступ 5 декабря 2026 год' : '✅ Открыт (5 декабря 2026 г.)'}
+                                </span>
+                              </div>
+                            ) : c.id === 'cu' ? (
+                              <div className={`mt-1 text-[10px] font-black px-2 py-0.5 rounded-md flex items-center gap-1 border ${
+                                isChurchSlavonicLocked()
+                                  ? 'text-amber-300 bg-amber-500/20 border-amber-500/40'
+                                  : 'text-emerald-300 bg-emerald-500/20 border-emerald-500/40'
+                              }`}>
+                                <span>{isChurchSlavonicLocked() ? '🔒' : '✅'}</span>
+                                <span className="truncate">
+                                  {isChurchSlavonicLocked()
+                                    ? 'Доступ 5 декабря 2026 год'
+                                    : 'Раздел «Письмо» открыт (5 декабря 2026 г.)'}
+                                </span>
+                              </div>
+                            ) : c.isBeta || ['kk', 'uz', 'hy', 'ka', 'az'].includes(c.id) ? (
                               <div className="mt-1 text-[10px] text-emerald-300 font-black bg-emerald-500/20 border border-emerald-500/40 px-2 py-0.5 rounded-md flex items-center gap-1">
                                 <span>✅</span>
                                 <span className="truncate">Раздел «Письмо» открыт (1 ноября 2026 г.)</span>
                               </div>
                             ) : null}
+                            {c.id === 'cu' && (
+                              <div className="mt-1 text-[10px] text-amber-200 font-bold flex items-center gap-1">
+                                <span className="font-slavonic text-sm">Словѣ́ньскїй</span>
+                                <span>• Шрифт Ponomar (sci.ponomar.net)</span>
+                              </div>
+                            )}
                             {c.id === 'tlh' && (
                               <div className="mt-1 text-[9px] text-emerald-300 font-bold flex items-center gap-1">
                                 <span className="font-klingon text-xs">tlhIngan Hol</span>

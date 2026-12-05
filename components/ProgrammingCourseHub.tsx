@@ -14,8 +14,8 @@ import { isRuntimeOnline, notifyNetworkOffline, OFFLINE_INTERNET_REQUIRED_MESSAG
 
 interface ProgrammingCourseHubProps {
   language?: string;
-  difficultyLevel?: 'easy' | 'hard';
-  onChangeDifficulty?: (level: 'easy' | 'hard') => void;
+  difficultyLevel?: 'easy' | 'medium' | 'hard';
+  onChangeDifficulty?: (level: 'easy' | 'medium' | 'hard') => void;
   onStartLesson: (topicOverride: string) => void;
   playSound: (sound: string) => void;
   setToast: (msg: string | null) => void;
@@ -168,7 +168,22 @@ export const ProgrammingCourseHub: React.FC<ProgrammingCourseHubProps> = ({
                       : 'text-slate-400 hover:text-white'
                   }`}
                 >
-                  {isRu ? 'Лёгкий уровень' : 'Easy Level'}
+                  {isRu ? 'Лёгкий' : 'Easy'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!requireOnline()) return;
+                    playSound('click');
+                    onChangeDifficulty('medium');
+                  }}
+                  className={`px-3 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    difficultyLevel === 'medium'
+                      ? 'bg-amber-600 text-white'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  {isRu ? 'Средний' : 'Medium'}
                 </button>
                 <button
                   type="button"
@@ -183,7 +198,7 @@ export const ProgrammingCourseHub: React.FC<ProgrammingCourseHubProps> = ({
                       : 'text-slate-400 hover:text-white'
                   }`}
                 >
-                  {isRu ? 'Сложный уровень' : 'Hard Level'}
+                  {isRu ? 'Сложный' : 'Hard'}
                 </button>
               </div>
             )}

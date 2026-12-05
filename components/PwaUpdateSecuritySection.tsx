@@ -142,22 +142,17 @@ export const PwaUpdateSecuritySection: React.FC<PwaUpdateSecuritySectionProps> =
     setAppUpdateStatus(null);
 
     try {
-      if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
-        const registration = await navigator.serviceWorker.getRegistration();
-        if (registration) {
-          await registration.update();
-        }
-      }
+      await preparePwaCachesAndWorker();
     } catch (e) {
-      console.warn('SW update check error:', e);
+      console.warn('Web update check error:', e);
     }
 
     setTimeout(() => {
       setIsCheckingAppUpdate(false);
       setAppUpdateStatus(
         isRu
-          ? `✅ Приложение DuoWindo6601 Progressive Web App (PWA) актуально (версия v${activeDisplayVersion} • ${APP_PWA_CORE_VERSION} PWA Core). Все модули, аудио-курсы и маскот обновлены!`
-          : `✅ DuoWindo6601 Progressive Web App (PWA) is up to date (v${activeDisplayVersion} • ${APP_PWA_CORE_VERSION} PWA Core). All assets cached!`
+          ? `✅ Приложение DuoWindo6601 актуально (версия v${activeDisplayVersion} • ${APP_PWA_CORE_VERSION} Online Core). Работает только онлайн (без офлайн-режима), без VPN и с VPN!`
+          : `✅ DuoWindo6601 is up to date (v${activeDisplayVersion} • ${APP_PWA_CORE_VERSION} Online Core). Online-only (no offline mode), works without VPN and with VPN!`
       );
     }, 900);
   };
@@ -428,9 +423,9 @@ export const PwaUpdateSecuritySection: React.FC<PwaUpdateSecuritySectionProps> =
               <span className="font-bold text-white">Standalone PWA / Desktop / Mobile</span>
             </div>
             <div className="flex justify-between py-1 border-b border-gray-800">
-              <span className="text-gray-400">{isRu ? 'Сервис-воркер (Service Worker):' : 'Service Worker:'}</span>
+              <span className="text-gray-400">{isRu ? 'Режим работы сети:' : 'Network Mode:'}</span>
               <span className={`font-bold ${isModern ? 'text-emerald-400' : 'text-red-400'}`}>
-                {isModern ? 'Workbox 7 (Активен)' : 'Не поддерживается (Старая ОС)'}
+                {isModern ? (isRu ? 'Онлайн (Без офлайн-режима • VPN / без VPN)' : 'Online-Only (No Offline • VPN / No VPN)') : 'Не поддерживается (Старая ОС)'}
               </span>
             </div>
             <div className="flex justify-between py-1 border-b border-gray-800">

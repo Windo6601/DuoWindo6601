@@ -2,19 +2,19 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { registerSW } from 'virtual:pwa-register';
-
-// Register PWA Service Worker via vite-plugin-pwa
+// Completely disable offline mode on us-east1.run.app and ai.studio:
+// unregister any legacy Service Workers and clear offline CacheStorage entries on startup.
 if (typeof window !== 'undefined') {
-  registerSW({
-    immediate: true,
-    onRegistered(r) {
-      console.log('[PWA] Service Worker registered:', r);
-    },
-    onRegisterError(error) {
-      console.error('[PWA] Service Worker registration failed:', error);
-    }
-  });
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.getRegistrations()
+      .then((registrations) => Promise.all(registrations.map((reg) => reg.unregister())))
+      .catch(() => {});
+  }
+  if ('caches' in window) {
+    window.caches.keys()
+      .then((keys) => Promise.all(keys.map((k) => window.caches.delete(k))))
+      .catch(() => {});
+  }
 }
 
 const rootElement = document.getElementById('root');

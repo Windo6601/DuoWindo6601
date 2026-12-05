@@ -104,7 +104,7 @@ export const APK_TROUBLESHOOTING_STEPS: ApkTroubleshootingStep[] = [
     titleRu: 'Установите DuoWindo6601 как PWA (Работает на Android и iOS)',
     titleEn: 'Install DuoWindo6601 as PWA (Works on Android & iOS)',
     descRu: 'DuoWindo6601 — это полноценное PWA! Вы получаете нативный ярлык на главном экране смартфона без необходимости скачивать APK, без конфликтов подписей и без риска повреждения архива.',
-    descEn: 'DuoWindo6601 is a full Progressive Web App! Get a native home screen icon without downloading APKs, zero signature conflicts, and full offline caching.',
+    descEn: 'DuoWindo6601 is an online Web App (PWA)! Get a native home screen icon without downloading APKs, zero signature conflicts, and no offline mode.',
     actionType: 'pwa-install',
     actionLabelRu: '📱 Установить DuoWindo6601 на смартфон',
     actionLabelEn: '📱 Install DuoWindo6601 on device',

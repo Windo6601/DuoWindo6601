@@ -8,7 +8,8 @@ import { auth, db, googleProvider, handleFirestoreError, OperationType } from '.
 import { MultiUserShareModal } from './components/MultiUserShareModal';
 import { AppScreen, Exercise, MathDifficulty, UserProgress, Course, WordToken, LeaderboardEntry, SubscriptionTier, RoleplayMessage, CharacterAvatarConfig } from './types';
 import { Chess, Square } from 'chess.js';
-import { generateExercise, checkAnswerWithAI, pingGeminiApi, speakText, startRoleplay, replyToRoleplay, generateIllusion, generateDrawing, checkDrawing, getChessMove, getChessChatReply, getChessTutorialHint, translateText, getMistakeExplanation, generateIshihara, generateInterviewQuestion, getInterviewHint, generateReading, generateVideoCallRoleplayResponse, notifyNetworkOffline, OFFLINE_INTERNET_REQUIRED_MESSAGE, isNetworkDisconnectError, clearLessonCache } from './services/geminiService';
+import { generateExercise, checkAnswerWithAI, pingGeminiApi, speakText, speakWithSpeechGenApi, startRoleplay, replyToRoleplay, generateIllusion, generateDrawing, checkDrawing, getChessMove, getChessChatReply, getChessTutorialHint, translateText, getMistakeExplanation, generateIshihara, generateInterviewQuestion, getInterviewHint, generateReading, generateVideoCallRoleplayResponse, notifyNetworkOffline, OFFLINE_INTERNET_REQUIRED_MESSAGE, isNetworkDisconnectError, clearLessonCache } from './services/geminiService';
+import { CIS_SPEECHGEN_LANGS, CIS_SPEECHGEN_VOICE_MAP, resolveSpeechGenCisVoice } from './services/multilingualTtsHelper';
 import { generateMathExercise, getMathDifficultyMeta, MathTopic } from './services/mathExerciseService';
 import { TypewriterText } from './components/TypewriterText';
 
@@ -57,10 +58,12 @@ import { IncognitoRestrictionsModal } from './components/IncognitoRestrictionsMo
 import { IncognitoDataExportModal } from './components/IncognitoDataExportModal';
 import { FirebaseExportModal } from './components/FirebaseExportModal';
 import { DataDeletionModal, isUserAdminAccount } from './components/DataDeletionModal';
+import { CensorshipSettingsCard } from './components/CensorshipSettingsCard';
+import { censorText, validateSafeName } from './services/censorshipService';
 import { DataTransferExpertModal } from './components/DataTransferExpertModal';
 import { PlacementTestModal } from './components/PlacementTestModal';
 import { PWAInstallButton, PWAInstructionModal } from './components/PWAInstallButton';
-import { OfflineIndicator } from './components/OfflineIndicator';
+import { OfflineIndicator, isAppOnlineNow, useOnlineStatus } from './components/OfflineIndicator';
 import { DuoWindo6601PoemModal } from './components/DuoWindo6601PoemModal';
 import { DuoWindo6601RadioButton } from './components/DuoWindo6601RadioButton';
 import { DuoWindo6601RadioModal, getCompletedRadioEpisodeIds } from './components/DuoWindo6601RadioModal';
@@ -70,6 +73,8 @@ import { MusicStudioModal } from './components/MusicStudioModal';
 import { StreakSaverCountdown } from './components/StreakSaverCountdown';
 import { NotificationManager, NotificationPromptBanner } from './components/NotificationManager';
 import { TranslatorScreen } from './components/TranslatorScreen';
+import { ArtWorkoutScreen } from './components/ArtWorkoutScreen';
+import { ChessPiecesStudyScreen } from './components/ChessPiecesStudyScreen';
 import { 
   downloadFirebaseExportFile, 
   copyFirebaseExportToClipboard 
@@ -119,7 +124,27 @@ import {
   LOCKED_SWITCH_LANGUAGES,
   UNLOCK_DEADLINE_ISO,
   isBetaWritingRestricted,
-  getBetaWritingRestrictedInfo
+  getBetaWritingRestrictedInfo,
+  isChurchSlavonicLocked,
+  getChurchSlavonicDaysRemaining,
+  CHURCH_SLAVONIC_FONT_INFO,
+  SlavonicFontMode,
+  getSlavonicFontMode,
+  getSlavonicFontMeta,
+  isValidSlavonicFontMode,
+  setSlavonicFontMode,
+  SLAVONIC_FONT_CHANGE_EVENT,
+  SLAVONIC_LANGUAGE_STAGES,
+  SlavonicLanguageStage,
+  getSlavonicLanguageStage,
+  setSlavonicLanguageStage,
+  getSlavonicStageMeta,
+  isValidSlavonicLanguageStage,
+  SLAVONIC_STAGE_CHANGE_EVENT,
+  isBetaNonLanguageCourse,
+  isBetaNonLanguageLocked,
+  getBetaNonLanguageDaysRemaining,
+  BETA_NON_LANGUAGE_COURSES,
 } from './services/languageLockService';
 import { EXTENDED_TRANSLATIONS } from './services/extendedTranslations';
 import { DomainMigrationBanner } from './components/DomainMigrationBanner';
@@ -557,11 +582,44 @@ export const BETA_COURSES: Course[] = [
   { id: 'tt', name: 'Tatar', localName: 'Татарский (Татар теле)', flagCode: 'ru', themeColor: 'bg-teal-600', themeBorder: 'border-teal-800', mascotVariant: 'default', isBeta: true, betaTag: 'Тюркский', betaVersion: 'v0.9.5 Beta', betaFeedbackCount: 230, writingRestrictionNotice: '✅ Раздел «Письмо» открыт (1 ноября 2026 г.)' },
   { id: 'hv', name: 'High Valyrian', localName: 'Высокий валирийский (Valyrio)', flagCode: 'gb', themeColor: 'bg-purple-700', themeBorder: 'border-purple-900', mascotVariant: 'default', isBeta: true, betaTag: 'Вымышленный', betaVersion: 'v0.8.0 Beta', betaFeedbackCount: 76, writingRestrictionNotice: '✅ Раздел «Письмо» открыт (1 ноября 2026 г.)' },
   { id: 'tlh', name: 'Klingon', localName: 'Клингонский (tlhIngan Hol)', flagCode: 'us', themeColor: 'bg-stone-700', themeBorder: 'border-stone-900', mascotVariant: 'default', isBeta: true, betaTag: 'Вымышленный', betaVersion: 'v0.7.3 Beta', betaFeedbackCount: 63, writingRestrictionNotice: '✅ Раздел «Письмо» открыт (1 ноября 2026 г.)' },
-  { id: 'yi', name: 'Yiddish', localName: 'Идиш (ייִдиш)', flagCode: 'il', themeColor: 'bg-indigo-600', themeBorder: 'border-indigo-800', mascotVariant: 'default', isBeta: true, betaTag: 'Германский / Еврейский', betaVersion: 'v0.9.2 Beta', betaFeedbackCount: 91, writingRestrictionNotice: '✅ Раздел «Письмо» открыт (1 ноября 2026 г.)' }
+  { id: 'yi', name: 'Yiddish', localName: 'Идиш (ייִдиш)', flagCode: 'il', themeColor: 'bg-indigo-600', themeBorder: 'border-indigo-800', mascotVariant: 'default', isBeta: true, betaTag: 'Германский / Еврейский', betaVersion: 'v0.9.2 Beta', betaFeedbackCount: 91, writingRestrictionNotice: '✅ Раздел «Письмо» открыт (1 ноября 2026 г.)' },
+  { id: 'cu', name: 'Church Slavonic', localName: 'Церковнославянский (Словѣ́ньскїй)', flagCode: 'ru', themeColor: 'bg-amber-700', themeBorder: 'border-amber-900', mascotVariant: 'default', isBeta: true, betaTag: 'Литургический / Классический', betaVersion: 'v0.7.0 Beta', betaFeedbackCount: 112, writingRestrictionNotice: '🔒 Раздел «Письмо» (Буквы, Изучение слов, Аудио: ЧТО ВЫ УСЛЫШАЛИ?) и во время урока будут доступны 5 декабря 2026 год' },
+  ...BETA_NON_LANGUAGE_COURSES.map((bn) => ({
+    id: bn.id,
+    name: bn.name,
+    localName: bn.localNameRu,
+    flagCode: bn.id,
+    themeColor: bn.themeColor,
+    themeBorder: bn.themeBorder,
+    mascotVariant: 'default' as const,
+    isBeta: true,
+    isNonLanguage: true,
+    betaTag: bn.betaTag,
+    betaVersion: bn.betaVersion,
+    betaFeedbackCount: bn.betaFeedbackCount,
+    writingRestrictionNotice: '🚫 Раздел «Письмо» не доступен • 🔒 Курс-Бета Не Язык будет доступен 5 декабря 2026 год',
+  }))
 ];
 
-const SPECIAL_IDS = ['math', 'music', 'chess', 'coding', 'art', 'hv', 'tlh'];
-const NON_LANGUAGE_IDS = ['math', 'music', 'chess', 'coding', 'art'];
+const SPECIAL_IDS = ['math', 'music', 'chess', 'coding', 'art', 'hv', 'tlh', 'logic', 'physics', 'astronomy', 'finance'];
+const NON_LANGUAGE_IDS = ['math', 'music', 'chess', 'coding', 'art', 'logic', 'physics', 'astronomy', 'finance'];
+
+const getSpecialCourseSymbol = (courseId: string): string => {
+  switch (courseId) {
+    case 'math': return 'Σ';
+    case 'music': return '♫';
+    case 'chess': return '♔';
+    case 'coding': return '💻';
+    case 'art': return '🎨';
+    case 'hv': return '🐉';
+    case 'tlh': return '🖖';
+    case 'logic': return '🧠';
+    case 'physics': return '⚛️';
+    case 'astronomy': return '🔭';
+    case 'finance': return '💹';
+    default: return '🚀';
+  }
+};
 
 const CONLANG_IDS = ['yi', 'hv', 'tlh'];
 const BETA_IDS = BETA_COURSES.map(c => c.id);
@@ -3466,8 +3524,956 @@ const DUO_TIPS = [
   "⚡ Не прерывайте серию ударных дней — вы на верном пути!",
   "🧠 Регулярность занятий намного важнее их длительности!",
   "🎉 Каждый пройденный урок приближает вас к заветной цели!",
-  "🌟 Изучение нового языка тренирует память и мозг!"
+  "🌟 Изучение нового языка тренирует память и мозг!",
+  "📚 Языковые курсы: в сложном режиме упражнения длиннее и глубже — читайте внимательно!",
+  "♟️ Шахматы, музыка и математика: развивают логику, гармонию и критическое мышление!",
+  "📜 Бета-курс церковнославянского: богатство древней кириллицы и праславянских корней!",
+  "🚀 Бета-курсы точных наук (физика, астрономия, финансы): фундаментальные законы Вселенной!",
+  "🔄 Вы можете переключать Лёгкий, Средний и Сложный уровень прямо во время урока кнопками вверху!"
 ];
+
+const DUO_TIPS_BY_LANG: Record<string, string[]> = {
+  ru: DUO_TIPS,
+  en: [
+    "🦉 Duo is sharpening pencils and preparing your flashcards...",
+    "💡 Just 15 minutes a day helps you build lasting fluency!",
+    "✨ Don't be afraid of mistakes — you learn fastest from trying!",
+    "🎯 Selecting personalized exercises matched to your level...",
+    "⚡ Keep your daily streak alive — you're on the right track!",
+    "🧠 Consistency matters much more than long study marathons!",
+    "🎉 Every completed lesson brings you closer to your goal!",
+    "🌟 Learning new skills strengthens memory and focus!",
+    "📚 Language courses: Hard mode features richer, multi-line sentences!",
+    "♟️ Chess, Music & Math sharpen logic, harmony, and critical thinking!",
+    "📜 Beta language courses explore ancient scripts and unique worlds!",
+    "🚀 Beta science & finance courses reveal real-world fundamentals!",
+    "🔄 Switch Easy, Medium, and Hard levels anytime using the top bar!"
+  ],
+  de: [
+    "🦉 Duo spitzt die Stifte und legt deine Lernkarten bereit...",
+    "💡 15 Minuten am Tag führen dich zu sicherer Sprachpraxis!",
+    "✨ Keine Angst vor Fehlern — aus ihnen lernst du am schnellsten!",
+    "🎯 Wir stellen passende Übungen für dein Niveau zusammen...",
+    "⚡ Halte deine Serie am Leben — du bist auf dem richtigen Weg!",
+    "🧠 Regelmäßigkeit ist wichtiger als stundenlanges Pauken!",
+    "🎉 Jede abgeschlossene Lektion bringt dich deinem Ziel näher!",
+    "🌟 Neues Wissen trainiert Gedächtnis und Konzentration!",
+    "📚 Sprachkurse: Im schweren Modus warten tiefere Texte!",
+    "♟️ Schach, Musik & Mathematik stärken Logik und Kreativität!",
+    "📜 Beta-Sprachkurse entdecken historische Schriften und Kulturen!",
+    "🚀 Beta-Wissenschaftskurse vermitteln spannende Grundgesetze!",
+    "🔄 Du kannst Leicht, Mittel und Schwer jederzeit oben umschalten!"
+  ],
+  fr: [
+    "🦉 Duo taille ses crayons et prépare tes cartes d'étude...",
+    "💡 15 minutes par jour suffisent pour progresser durablement !",
+    "✨ N'aie pas peur des erreurs : on apprend plus vite en essayant !",
+    "🎯 Préparation d'exercices adaptés à ton niveau...",
+    "⚡ Garde ta série active — tu es sur la bonne voie !",
+    "🧠 La régularité compte bien plus que la durée d'une séance !",
+    "🎉 Chaque leçon terminée te rapproche de ton objectif !",
+    "🌟 Apprendre chaque jour stimule la mémoire et l'esprit !",
+    "📚 Cours de langues : le mode Difficile propose des textes riches !",
+    "♟️ Échecs, Musique et Maths développent logique et harmonie !",
+    "📜 Les cours Bêta de langues explorent des écritures uniques !",
+    "🚀 Les cours Bêta scientifiques explorent les lois de l'univers !",
+    "🔄 Change entre Facile, Moyen et Difficile à tout moment en haut !"
+  ],
+  es: [
+    "🦉 Duo está afilando los lápices y preparando tus tarjetas...",
+    "💡 ¡15 minutos al día bastan para avanzar con fluidez!",
+    "✨ No temas equivocarte: ¡con los errores aprendes más rápido!",
+    "🎯 Preparando ejercicios personalizados para tu nivel...",
+    "⚡ ¡Mantén viva tu racha diaria — vas por buen camino!",
+    "🧠 La constancia importa mucho más que la duración!",
+    "🎉 ¡Cada lección completada te acerca a tu meta!",
+    "🌟 ¡Aprender cosas nuevas entrena la memoria y la mente!",
+    "📚 Cursos de idiomas: ¡el modo Difícil incluye textos más profundos!",
+    "♟️ ¡Ajedrez, Música y Matemáticas potencian tu pensamiento lógico!",
+    "📜 ¡Los cursos Beta de idiomas exploran escrituras fascinantes!",
+    "🚀 ¡Los cursos Beta de ciencias revelan las leyes del universo!",
+    "🔄 ¡Cambia entre Fácil, Medio y Difícil arriba en cualquier momento!"
+  ],
+  ja: [
+    "🦉 Duoが鉛筆を削って学習カードを準備しています...",
+    "💡 1日15分の学習で、確かなスキルが身につきます！",
+    "✨ 間違いを恐れずに — 挑戦するほど早く上達します！",
+    "🎯 あなたのレベルに合った問題を準備中...",
+    "⚡ 連続記録を途切れさせないで — その調子です！",
+    "🧠 長時間の詰め込みより、毎日の継続がずっと大切です！",
+    "🎉 1つレッスンを終えるたびに目標へ近づきます！",
+    "🌟 新しい学びは記憶力と集中力を鍛えます！",
+    "📚 言語コース：上級モードでは長文で深い問題が登場します！",
+    "♟️ チェス・音楽・数学は論理力と創造力を育てます！",
+    "📜 ベータ言語コースでは歴史ある文字や特別な世界を学べます！",
+    "🚀 ベータ科学・金融コースで世界の仕組みを探求しよう！",
+    "🔄 上部のボタンで「初級・中級・上級」をいつでも切り替え可能！"
+  ],
+  zh: [
+    "🦉 Duo 正在削铅笔并整理你的学习卡片...",
+    "💡 每天只需 15 分钟，就能稳步提升表达能力！",
+    "✨ 别害怕犯错 — 从错误中学习进步最快！",
+    "🎯 正在根据你的水平匹配专属练习...",
+    "⚡ 保持每日连胜纪录 — 你正走在正确的道路上！",
+    "🧠 每天坚持比单次长时间学习更重要！",
+    "🎉 每完成一节课，都让你离目标更近一步！",
+    "🌟 学习新技能能够有效锻炼记忆与专注力！",
+    "📚 语言课程：困难模式包含更长、更有深度的练习！",
+    "♟️ 国际象棋、音乐与数学锻炼逻辑与创造力！",
+    "📜 测试版语言课程带你探索古老文字与独特文化！",
+    "🚀 测试版科学课程带你探索物理、天文与金融规律！",
+    "🔄 可随时使用顶部按钮切换「简单 / 中等 / 困难」模式！"
+  ],
+  ar: [
+    "🦉 يجهز Duo أقلامه وبطاقات التعلم الخاصة بك...",
+    "💡 15 دقيقة يومياً تكفي لبناء مهارة راسخة!",
+    "✨ لا تخف من الأخطاء — التجربة تسرّع التعلم!",
+    "🎯 نختار تمارين مخصصة تناسب مستواك...",
+    "⚡ حافظ على سلسلة أيامك المتواصلة — أنت على المسار الصحيح!",
+    "🧠 الاستمرارية أهم بكثير من طول الجلسة!",
+    "🎉 كل درس تكمله يقربك أكثر من هدفك!",
+    "🌟 تعلم مهارات جديدة يقوي الذاكرة والتركيز!",
+    "📚 دورات اللغات: المستوى الصعب يقدم نصوصاً أعمق وأطول!",
+    "♟️ الشطرنج والموسيقى والرياضيات تنمي المنطق والإبداع!",
+    "📜 دورات اللغات التجريبية تستكشف خطوطاً وثقافات عريقة!",
+    "🚀 دورات العلوم التجريبية تكشف قوانين الفيزياء والفضاء والمال!",
+    "🔄 يمكنك التبديل بين سهل ومتوسط وصعب من الأعلى في أي وقت!"
+  ],
+  pt: [
+    "🦉 O Duo está apontando os lápis e preparando seus cartões...",
+    "💡 15 minutos por dia fazem uma enorme diferença na fluência!",
+    "✨ Não tenha medo de errar — errar acelera o aprendizado!",
+    "🎯 Selecionando exercícios personalizados para o seu nível...",
+    "⚡ Mantenha sua ofensiva ativa — você está no caminho certo!",
+    "🧠 A constância vale muito mais do que sessões longas!",
+    "🎉 Cada lição concluída aproxima você do seu objetivo!",
+    "🌟 Aprender novos temas fortalece a memória e o foco!",
+    "📚 Cursos de idiomas: o modo Difícil traz frases mais completas!",
+    "♟️ Xadrez, Música e Matemática desenvolvem lógica e harmonia!",
+    "📜 Cursos Beta de idiomas exploram escritas antigas e únicas!",
+    "🚀 Cursos Beta de ciências revelam as leis do universo!",
+    "🔄 Alterne entre Fácil, Médio e Difícil a qualquer momento!"
+  ],
+  it: [
+    "🦉 Duo sta temperando le matite e preparando le schede...",
+    "💡 15 minuti al giorno costruiscono una padronanza duratura!",
+    "✨ Non temere gli errori: sbagliando si impara più in fretta!",
+    "🎯 Stiamo preparando esercizi adatti al tuo livello...",
+    "⚡ Tieni vivo il tuo slancio quotidiano — sei sulla strada giusta!",
+    "🧠 La costanza conta molto più della durata!",
+    "🎉 Ogni lezione completata ti avvicina al tuo traguardo!",
+    "🌟 Imparare cose nuove allena la memoria e la mente!",
+    "📚 Corsi di lingua: la modalità Difficile offre testi più ricchi!",
+    "♟️ Scacchi, Musica e Matematica allenano logica e creatività!",
+    "📜 I corsi Beta di lingue esplorano scritture affascinanti!",
+    "🚀 I corsi Beta scientifici svelano le leggi dell'universo!",
+    "🔄 Cambia tra Facile, Medio e Difficile in alto in ogni momento!"
+  ],
+  tr: [
+    "🦉 Duo kalemleri açıyor ve çalışma kartlarını hazırlıyor...",
+    "💡 Günde 15 dakika çalışarak kalıcı akıcılık kazanabilirsiniz!",
+    "✨ Hata yapmaktan korkmayın — hatalardan daha hızlı öğrenilir!",
+    "🎯 Seviyenize uygun kişisel alıştırmalar hazırlanıyor...",
+    "⚡ Günlük serinizi bozmayın — doğru yoldasınız!",
+    "🧠 Düzenli çalışmak, tek seferde uzun çalışmaktan önemlidir!",
+    "🎉 Tamamladığınız her ders sizi hedefinize yaklaştırır!",
+    "🌟 Yeni beceriler öğrenmek hafızayı ve odaklanmayı güçlendirir!",
+    "📚 Dil kursları: Zor modda daha uzun ve kapsamlı cümleler var!",
+    "♟️ Satranç, Müzik ve Matematik mantığı ve yaratıcılığı geliştirir!",
+    "📜 Beta dil kursları kadim alfabeleri ve dünyaları keşfeder!",
+    "🚀 Beta bilim kursları evrenin temel kurallarını öğretir!",
+    "🔄 Üstteki düğmelerle Kolay, Orta ve Zor arasında geçiş yapın!"
+  ],
+  ko: [
+    "🦉 Duo가 연필을 깎고 학습 카드를 준비하고 있어요...",
+    "💡 하루 15분만 투자해도 실력이 꾸준히 자랍니다!",
+    "✨ 실수를 두려워하지 마세요 — 시행착오가 실력을 키워요!",
+    "🎯 현재 수준에 맞는 맞춤 연습 문제를 고르는 중...",
+    "⚡ 연속 학습 기록을 이어가세요 — 잘하고 있어요!",
+    "🧠 한 번에 오래 하는 것보다 매일 꾸준히 하는 게 중요해요!",
+    "🎉 레슨을 마칠 때마다 목표에 한 걸음 더 가까워집니다!",
+    "🌟 새로운 배움은 기억력과 집중력을 튼튼하게 해줘요!",
+    "📚 언어 코스: 어려움 모드에서는 더 길고 깊은 문장이 나와요!",
+    "♟️ 체스, 음악, 수학은 논리력과 창의력을 함께 길러줍니다!",
+    "📜 베타 언어 코스에서 고대 문자와 특별한 세계를 만나보세요!",
+    "🚀 베타 과학·금융 코스로 세상의 원리를 탐험해 보세요!",
+    "🔄 상단 버튼으로 쉬움, 보통, 어려움을 언제든 바꿀 수 있어요!"
+  ],
+  hi: [
+    "🦉 डुओ पेंसिलें छील रहा है और आपके फ्लैशकार्ड सजा रहा है...",
+    "💡 रोज़ाना सिर्फ़ 15 मिनट अभ्यास से आपकी पकड़ मज़बूत होगी!",
+    "✨ गलतियों से न डरें — कोशिश करने से ही सबसे तेज़ सीखते हैं!",
+    "🎯 आपके स्तर के अनुसार अभ्यास तैयार किए जा रहे हैं...",
+    "⚡ अपनी दैनिक स्ट्रीक बनाए रखें — आप सही राह पर हैं!",
+    "🧠 लगातार अभ्यास लंबे सत्रों से कहीं ज़्यादा असरदार होता है!",
+    "🎉 हर पूरा किया गया पाठ आपको लक्ष्य के करीब ले जाता है!",
+    "🌟 नया कौशल सीखने से याददाश्त और एकाग्रता बढ़ती है!",
+    "📚 भाषा पाठ्यक्रम: कठिन स्तर में गहरे और लंबे वाक्य मिलते हैं!",
+    "♟️ शतरंज, संगीत और गणित तर्क व रचनात्मकता बढ़ाते हैं!",
+    "📜 बीटा भाषा कोर्स अनोखी लिपियों और संस्कृतियों की सैर कराते हैं!",
+    "🚀 बीटा विज्ञान कोर्स ब्रह्मांड के बुनियादी नियम सिखाते हैं!",
+    "🔄 ऊपर दिए बटन से आसान, मध्यम या कठिन स्तर कभी भी चुनें!"
+  ],
+  pl: [
+    "🦉 Duo ostrzy ołówki i układa karty do nauki...",
+    "💡 15 minut dziennie wystarczy, aby mówić coraz pewniej!",
+    "✨ Nie bój się błędów — na błędach uczysz się najszybciej!",
+    "🎯 Dobieramy ćwiczenia dopasowane do Twojego poziomu...",
+    "⚡ Utrzymuj swoją serię dni — jesteś na świetnej drodze!",
+    "🧠 Regularność jest ważniejsza niż długość jednej sesji!",
+    "🎉 Każda ukończona lekcja przybliża Cię do celu!",
+    "🌟 Nauka nowych rzeczy wzmacnia pamięć i koncentrację!",
+    "📚 Kursy językowe: tryb Trudny zawiera dłuższe, bogatsze zdania!",
+    "♟️ Szachy, Muzyka i Matematyka rozwijają logikę i wyobraźnię!",
+    "📜 Kursy Beta języków odkrywają dawne pisma i światy!",
+    "🚀 Kursy Beta nauk ścisłych wyjaśniają prawa wszechświata!",
+    "🔄 Możesz przełączać Łatwy, Średni i Trudny u góry w każdej chwili!"
+  ],
+  id: [
+    "🦉 Duo sedang meraut pensil dan menyiapkan kartu belajar...",
+    "💡 Cukup 15 menit sehari untuk membangun kefasihan!",
+    "✨ Jangan takut salah — belajar paling cepat dari mencoba!",
+    "🎯 Menyiapkan latihan yang sesuai dengan level Anda...",
+    "⚡ Pertahankan streak harian Anda — langkah Anda sudah tepat!",
+    "🧠 Konsistensi jauh lebih penting daripada durasi belajar!",
+    "🎉 Setiap pelajaran yang selesai mendekatkan Anda ke tujuan!",
+    "🌟 Mempelajari hal baru melatih daya ingat dan fokus!",
+    "📚 Kursus bahasa: mode Sulit menghadirkan kalimat yang lebih kaya!",
+    "♟️ Catur, Musik & Matematika mengasah logika dan kreativitas!",
+    "📜 Kursus Bahasa Beta menjelajahi aksara kuno dan dunia unik!",
+    "🚀 Kursus Sains Beta mengungkap dasar fisika, astronomi & keuangan!",
+    "🔄 Ubah level Mudah, Sedang, dan Sulit kapan saja di bagian atas!"
+  ],
+  bn: [
+    "🦉 ডুও পেন্সিল কাটছে এবং আপনার কার্ডগুলো সাজাচ্ছে...",
+    "💡 দিনে মাত্র ১৫ মিনিট অনুশীলন আপনাকে সাবলীল করে তুলবে!",
+    "✨ ভুল করতে ভয় পাবেন না — চেষ্টা থেকেই সবচেয়ে দ্রুত শেখা হয়!",
+    "🎯 আপনার স্তরের জন্য উপযুক্ত অনুশীলন তৈরি করা হচ্ছে...",
+    "⚡ আপনার প্রতিদিনের স্ট্রিক ধরে রাখুন — আপনি সঠিক পথে আছেন!",
+    "🧠 দীর্ঘ সময়ের চেয়ে নিয়মিত অনুশীলন অনেক বেশি কার্যকর!",
+    "🎉 প্রতিটি সম্পন্ন পাঠ আপনাকে লক্ষ্যের আরও কাছে নিয়ে যায়!",
+    "🌟 নতুন দক্ষতা শেখা স্মৃতিশক্তি ও মনোযোগ বাড়ায়!",
+    "📚 ভাষা কোর্স: কঠিন মোডে আরও গভীর ও দীর্ঘ বাক্য থাকে!",
+    "♟️ দাবা, সংগীত ও গণিত যুক্তি ও সৃজনশীলতা বাড়ায়!",
+    "📜 বিটা ভাষা কোর্স প্রাচীন লিপি ও নতুন জগতের পরিচয় দেয়!",
+    "🚀 বিটা বিজ্ঞান কোর্স মহাবিশ্ব ও অর্থনীতির মূল নিয়ম শেখায়!",
+    "🔄 উপরের বোতাম দিয়ে সহজ, মাঝারি বা কঠিন স্তর বদলান!"
+  ],
+  th: [
+    "🦉 Duo กำลังเหลาดินสอและเตรียมบัตรคำศัพท์ให้คุณ...",
+    "💡 ฝึกวันละ 15 นาทีก็ช่วยให้คุณเก่งขึ้นได้อย่างต่อเนื่อง!",
+    "✨ อย่ากลัวการทำผิด — ความผิดพลาดช่วยให้เรียนรู้เร็วขึ้น!",
+    "🎯 กำลังจัดเตรียมแบบฝึกหัดให้เหมาะกับระดับของคุณ...",
+    "⚡ รักษาสถิติต่อเนื่องของคุณไว้ — คุณมาถูกทางแล้ว!",
+    "🧠 ความสม่ำเสมอสำคัญกว่าระยะเวลาที่เรียนต่อครั้ง!",
+    "🎉 ทุกบทเรียนที่จบลงพาคุณเข้าใกล้เป้าหมายมากขึ้น!",
+    "🌟 การเรียนรู้สิ่งใหม่ช่วยฝึกความจำและสมาธิ!",
+    "📚 หลักสูตรภาษา: โหมดยากมีประโยคที่ลึกซึ้งและยาวขึ้น!",
+    "♟️ หมากรุก ดนตรี และคณิตศาสตร์ช่วยพัฒนาตรรกะและความคิดสร้างสรรค์!",
+    "📜 หลักสูตรภาษาเบต้าพาสำรวจอักษรโบราณและโลกเฉพาะตัว!",
+    "🚀 หลักสูตรวิทยาศาสตร์เบต้าเจาะลึกกฎพื้นฐานของจักรวาล!",
+    "🔄 สลับระดับ ง่าย ปานกลาง และ ยาก ได้ตลอดเวลาที่แถบด้านบน!"
+  ],
+  vi: [
+    "🦉 Duo đang gọt bút chì và sắp xếp thẻ học cho bạn...",
+    "💡 Chỉ 15 phút mỗi ngày sẽ giúp bạn tiến bộ vượt bậc!",
+    "✨ Đừng ngại sai — thử sức giúp bạn học nhanh nhất!",
+    "🎯 Đang chọn bài tập phù hợp với trình độ của bạn...",
+    "⚡ Hãy giữ vững chuỗi ngày học — bạn đang đi đúng hướng!",
+    "🧠 Sự đều đặn quan trọng hơn nhiều so với học dồn!",
+    "🎉 Mỗi bài học hoàn thành đưa bạn đến gần mục tiêu hơn!",
+    "🌟 Học kiến thức mới giúp rèn luyện trí nhớ và sự tập trung!",
+    "📚 Khóa ngôn ngữ: chế độ Khó có các câu dài và chuyên sâu hơn!",
+    "♟️ Cờ vua, Âm nhạc & Toán học rèn luyện tư duy và sự sáng tạo!",
+    "📜 Khóa ngôn ngữ Beta khám phá chữ viết cổ và thế giới độc đáo!",
+    "🚀 Khóa khoa học Beta mở khóa quy luật vật lý, vũ trụ và tài chính!",
+    "🔄 Chuyển đổi Dễ, Trung bình và Khó bất cứ lúc nào ở thanh trên!"
+  ],
+  kk: [
+    "🦉 Duo қарындаштарды ұштап, оқу карточкаларын дайындап жатыр...",
+    "💡 Күніне 15 минут жаттығу еркін сөйлеуге жеткізеді!",
+    "✨ Қателесуден қорықпаңыз — қателер арқылы тез үйренесіз!",
+    "🎯 Деңгейіңізге сай жеке тапсырмалар таңдалуда...",
+    "⚡ Күнделікті серияңызды үзбеңіз — дұрыс бағыттасыз!",
+    "🧠 Жүйелілік ұзақ отырудан әлдеқайда маңызды!",
+    "🎉 Аяқталған әр сабақ мақсатыңызға жақындатады!",
+    "🌟 Жаңа дағды үйрену есте сақтау мен зейінді дамытады!",
+    "📚 Тіл курстары: Күрделі режимде терең әрі ұзақ сөйлемдер болады!",
+    "♟️ Шахмат, музыка және математика логика мен ойлауды дамытады!",
+    "📜 Бета тіл курстары көне жазулар мен ерекше әлемдерді ашады!",
+    "🚀 Бета ғылым курстары ғалам мен қаржы заңдылықтарын үйретеді!",
+    "🔄 Жоғарғы батырмамен Жеңіл, Орташа, Күрделі деңгейін ауыстырыңыз!"
+  ],
+  uz: [
+    "🦉 Duo qalamlarni charxlab, oʻquv kartochkalarini tayyorlamoqda...",
+    "💡 Kuniga 15 daqiqa mashq qilish erkin gapirishga yordam beradi!",
+    "✨ Xato qilishdan qoʻrqmang — xatolardan tezroq oʻrganiladi!",
+    "🎯 Darajangizga mos shaxsiy mashqlar tanlanmoqda...",
+    "⚡ Kundalik seriyangizni uzmang — siz toʻgʻri yoʻldasiz!",
+    "🧠 Muntazamlik dars davomiyligidan ancha muhimroq!",
+    "🎉 Yakunlangan har bir dars maqsadingizga yaqinlashtiradi!",
+    "🌟 Yangi bilimlarni oʻrganish xotira va diqqatni kuchaytiradi!",
+    "📚 Til kurslari: Qiyin rejimda uzunroq va chuqur gaplar beriladi!",
+    "♟️ Shaxmat, musiqa va matematika mantiq hamda ijodkorlikni oshiradi!",
+    "📜 Beta til kurslari qadimiy yozuvlar va noyob olamlarni ochadi!",
+    "🚀 Beta fan kurslari fizika, koinot va moliya qonunlarini oʻrgatadi!",
+    "🔄 Yuqoridagi tugmalar orqali Oson, Oʻrta va Qiyin darajani almashtiring!"
+  ],
+  hy: [
+    "🦉 Duo-ն սրում է մատիտները և դասավորում քարտերը...",
+    "💡 Օրական 15 րոպեն բավական է ազատ խոսելու համար։",
+    "✨ Մի՛ վախեցեք սխալներից — փորձելով ավելի արագ եք սովորում։",
+    "🎯 Ընտրվում են ձեր մակարդակին համապատասխան վարժություններ...",
+    "⚡ Պահպանեք օրական շարքը — դուք ճիշտ ուղու վրա եք։",
+    "🧠 Կանոնավորությունը շատ ավելի կարևոր է, քան տևողությունը։",
+    "🎉 Ավարտած յուրաքանչյուր դաս մոտեցնում է նպատակին։",
+    "🌟 Նոր գիտելիքները մարզում են հիշողությունն ու ուշադրությունը։",
+    "📚 Լեզվի դասընթացներում Դժվար ռեժիմն ունի խորքային տեքստեր։",
+    "♟️ Շախմատը, երաժշտությունն ու մաթեմատիկան զարգացնում են տրամաբանությունը։",
+    "📜 Բետա լեզուները բացահայտում են հին գրեր և յուրահատուկ աշխարհներ։",
+    "🚀 Բետա գիտական դասընթացները ներկայացնում են տիեզերքի օրենքները։",
+    "🔄 Վերևի կոճակներով միշտ կարող եք փոխել Հեշտ, Միջին և Դժվար մակարդակը։"
+  ],
+  ka: [
+    "🦉 Duo ფანქრებს თლის და სასწავლო ბარათებს ამზადებს...",
+    "💡 დღეში 15 წუთი თავისუფალი საუბრისთვის საკმარისია!",
+    "✨ შეცდომების ნუ შეგეშინდებათ — პრაქტიკით უფრო სწრაფად სწავლობთ!",
+    "🎯 ირჩევა თქვენი დონის შესაბამისი სავარჯიშოები...",
+    "⚡ არ შეწყვიტოთ ყოველდღიური სერია — სწორ გზაზე ხართ!",
+    "🧠 რეგულარულობა გაცილებით მნიშვნელოვანია, ვიდრე ხანგრძლივობა!",
+    "🎉 ყოველი დასრულებული გაკვეთილი მიზანთან გაახლოებთ!",
+    "🌟 ახალი უნარების სწავლა ავარჯიშებს მეხსიერებასა და გონებას!",
+    "📚 ენის კურსებში რთული რეჟიმი უფრო ღრმა ტექსტებს გთავაზობთ!",
+    "♟️ ჭადრაკი, მუსიკა და მათემატიკა ავითარებს ლოგიკასა და შემოქმედებას!",
+    "📜 ბეტა ენების კურსები უძველეს დამწერლობებს გაცნობთ!",
+    "🚀 ბეტა მეცნიერების კურსები სამყაროს კანონებს ხსნის!",
+    "🔄 ზედა ღილაკებით ყოველთვის შეგიძლიათ შეცვალოთ სირთულის დონე!"
+  ],
+  az: [
+    "🦉 Duo karandaşları yonur və öyrənmə kartlarını hazırlayır...",
+    "💡 Gündə 15 dəqiqə məşq etmək sərbəst danışmağa kömək edir!",
+    "✨ Səhv etməkdən qorxmayın — sınayaraq daha tez öyrənirsiniz!",
+    "🎯 Səviyyənizə uyğun fərdi tapşırıqlar hazırlanır...",
+    "⚡ Gündəlik seriyanızı qoruyun — doğru yoldasınız!",
+    "🧠 Müntəzəm məşq etmək uzun dərs saatlarından daha vacibdir!",
+    "🎉 Bitirdiyiniz hər dərs sizi hədəfinizə yaxınlaşdırır!",
+    "🌟 Yeni biliklər yaddaşı və diqqəti gücləndirir!",
+    "📚 Dil kursları: Çətin rejimdə daha uzun və ətraflı cümlələr var!",
+    "♟️ Şahmat, musiqa və riyaziyyat məntiqi və yaradıcılığı inkişaf etdirir!",
+    "📜 Beta dil kursları qədim əlifbaları və unikal dünyaları tanıdır!",
+    "🚀 Beta elm kursları fizika, astronomiya və maliyyə əsaslarını öyrədir!",
+    "🔄 Yuxarıdakı düymələrlə Asan, Orta və Çətin səviyyəni dəyişə bilərsiniz!"
+  ]
+};
+
+function getDuoTipsForLang(lang?: string): string[] {
+  const key = (lang || 'ru').toLowerCase().trim();
+  return DUO_TIPS_BY_LANG[key] || DUO_TIPS_BY_LANG.en;
+}
+
+type LessonUiBundle = {
+  easy: string; medium: string; hard: string; difficultyHeader: string;
+  great: string; solution: string; explainAnswer: string; explainMistake: string;
+  checking: string; quitTitle: string; quitDesc: string; keepLearning: string; endSession: string;
+  aiPartner: string; whatHeard: string; soundIllusion: string; soundIllusionSub: string;
+  bonusPractice: string; wordsBtn: string; audioHeardBtn: string; artStudioBtn: string;
+  artCourseTitle: string; artCourseSubtitle: string;
+  chessPiecesTitle: string; chessPiecesSubtitle: string;
+  speakForDuo: string; readPractice: string; check: string; continueBtn: string; skip: string;
+  preparingLesson: string; loadingExercise: string; abortLoading: string; tipFromDuo: string;
+  catLang: string; catNonLang: string; catBetaLang: string; catBetaNonLang: string;
+  easyLevel: string; mediumLevel: string; hardLevel: string;
+  worksVpnNotice: string; onlineModeNotice: string;
+  listeningStatus: string; voiceInputTitle: string; closeLabel: string;
+  writeAnswerPlaceholder: string;
+  switchVideoCall: string; liveAiPartnerSub: string; backToLesson: string; startCall: string;
+  betaCourseLabel: string; betaNonLangNotice: string; betaCuLockedNotice: string; betaCuOpenNotice: string; betaLangOpenNotice: string;
+  chessPvpTitle: string; chessStudyTitle: string; chessTutorialTitle: string; chessBotTitle: string;
+  chessVsLabel: string; chessTranslatorBtn: string; chessWhiteTurn: string; chessBlackTurn: string;
+  chessYourTurnPrompt: string; chessThinkingPrompt: string; chessMoveHistory: string; chessNoMoves: string; chessMovesSuffix: string;
+};
+
+const ACTIVE_LESSON_I18N: Record<string, LessonUiBundle> = {
+  ru: {
+    easy: 'Лёгкий', medium: 'Средний', hard: 'Сложный', difficultyHeader: 'Уровень сложности уроков:',
+    great: 'Отлично!', solution: 'Решение:', explainAnswer: '✨ ОБЪЯСНИТЬ МОЙ ОТВЕТ', explainMistake: '✨ ОБЪЯСНИТЬ ОШИБКУ',
+    checking: 'ПРОВЕРКА...', quitTitle: 'Уже уходите?', quitDesc: 'Весь накопленный прогресс за этот урок будет потерян!',
+    keepLearning: 'ОСТАТЬСЯ', endSession: 'ВЫЙТИ ИЗ УРОКА', aiPartner: 'AI Партнер',
+    whatHeard: 'Аудио: Что вы услышали?', soundIllusion: 'Звуковая Иллюзия: Что реально, а что нет?', soundIllusionSub: 'Какое слово было произнесено?',
+    bonusPractice: 'После окончания урока • Дополнительно:', wordsBtn: 'Слово (не буква на слово)', audioHeardBtn: 'Аудио: ЧТО ВЫ УСЛЫШАЛИ?',
+    artStudioBtn: 'Рисование и Каллиграфия • Холст', artCourseTitle: 'Рисование и Каллиграфия', artCourseSubtitle: 'Курс не является языком • Творчество', chessPiecesTitle: 'Изучение фигур', chessPiecesSubtitle: 'Курс не является языком • Фигуры и ходы',
+    speakForDuo: 'Произнесите для DuoWindo6601', readPractice: 'Прочитайте и переведите', check: 'ПРОВЕРИТЬ', continueBtn: 'ДАЛЕЕ', skip: 'ПРОПУСТИТЬ',
+    preparingLesson: 'Подготовка урока...', loadingExercise: 'Загрузка упражнения...', abortLoading: 'Прервать загрузку', tipFromDuo: 'СОВЕТ ОТ DUOWINDO6601',
+    catLang: 'Курс языка', catNonLang: 'Курс (не язык)', catBetaLang: 'Бета-курс языка', catBetaNonLang: 'Бета-курс (не язык)',
+    easyLevel: '🌱 Лёгкий уровень', mediumLevel: '⚡ Средний уровень', hardLevel: '🔥 Сложный уровень',
+    worksVpnNotice: '🌐 Работает без VPN и использует VPN', onlineModeNotice: 'Режим: Онлайн (только с интернетом)',
+    listeningStatus: 'Слушаю...', voiceInputTitle: 'Голосовой ввод', closeLabel: 'Закрыть',
+    writeAnswerPlaceholder: 'Напишите подробный ответ здесь...',
+    switchVideoCall: 'Переключиться на видеозвонок?', liveAiPartnerSub: 'Живой разговор с AI партнером DuoWindo6601', backToLesson: 'К уроку', startCall: 'Начать звонок',
+    betaCourseLabel: 'Бета Курс:',
+    betaNonLangNotice: '🚫 Раздел «Письмо» не доступен • Курс-Бета Не Язык (5 декабря 2026 год)',
+    betaCuLockedNotice: '🔒 5 декабря 2026 год: Раздел «Письмо» и тренировки во время урока откроются 5 дек. 2026 г.',
+    betaCuOpenNotice: '✅ 5 декабря 2026 год: Раздел «Письмо» и тренировки во время урока открыты!',
+    betaLangOpenNotice: '✅ 1 ноября 2026 год: Раздел «Письмо» и тренировки во время урока открыты!',
+    chessPvpTitle: 'Играть с другим Пользователем', chessStudyTitle: 'Режим урока', chessTutorialTitle: 'Обучение', chessBotTitle: 'Играть с DuoWindo6601',
+    chessVsLabel: 'Против:', chessTranslatorBtn: 'Переводчик', chessWhiteTurn: 'Ход: Белые ⚪', chessBlackTurn: 'Ход: Черные ⚫',
+    chessYourTurnPrompt: 'Ваш ход! Сделайте ход фигурой.', chessThinkingPrompt: 'обдумывает ответный ход...', chessMoveHistory: 'История ходов', chessNoMoves: 'Ходов пока не сделано (e2-e4)', chessMovesSuffix: 'ходов'
+  },
+  en: {
+    easy: 'Easy', medium: 'Medium', hard: 'Hard', difficultyHeader: 'Lesson Difficulty Level:',
+    great: 'Great job!', solution: 'Solution:', explainAnswer: '✨ EXPLAIN MY ANSWER', explainMistake: '✨ EXPLAIN MY MISTAKE',
+    checking: 'CHECKING...', quitTitle: 'Quit lesson?', quitDesc: 'All your progress in this session will be lost!',
+    keepLearning: 'KEEP LEARNING', endSession: 'END SESSION', aiPartner: 'AI Partner',
+    whatHeard: 'Audio: What did you hear?', soundIllusion: 'Sound Illusion: Real or Not?', soundIllusionSub: 'Which word was spoken?',
+    bonusPractice: 'After lesson completion • Bonus practice:', wordsBtn: 'Words (Full Words)', audioHeardBtn: 'Audio: What Did You Hear?',
+    artStudioBtn: 'Art & Calligraphy • Canvas', artCourseTitle: 'Art & Calligraphy', artCourseSubtitle: 'Not a Language • Creative Studio', chessPiecesTitle: 'Chess Pieces Study', chessPiecesSubtitle: 'Not a Language • Pieces & Moves',
+    speakForDuo: 'Speak for DuoWindo6601', readPractice: 'Read & Translate', check: 'CHECK', continueBtn: 'CONTINUE', skip: 'SKIP',
+    preparingLesson: 'Preparing lesson...', loadingExercise: 'Loading exercise...', abortLoading: 'Cancel loading', tipFromDuo: 'TIP FROM DUOWINDO6601',
+    catLang: 'Language Course', catNonLang: 'Course (Non-Language)', catBetaLang: 'Beta Language Course', catBetaNonLang: 'Beta Course (Non-Language)',
+    easyLevel: '🌱 Easy Level', mediumLevel: '⚡ Medium Level', hardLevel: '🔥 Hard Level',
+    worksVpnNotice: '🌐 Works with or without VPN', onlineModeNotice: 'Mode: Online (internet required)',
+    listeningStatus: 'Listening...', voiceInputTitle: 'Voice input', closeLabel: 'Close',
+    writeAnswerPlaceholder: 'Write your detailed answer here...',
+    switchVideoCall: 'Switch to video call?', liveAiPartnerSub: 'Live conversation with DuoWindo6601 AI Partner', backToLesson: 'Back to lesson', startCall: 'Start Call',
+    betaCourseLabel: 'Beta Course:',
+    betaNonLangNotice: '🚫 Writing section unavailable • Beta Non-Language Course (Dec 5, 2026)',
+    betaCuLockedNotice: '🔒 Dec 5, 2026: Writing section & lesson drills unlock Dec 5, 2026',
+    betaCuOpenNotice: '✅ Dec 5, 2026: Writing section & lesson drills are open!',
+    betaLangOpenNotice: '✅ Nov 1, 2026: Writing section & lesson drills are open!',
+    chessPvpTitle: 'Play vs Another Player', chessStudyTitle: 'Lesson Mode', chessTutorialTitle: 'Tutorial', chessBotTitle: 'Play vs DuoWindo6601',
+    chessVsLabel: 'Vs:', chessTranslatorBtn: 'Translator', chessWhiteTurn: 'Turn: White ⚪', chessBlackTurn: 'Turn: Black ⚫',
+    chessYourTurnPrompt: 'Your turn! Move a piece.', chessThinkingPrompt: 'is thinking...', chessMoveHistory: 'Move History', chessNoMoves: 'No moves yet (e2-e4)', chessMovesSuffix: 'moves'
+  },
+  de: {
+    easy: 'Leicht', medium: 'Mittel', hard: 'Schwer', difficultyHeader: 'Schwierigkeitsgrad:',
+    great: 'Großartig!', solution: 'Lösung:', explainAnswer: '✨ ANTWORT ERKLÄREN', explainMistake: '✨ FEHLER ERKLÄREN',
+    checking: 'PRÜFUNG...', quitTitle: 'Lektion verlassen?', quitDesc: 'Dein Fortschritt in dieser Sitzung geht verloren!',
+    keepLearning: 'WEITER LERNEN', endSession: 'BEENDEN', aiPartner: 'KI-Partner',
+    whatHeard: 'Audio: Was hast du gehört?', soundIllusion: 'Klangillusion: Echt oder nicht?', soundIllusionSub: 'Welches Wort wurde gesprochen?',
+    bonusPractice: 'Nach der Lektion • Bonusübung:', wordsBtn: 'Wörter', audioHeardBtn: 'Audio: Was gehört?',
+    artStudioBtn: 'Zeichnen & Kalligraphie • Leinwand', artCourseTitle: 'Zeichnen & Kalligraphie', artCourseSubtitle: 'Keine Sprache • Kreativität', chessPiecesTitle: 'Schachfiguren lernen', chessPiecesSubtitle: 'Keine Sprache • Figuren & Züge',
+    speakForDuo: 'Sprich für DuoWindo6601', readPractice: 'Lesen & Übersetzen', check: 'PRÜFEN', continueBtn: 'WEITER', skip: 'ÜBERSPRINGEN',
+    preparingLesson: 'Lektion wird vorbereitet...', loadingExercise: 'Übung wird geladen...', abortLoading: 'Laden abbrechen', tipFromDuo: 'TIPP VON DUOWINDO6601',
+    catLang: 'Sprachkurs', catNonLang: 'Kurs (Keine Sprache)', catBetaLang: 'Beta-Sprachkurs', catBetaNonLang: 'Beta-Kurs (Keine Sprache)',
+    easyLevel: '🌱 Leichtes Niveau', mediumLevel: '⚡ Mittleres Niveau', hardLevel: '🔥 Schweres Niveau',
+    worksVpnNotice: '🌐 Funktioniert mit und ohne VPN', onlineModeNotice: 'Modus: Online (nur mit Internet)',
+    listeningStatus: 'Höre zu...', voiceInputTitle: 'Spracheingabe', closeLabel: 'Schließen',
+    writeAnswerPlaceholder: 'Schreibe deine ausführliche Antwort hier...',
+    switchVideoCall: 'Zum Videoanruf wechseln?', liveAiPartnerSub: 'Live-Gespräch mit KI-Partner DuoWindo6601', backToLesson: 'Zur Lektion', startCall: 'Anruf starten',
+    betaCourseLabel: 'Beta-Kurs:',
+    betaNonLangNotice: '🚫 Bereich „Schreiben“ nicht verfügbar • Beta-Kurs (Keine Sprache)',
+    betaCuLockedNotice: '🔒 5. Dez. 2026: Schreiben & Übungen öffnen am 5. Dez. 2026',
+    betaCuOpenNotice: '✅ 5. Dez. 2026: Bereich „Schreiben“ und Übungen sind offen!',
+    betaLangOpenNotice: '✅ 1. Nov. 2026: Bereich „Schreiben“ und Übungen sind offen!',
+    chessPvpTitle: 'Gegen anderen Spieler spielen', chessStudyTitle: 'Lektionsmodus', chessTutorialTitle: 'Einführung', chessBotTitle: 'Gegen DuoWindo6601 spielen',
+    chessVsLabel: 'Gegen:', chessTranslatorBtn: 'Übersetzer', chessWhiteTurn: 'Zug: Weiß ⚪', chessBlackTurn: 'Zug: Schwarz ⚫',
+    chessYourTurnPrompt: 'Du bist am Zug!', chessThinkingPrompt: 'überlegt...', chessMoveHistory: 'Zugverlauf', chessNoMoves: 'Noch keine Züge (e2-e4)', chessMovesSuffix: 'Züge'
+  },
+  fr: {
+    easy: 'Facile', medium: 'Moyen', hard: 'Difficile', difficultyHeader: 'Niveau de difficulté :',
+    great: 'Excellent !', solution: 'Solution :', explainAnswer: '✨ EXPLIQUER MA RÉPONSE', explainMistake: '✨ EXPLIQUER MON ERREUR',
+    checking: 'VÉRIFICATION...', quitTitle: 'Quitter la leçon ?', quitDesc: 'Toute progression de cette session sera perdue !',
+    keepLearning: 'CONTINUER', endSession: 'QUITTER', aiPartner: 'Partenaire IA',
+    whatHeard: 'Audio : Qu’avez-vous entendu ?', soundIllusion: 'Illusion sonore : Réel ou faux ?', soundIllusionSub: 'Quel mot a été prononcé ?',
+    bonusPractice: 'Après la leçon • Bonus :', wordsBtn: 'Mots', audioHeardBtn: 'Audio : Qu’avez-vous entendu ?',
+    artStudioBtn: 'Dessin & Calligraphie • Toile', artCourseTitle: 'Dessin & Calligraphie', artCourseSubtitle: 'Hors langue • Créativité', chessPiecesTitle: 'Étude des pièces d\'échecs', chessPiecesSubtitle: 'Hors langue • Pièces et mouvements',
+    speakForDuo: 'Parlez pour DuoWindo6601', readPractice: 'Lire et traduire', check: 'VÉRIFIER', continueBtn: 'CONTINUER', skip: 'PASSER',
+    preparingLesson: 'Préparation de la leçon...', loadingExercise: 'Chargement de l’exercice...', abortLoading: 'Annuler le chargement', tipFromDuo: 'CONSEIL DE DUOWINDO6601',
+    catLang: 'Cours de langue', catNonLang: 'Cours (hors langue)', catBetaLang: 'Cours bêta de langue', catBetaNonLang: 'Cours bêta (hors langue)',
+    easyLevel: '🌱 Niveau facile', mediumLevel: '⚡ Niveau moyen', hardLevel: '🔥 Niveau difficile',
+    worksVpnNotice: '🌐 Fonctionne avec ou sans VPN', onlineModeNotice: 'Mode : En ligne (connexion requise)',
+    listeningStatus: 'Écoute...', voiceInputTitle: 'Saisie vocale', closeLabel: 'Fermer',
+    writeAnswerPlaceholder: 'Écrivez votre réponse détaillée ici...',
+    switchVideoCall: 'Passer à l’appel vidéo ?', liveAiPartnerSub: 'Conversation en direct avec DuoWindo6601 IA', backToLesson: 'À la leçon', startCall: 'Démarrer l’appel',
+    betaCourseLabel: 'Cours Bêta :',
+    betaNonLangNotice: '🚫 Section « Écriture » indisponible • Cours Bêta hors langue',
+    betaCuLockedNotice: '🔒 5 déc. 2026 : Écriture et exercices disponibles le 5 déc. 2026',
+    betaCuOpenNotice: '✅ 5 déc. 2026 : Section Écriture et exercices ouverts !',
+    betaLangOpenNotice: '✅ 1 nov. 2026 : Section Écriture et exercices ouverts !',
+    chessPvpTitle: 'Jouer contre un joueur', chessStudyTitle: 'Mode leçon', chessTutorialTitle: 'Tutoriel', chessBotTitle: 'Jouer contre DuoWindo6601',
+    chessVsLabel: 'Contre :', chessTranslatorBtn: 'Traducteur', chessWhiteTurn: 'Tour : Blancs ⚪', chessBlackTurn: 'Tour : Noirs ⚫',
+    chessYourTurnPrompt: 'À vous de jouer !', chessThinkingPrompt: 'réfléchit...', chessMoveHistory: 'Historique des coups', chessNoMoves: 'Aucun coup joué (e2-e4)', chessMovesSuffix: 'coups'
+  },
+  es: {
+    easy: 'Fácil', medium: 'Medio', hard: 'Difícil', difficultyHeader: 'Nivel de dificultad:',
+    great: '¡Excelente!', solution: 'Solución:', explainAnswer: '✨ EXPLICAR RESPUESTA', explainMistake: '✨ EXPLICAR ERROR',
+    checking: 'COMPROBANDO...', quitTitle: '¿Salir de la lección?', quitDesc: '¡Se perderá el progreso de esta sesión!',
+    keepLearning: 'SEGUIR', endSession: 'SALIR', aiPartner: 'Socio IA',
+    whatHeard: 'Audio: ¿Qué escuchaste?', soundIllusion: 'Ilusión sonora: ¿Real o no?', soundIllusionSub: '¿Qué palabra se dijo?',
+    bonusPractice: 'Después de la lección • Extra:', wordsBtn: 'Palabras', audioHeardBtn: 'Audio: ¿Qué escuchaste?',
+    artStudioBtn: 'Dibujo y Caligrafía • Lienzo', artCourseTitle: 'Dibujo y Caligrafía', artCourseSubtitle: 'No es idioma • Creatividad', chessPiecesTitle: 'Estudio de piezas de ajedrez', chessPiecesSubtitle: 'No es idioma • Piezas y movimientos',
+    speakForDuo: 'Habla para DuoWindo6601', readPractice: 'Lee y traduce', check: 'COMPROBAR', continueBtn: 'CONTINUAR', skip: 'SALTAR',
+    preparingLesson: 'Preparando lección...', loadingExercise: 'Cargando ejercicio...', abortLoading: 'Cancelar carga', tipFromDuo: 'CONSEJO DE DUOWINDO6601',
+    catLang: 'Curso de idioma', catNonLang: 'Curso (no idioma)', catBetaLang: 'Curso beta de idioma', catBetaNonLang: 'Curso beta (no idioma)',
+    easyLevel: '🌱 Nivel fácil', mediumLevel: '⚡ Nivel medio', hardLevel: '🔥 Nivel difícil',
+    worksVpnNotice: '🌐 Funciona con y sin VPN', onlineModeNotice: 'Modo: En línea (requiere internet)',
+    listeningStatus: 'Escuchando...', voiceInputTitle: 'Entrada de voz', closeLabel: 'Cerrar',
+    writeAnswerPlaceholder: 'Escribe tu respuesta detallada aquí...',
+    switchVideoCall: '¿Cambiar a videollamada?', liveAiPartnerSub: 'Conversación en vivo con Socio IA DuoWindo6601', backToLesson: 'A la lección', startCall: 'Iniciar llamada',
+    betaCourseLabel: 'Curso Beta:',
+    betaNonLangNotice: '🚫 Sección de Escritura no disponible • Curso Beta (No idioma)',
+    betaCuLockedNotice: '🔒 5 dic 2026: Escritura y ejercicios abrirán el 5 dic 2026',
+    betaCuOpenNotice: '✅ 5 dic 2026: ¡Escritura y ejercicios están abiertos!',
+    betaLangOpenNotice: '✅ 1 nov 2026: ¡Escritura y ejercicios están abiertos!',
+    chessPvpTitle: 'Jugar contra otro usuario', chessStudyTitle: 'Modo lección', chessTutorialTitle: 'Tutorial', chessBotTitle: 'Jugar contra DuoWindo6601',
+    chessVsLabel: 'Contra:', chessTranslatorBtn: 'Traductor', chessWhiteTurn: 'Turno: Blancas ⚪', chessBlackTurn: 'Turno: Negras ⚫',
+    chessYourTurnPrompt: '¡Tu turno! Mueve una pieza.', chessThinkingPrompt: 'está pensando...', chessMoveHistory: 'Historial de jugadas', chessNoMoves: 'Sin jugadas aún (e2-e4)', chessMovesSuffix: 'jugadas'
+  },
+  ja: {
+    easy: '初級', medium: '中級', hard: '上級', difficultyHeader: 'レッスン難易度:',
+    great: '素晴らしい！', solution: '正解:', explainAnswer: '✨ 回答を解説', explainMistake: '✨ 間違いを解説',
+    checking: '確認中...', quitTitle: 'レッスンを終了しますか？', quitDesc: 'このセッションの進捗は失われます！',
+    keepLearning: '続ける', endSession: '終了する', aiPartner: 'AIパートナー',
+    whatHeard: '音声: 何が聞こえましたか？', soundIllusion: '音声イリュージョン: 本物？', soundIllusionSub: 'どの単語が話されましたか？',
+    bonusPractice: 'レッスン後 • 追加練習:', wordsBtn: '単語練習', audioHeardBtn: '音声聞き取り',
+    artStudioBtn: '絵画と書道・キャンバス', artCourseTitle: '絵画と書道', artCourseSubtitle: '非言語コース • アート', chessPiecesTitle: 'チェスの駒の学習', chessPiecesSubtitle: '非言語コース • 駒と動き',
+    speakForDuo: 'DuoWindo6601に話す', readPractice: '読んで翻訳する', check: '確認', continueBtn: '次へ', skip: 'スキップ',
+    preparingLesson: 'レッスンを準備中...', loadingExercise: '問題を読み込み中...', abortLoading: '読み込みを中止', tipFromDuo: 'DUOWINDO6601からのヒント',
+    catLang: '言語コース', catNonLang: '非言語コース', catBetaLang: 'ベータ言語コース', catBetaNonLang: 'ベータ非言語コース',
+    easyLevel: '🌱 初級レベル', mediumLevel: '⚡ 中級レベル', hardLevel: '🔥 上級レベル',
+    worksVpnNotice: '🌐 VPNあり・なし両対応', onlineModeNotice: 'モード: オンライン（インターネット必須）',
+    listeningStatus: '聞き取り中...', voiceInputTitle: '音声入力', closeLabel: '閉じる',
+    writeAnswerPlaceholder: '詳しい回答をここに入力してください...',
+    switchVideoCall: 'ビデオ通話に切り替えますか？', liveAiPartnerSub: 'DuoWindo6601 AIパートナーとライブ会話', backToLesson: 'レッスンへ戻る', startCall: '通話を開始',
+    betaCourseLabel: 'ベータコース:',
+    betaNonLangNotice: '🚫 文字・筆記セクションは利用不可 • ベータ非言語コース',
+    betaCuLockedNotice: '🔒 2026年12月5日：文字練習は2026年12月5日に公開されます',
+    betaCuOpenNotice: '✅ 2026年12月5日：文字練習とトレーニングが利用可能！',
+    betaLangOpenNotice: '✅ 2026年11月1日：文字練習とトレーニングが利用可能！',
+    chessPvpTitle: '他のユーザーと対戦', chessStudyTitle: 'レッスンモード', chessTutorialTitle: 'チュートリアル', chessBotTitle: 'DuoWindo6601と対戦',
+    chessVsLabel: '対戦:', chessTranslatorBtn: '翻訳機', chessWhiteTurn: '手番: 白 ⚪', chessBlackTurn: '手番: 黒 ⚫',
+    chessYourTurnPrompt: 'あなたの手番です！駒を動かしてください。', chessThinkingPrompt: 'が思考中...', chessMoveHistory: '棋譜', chessNoMoves: 'まだ手がありません (e2-e4)', chessMovesSuffix: '手'
+  },
+  zh: {
+    easy: '简单', medium: '中等', hard: '困难', difficultyHeader: '课程难度等级:',
+    great: '太棒了！', solution: '正确答案:', explainAnswer: '✨ 解释我的回答', explainMistake: '✨ 解释错误原因',
+    checking: '检查中...', quitTitle: '要退出课程吗？', quitDesc: '本次学习的进度将会丢失！',
+    keepLearning: '继续学习', endSession: '退出课程', aiPartner: 'AI伙伴',
+    whatHeard: '音频：你听到了什么？', soundIllusion: '声音幻觉：真假辨别', soundIllusionSub: '刚才读的是哪个词？',
+    bonusPractice: '课后额外练习：', wordsBtn: '词汇练习', audioHeardBtn: '听力辨音',
+    artStudioBtn: '绘画与书法 • 画布', artCourseTitle: '绘画与书法', artCourseSubtitle: '非语言课程 • 艺术创作', chessPiecesTitle: '国际象棋棋子学习', chessPiecesSubtitle: '非语言课程 • 棋子与走法',
+    speakForDuo: '请朗读', readPractice: '阅读并翻译', check: '检查', continueBtn: '继续', skip: '跳过',
+    preparingLesson: '正在准备课程...', loadingExercise: '正在加载练习...', abortLoading: '取消加载', tipFromDuo: 'DUOWINDO6601 小贴士',
+    catLang: '语言课程', catNonLang: '非语言课程', catBetaLang: '测试版语言课程', catBetaNonLang: '测试版非语言课程',
+    easyLevel: '🌱 简单等级', mediumLevel: '⚡ 中等等级', hardLevel: '🔥 困难等级',
+    worksVpnNotice: '🌐 支持有/无 VPN 网络使用', onlineModeNotice: '模式：在线（需联网）',
+    listeningStatus: '正在聆听...', voiceInputTitle: '语音输入', closeLabel: '关闭',
+    writeAnswerPlaceholder: '请在此输入详细回答...',
+    switchVideoCall: '切换到视频通话？', liveAiPartnerSub: '与 DuoWindo6601 AI 伙伴实时对话', backToLesson: '返回课程', startCall: '开始通话',
+    betaCourseLabel: '测试版课程:',
+    betaNonLangNotice: '🚫 书写板块不可用 • 测试版非语言课程',
+    betaCuLockedNotice: '🔒 2026年12月5日：书写练习将于12月5日开放',
+    betaCuOpenNotice: '✅ 2026年12月5日：书写练习与课堂训练已开放！',
+    betaLangOpenNotice: '✅ 2026年11月1日：书写练习与课堂训练已开放！',
+    chessPvpTitle: '与其他玩家对弈', chessStudyTitle: '课程模式', chessTutorialTitle: '新手教程', chessBotTitle: '与 DuoWindo6601 对弈',
+    chessVsLabel: '对手:', chessTranslatorBtn: '翻译器', chessWhiteTurn: '当前回合: 白方 ⚪', chessBlackTurn: '当前回合: 黑方 ⚫',
+    chessYourTurnPrompt: '轮到你了！请走棋。', chessThinkingPrompt: '正在思考应对...', chessMoveHistory: '棋谱记录', chessNoMoves: '暂无走法 (e2-e4)', chessMovesSuffix: '步'
+  },
+  ar: {
+    easy: 'سهل', medium: 'متوسط', hard: 'صعب', difficultyHeader: 'مستوى الصعوبة:',
+    great: 'ممتاز!', solution: 'الحل:', explainAnswer: '✨ اشرح إجابتي', explainMistake: '✨ اشرح خطئي',
+    checking: 'جارٍ التحقق...', quitTitle: 'هل تريد مغادرة الدرس؟', quitDesc: 'سيضيع تقدمك في هذه الجلسة!',
+    keepLearning: 'متابعة التعلم', endSession: 'إنهاء الجلسة', aiPartner: 'شريك الذكاء الاصطناعي',
+    whatHeard: 'صوت: ماذا سمعت؟', soundIllusion: 'وهم صوتي: حقيقي أم لا؟', soundIllusionSub: 'أي كلمة نُطقت؟',
+    bonusPractice: 'بعد الدرس • تدريب إضافي:', wordsBtn: 'كلمات كاملة', audioHeardBtn: 'استماع: ماذا سمعت؟',
+    artStudioBtn: 'الرسم والخط • لوحة الرسم', artCourseTitle: 'الرسم والخط', artCourseSubtitle: 'دورة غير لغوية • إبداع', chessPiecesTitle: 'دراسة قطع الشطرنج', chessPiecesSubtitle: 'دورة غير لغوية • القطع والحركات',
+    speakForDuo: 'تحدث الآن', readPractice: 'اقرأ وترجم', check: 'تحقق', continueBtn: 'متابعة', skip: 'تخطي',
+    preparingLesson: 'جارٍ تحضير الدرس...', loadingExercise: 'جارٍ تحميل التمرين...', abortLoading: 'إلغاء التحميل', tipFromDuo: 'نصيحة من DUOWINDO6601',
+    catLang: 'دورة لغة', catNonLang: 'دورة (غير لغوية)', catBetaLang: 'دورة لغة تجريبية', catBetaNonLang: 'دورة تجريبية (غير لغوية)',
+    easyLevel: '🌱 المستوى السهل', mediumLevel: '⚡ المستوى المتوسط', hardLevel: '🔥 المستوى الصعب',
+    worksVpnNotice: '🌐 يعمل مع VPN وبدونه', onlineModeNotice: 'الوضع: متصل (يتطلب إنترنت)',
+    listeningStatus: 'جارٍ الاستماع...', voiceInputTitle: 'إدخال صوتي', closeLabel: 'إغلاق',
+    writeAnswerPlaceholder: 'اكتب إجابتك المفصلة هنا...',
+    switchVideoCall: 'التبديل إلى مكالمة فيديو؟', liveAiPartnerSub: 'محادثة مباشرة مع شريك الذكاء الاصطناعي', backToLesson: 'العودة للدرس', startCall: 'بدء المكالمة',
+    betaCourseLabel: 'دورة تجريبية:',
+    betaNonLangNotice: '🚫 قسم الكتابة غير متاح • دورة تجريبية غير لغوية',
+    betaCuLockedNotice: '🔒 5 ديسمبر 2026: سيفتح قسم الكتابة في 5 ديسمبر 2026',
+    betaCuOpenNotice: '✅ 5 ديسمبر 2026: قسم الكتابة والتدريبات مفتوح!',
+    betaLangOpenNotice: '✅ 1 نوفمبر 2026: قسم الكتابة والتدريبات مفتوح!',
+    chessPvpTitle: 'اللعب ضد مستخدم آخر', chessStudyTitle: 'وضع الدرس', chessTutorialTitle: 'تدريب تعليمي', chessBotTitle: 'اللعب ضد DuoWindo6601',
+    chessVsLabel: 'ضد:', chessTranslatorBtn: 'المترجم', chessWhiteTurn: 'الدور: الأبيض ⚪', chessBlackTurn: 'الدور: الأسود ⚫',
+    chessYourTurnPrompt: 'دورك! حرّك قطعة.', chessThinkingPrompt: 'يفكر في النقلة...', chessMoveHistory: 'سجل النقلات', chessNoMoves: 'لا توجد نقلات بعد (e2-e4)', chessMovesSuffix: 'نقلة'
+  },
+  pt: {
+    easy: 'Fácil', medium: 'Médio', hard: 'Difícil', difficultyHeader: 'Nível de dificuldade:',
+    great: 'Muito bem!', solution: 'Solução:', explainAnswer: '✨ EXPLICAR RESPOSTA', explainMistake: '✨ EXPLICAR ERRO',
+    checking: 'VERIFICANDO...', quitTitle: 'Sair da lição?', quitDesc: 'Todo o progresso desta sessão será perdido!',
+    keepLearning: 'CONTINUAR', endSession: 'SAIR', aiPartner: 'Parceiro IA',
+    whatHeard: 'Áudio: O que você ouviu?', soundIllusion: 'Ilusão sonora: Real ou não?', soundIllusionSub: 'Qual palavra foi falada?',
+    bonusPractice: 'Após a lição • Bônus:', wordsBtn: 'Palavras', audioHeardBtn: 'Áudio: O que ouviu?',
+    artStudioBtn: 'Desenho e Caligrafia • Tela', artCourseTitle: 'Desenho e Caligrafia', artCourseSubtitle: 'Não é idioma • Criatividade', chessPiecesTitle: 'Estudo das Peças de Xadrez', chessPiecesSubtitle: 'Não é idioma • Peças e movimentos',
+    speakForDuo: 'Fale para DuoWindo6601', readPractice: 'Leia e traduza', check: 'VERIFICAR', continueBtn: 'CONTINUAR', skip: 'PULAR',
+    preparingLesson: 'Preparando lição...', loadingExercise: 'Carregando exercício...', abortLoading: 'Cancelar carregamento', tipFromDuo: 'DICA DE DUOWINDO6601',
+    catLang: 'Curso de idioma', catNonLang: 'Curso (não idioma)', catBetaLang: 'Curso beta de idioma', catBetaNonLang: 'Curso beta (não idioma)',
+    easyLevel: '🌱 Nível Fácil', mediumLevel: '⚡ Nível Médio', hardLevel: '🔥 Nível Difícil',
+    worksVpnNotice: '🌐 Funciona com ou sem VPN', onlineModeNotice: 'Modo: Online (requer internet)',
+    listeningStatus: 'Ouvindo...', voiceInputTitle: 'Entrada de voz', closeLabel: 'Fechar',
+    writeAnswerPlaceholder: 'Escreva sua resposta detalhada aqui...',
+    switchVideoCall: 'Mudar para videochamada?', liveAiPartnerSub: 'Conversa ao vivo com Parceiro IA DuoWindo6601', backToLesson: 'Voltar à lição', startCall: 'Iniciar chamada',
+    betaCourseLabel: 'Curso Beta:',
+    betaNonLangNotice: '🚫 Seção de escrita indisponível • Curso Beta não idiomático',
+    betaCuLockedNotice: '🔒 5 dez 2026: Escrita e treinos abrem em 5 dez 2026',
+    betaCuOpenNotice: '✅ 5 dez 2026: Seção de escrita e treinos abertos!',
+    betaLangOpenNotice: '✅ 1 nov 2026: Seção de escrita e treinos abertos!',
+    chessPvpTitle: 'Jogar contra outro usuário', chessStudyTitle: 'Modo lição', chessTutorialTitle: 'Tutorial', chessBotTitle: 'Jogar contra DuoWindo6601',
+    chessVsLabel: 'Contra:', chessTranslatorBtn: 'Tradutor', chessWhiteTurn: 'Vez: Brancas ⚪', chessBlackTurn: 'Vez: Pretas ⚫',
+    chessYourTurnPrompt: 'Sua vez! Mova uma peça.', chessThinkingPrompt: 'está pensando...', chessMoveHistory: 'Histórico de lances', chessNoMoves: 'Sem lances ainda (e2-e4)', chessMovesSuffix: 'lances'
+  },
+  it: {
+    easy: 'Facile', medium: 'Medio', hard: 'Difficile', difficultyHeader: 'Livello di difficoltà:',
+    great: 'Ottimo!', solution: 'Soluzione:', explainAnswer: '✨ SPIEGA RISPOSTA', explainMistake: '✨ SPIEGA ERRORE',
+    checking: 'CONTROLLO...', quitTitle: 'Uscire dalla lezione?', quitDesc: 'I progressi di questa sessione andranno persi!',
+    keepLearning: 'CONTINUA', endSession: 'ESCI', aiPartner: 'Partner IA',
+    whatHeard: 'Audio: Cosa hai sentito?', soundIllusion: 'Illusione sonora: Reale o no?', soundIllusionSub: 'Quale parola è stata detta?',
+    bonusPractice: 'Dopo la lezione • Extra:', wordsBtn: 'Parole', audioHeardBtn: 'Audio: Cosa hai sentito?',
+    artStudioBtn: 'Disegno e Calligrafia • Tela', artCourseTitle: 'Disegno e Calligrafia', artCourseSubtitle: 'Non è una lingua • Creatività', chessPiecesTitle: 'Studio dei Pezzi degli Scacchi', chessPiecesSubtitle: 'Non è una lingua • Pezzi e mosse',
+    speakForDuo: 'Parla per DuoWindo6601', readPractice: 'Leggi e traduci', check: 'CONTROLLA', continueBtn: 'CONTINUA', skip: 'SALTA',
+    preparingLesson: 'Preparazione lezione...', loadingExercise: 'Caricamento esercizio...', abortLoading: 'Annulla caricamento', tipFromDuo: 'CONSIGLIO DA DUOWINDO6601',
+    catLang: 'Corso di lingua', catNonLang: 'Corso (non lingua)', catBetaLang: 'Corso beta di lingua', catBetaNonLang: 'Corso beta (non lingua)',
+    easyLevel: '🌱 Livello Facile', mediumLevel: '⚡ Livello Medio', hardLevel: '🔥 Livello Difficile',
+    worksVpnNotice: '🌐 Funziona con e senza VPN', onlineModeNotice: 'Modalità: Online (richiede internet)',
+    listeningStatus: 'In ascolto...', voiceInputTitle: 'Input vocale', closeLabel: 'Chiudi',
+    writeAnswerPlaceholder: 'Scrivi qui la tua risposta dettagliata...',
+    switchVideoCall: 'Passare alla videochiamata?', liveAiPartnerSub: 'Conversazione live con Partner IA DuoWindo6601', backToLesson: 'Alla lezione', startCall: 'Avvia chiamata',
+    betaCourseLabel: 'Corso Beta:',
+    betaNonLangNotice: '🚫 Sezione Scrittura non disponibile • Corso Beta non linguistico',
+    betaCuLockedNotice: '🔒 5 dic 2026: Scrittura ed esercizi apriranno il 5 dic 2026',
+    betaCuOpenNotice: '✅ 5 dic 2026: Sezione Scrittura ed esercizi aperti!',
+    betaLangOpenNotice: '✅ 1 nov 2026: Sezione Scrittura ed esercizi aperti!',
+    chessPvpTitle: 'Gioca contro un altro utente', chessStudyTitle: 'Modalità lezione', chessTutorialTitle: 'Tutorial', chessBotTitle: 'Gioca contro DuoWindo6601',
+    chessVsLabel: 'Contro:', chessTranslatorBtn: 'Traduttore', chessWhiteTurn: 'Turno: Bianchi ⚪', chessBlackTurn: 'Turno: Neri ⚫',
+    chessYourTurnPrompt: 'Tocca a te! Muovi un pezzo.', chessThinkingPrompt: 'sta pensando...', chessMoveHistory: 'Cronologia mosse', chessNoMoves: 'Nessuna mossa ancora (e2-e4)', chessMovesSuffix: 'mosse'
+  },
+  tr: {
+    easy: 'Kolay', medium: 'Orta', hard: 'Zor', difficultyHeader: 'Ders Zorluk Seviyesi:',
+    great: 'Harika!', solution: 'Çözüm:', explainAnswer: '✨ CEVABIMI AÇIKLA', explainMistake: '✨ HATAMI AÇIKLA',
+    checking: 'KONTROL EDİLİYOR...', quitTitle: 'Dersten çıkılsın mı?', quitDesc: 'Bu oturumdaki ilerlemeniz kaybolacak!',
+    keepLearning: 'DEVAM ET', endSession: 'OTURUMU BİTİR', aiPartner: 'Yapay Zeka Partneri',
+    whatHeard: 'Ses: Ne duydunuz?', soundIllusion: 'Ses İllüzyonu: Gerçek mi?', soundIllusionSub: 'Hangi kelime söylendi?',
+    bonusPractice: 'Ders sonrası • Ekstra:', wordsBtn: 'Kelimeler', audioHeardBtn: 'Ses: Ne duydunuz?',
+    artStudioBtn: 'Çizim ve Kaligrafi • Tuval', artCourseTitle: 'Çizim ve Kaligrafi', artCourseSubtitle: 'Dil dışı kurs • Yaratıcılık', chessPiecesTitle: 'Satranç Taşlarını Öğrenme', chessPiecesSubtitle: 'Dil dışı kurs • Taşlar ve hamleler',
+    speakForDuo: 'DuoWindo6601 için konuş', readPractice: 'Oku ve çevir', check: 'KONTROL ET', continueBtn: 'DEVAM ET', skip: 'ATLA',
+    preparingLesson: 'Ders hazırlanıyor...', loadingExercise: 'Alıştırma yükleniyor...', abortLoading: 'Yüklemeyi iptal et', tipFromDuo: 'DUOWINDO6601 İPUCU',
+    catLang: 'Dil Kursu', catNonLang: 'Dil Dışı Kurs', catBetaLang: 'Beta Dil Kursu', catBetaNonLang: 'Beta Dil Dışı Kurs',
+    easyLevel: '🌱 Kolay Seviye', mediumLevel: '⚡ Orta Seviye', hardLevel: '🔥 Zor Seviye',
+    worksVpnNotice: '🌐 VPN ile veya VPN olmadan çalışır', onlineModeNotice: 'Mod: Çevrimiçi (internet gerekli)',
+    listeningStatus: 'Dinleniyor...', voiceInputTitle: 'Sesli giriş', closeLabel: 'Kapat',
+    writeAnswerPlaceholder: 'Detaylı cevabınızı buraya yazın...',
+    switchVideoCall: 'Görüntülü aramaya geçilsin mi?', liveAiPartnerSub: 'DuoWindo6601 Yapay Zeka ile canlı sohbet', backToLesson: 'Derse dön', startCall: 'Aramayı Başlat',
+    betaCourseLabel: 'Beta Kursu:',
+    betaNonLangNotice: '🚫 Yazma bölümü kullanılamaz • Beta Dil Dışı Kurs',
+    betaCuLockedNotice: '🔒 5 Ara 2026: Yazma bölümü 5 Ara 2026 tarihinde açılacak',
+    betaCuOpenNotice: '✅ 5 Ara 2026: Yazma bölümü ve alıştırmalar açık!',
+    betaLangOpenNotice: '✅ 1 Kas 2026: Yazma bölümü ve alıştırmalar açık!',
+    chessPvpTitle: 'Başka Kullanıcıyla Oyna', chessStudyTitle: 'Ders Modu', chessTutorialTitle: 'Eğitim', chessBotTitle: 'DuoWindo6601 ile Oyna',
+    chessVsLabel: 'Rakip:', chessTranslatorBtn: 'Çevirmen', chessWhiteTurn: 'Sıra: Beyaz ⚪', chessBlackTurn: 'Sıra: Siyah ⚫',
+    chessYourTurnPrompt: 'Sıra sizde! Bir taş oynayın.', chessThinkingPrompt: 'hamle düşünüyor...', chessMoveHistory: 'Hamle Geçmişi', chessNoMoves: 'Henüz hamle yapılmadı (e2-e4)', chessMovesSuffix: 'hamle'
+  },
+  ko: {
+    easy: '쉬움', medium: '보통', hard: '어려움', difficultyHeader: '수업 난이도:',
+    great: '잘했어요!', solution: '정답:', explainAnswer: '✨ 내 답변 설명', explainMistake: '✨ 오답 설명',
+    checking: '확인 중...', quitTitle: '수업을 종료할까요?', quitDesc: '이번 세션의 진행 상황이 사라집니다!',
+    keepLearning: '계속 학습', endSession: '나가기', aiPartner: 'AI 파트너',
+    whatHeard: '오디오: 무엇이 들렸나요?', soundIllusion: '소리 착시: 진짜일까요?', soundIllusionSub: '어떤 단어가 들렸나요?',
+    bonusPractice: '수업 후 • 추가 연습:', wordsBtn: '단어 연습', audioHeardBtn: '오디오 듣기',
+    artStudioBtn: '드로잉 및 캘리그라피 • 캔버스', artCourseTitle: '드로잉 및 캘리그라피', artCourseSubtitle: '비언어 코스 • 창의력', chessPiecesTitle: '체스 기물 학습', chessPiecesSubtitle: '비언어 코스 • 기물과 행마',
+    speakForDuo: '말하기 연습', readPractice: '읽고 번역하기', check: '확인', continueBtn: '계속', skip: '건너뛰기',
+    preparingLesson: '수업 준비 중...', loadingExercise: '연습 문제 불러오는 중...', abortLoading: '불러오기 취소', tipFromDuo: 'DUOWINDO6601 팁',
+    catLang: '언어 코스', catNonLang: '비언어 코스', catBetaLang: '베타 언어 코스', catBetaNonLang: '베타 비언어 코스',
+    easyLevel: '🌱 쉬움 레벨', mediumLevel: '⚡ 보통 레벨', hardLevel: '🔥 어려움 레벨',
+    worksVpnNotice: '🌐 VPN 유무와 관계없이 작동', onlineModeNotice: '모드: 온라인 (인터넷 필요)',
+    listeningStatus: '듣는 중...', voiceInputTitle: '음성 입력', closeLabel: '닫기',
+    writeAnswerPlaceholder: '여기에 자세한 답변을 입력하세요...',
+    switchVideoCall: '영상 통화로 전환할까요?', liveAiPartnerSub: 'DuoWindo6601 AI 파트너와 실시간 대화', backToLesson: '수업으로', startCall: '통화 시작',
+    betaCourseLabel: '베타 코스:',
+    betaNonLangNotice: '🚫 쓰기 섹션 이용 불가 • 베타 비언어 코스',
+    betaCuLockedNotice: '🔒 2026년 12월 5일: 쓰기 및 훈련이 12월 5일에 열립니다',
+    betaCuOpenNotice: '✅ 2026년 12월 5일: 쓰기 및 훈련이 열려 있습니다!',
+    betaLangOpenNotice: '✅ 2026년 11월 1일: 쓰기 및 훈련이 열려 있습니다!',
+    chessPvpTitle: '다른 사용자와 대국', chessStudyTitle: '레슨 모드', chessTutorialTitle: '튜토리얼', chessBotTitle: 'DuoWindo6601과 대국',
+    chessVsLabel: '상대:', chessTranslatorBtn: '번역기', chessWhiteTurn: '차례: 백 ⚪', chessBlackTurn: '차례: 흑 ⚫',
+    chessYourTurnPrompt: '내 차례입니다! 기물을 움직이세요.', chessThinkingPrompt: '생각 중...', chessMoveHistory: '기보', chessNoMoves: '아직 둔 수가 없습니다 (e2-e4)', chessMovesSuffix: '수'
+  },
+  hi: {
+    easy: 'आसान', medium: 'मध्यम', hard: 'कठिन', difficultyHeader: 'कठिनाई स्तर:',
+    great: 'बहुत बढ़िया!', solution: 'सही उत्तर:', explainAnswer: '✨ मेरा उत्तर समझाएं', explainMistake: '✨ गलती समझाएं',
+    checking: 'जाँच हो रही है...', quitTitle: 'पाठ छोड़ें?', quitDesc: 'इस सत्र की प्रगति खो जाएगी!',
+    keepLearning: 'सीखते रहें', endSession: 'सत्र समाप्त करें', aiPartner: 'AI पार्टनर',
+    whatHeard: 'ऑडियो: आपने क्या सुना?', soundIllusion: 'ध्वनि भ्रम: असली या नकली?', soundIllusionSub: 'कौन सा शब्द बोला गया?',
+    bonusPractice: 'पाठ के बाद • अतिरिक्त:', wordsBtn: 'शब्द अभ्यास', audioHeardBtn: 'ऑडियो सुनें',
+    artStudioBtn: 'चित्रकला और सुलेख • कैनवास', artCourseTitle: 'चित्रकला और सुलेख', artCourseSubtitle: 'गैर-भाषा पाठ्यक्रम • कला', chessPiecesTitle: 'शतरंज के मोहरों का अध्ययन', chessPiecesSubtitle: 'गैर-भाषा पाठ्यक्रम • मोहरे और चालें',
+    speakForDuo: 'बोलें', readPractice: 'पढ़ें और अनुवाद करें', check: 'जाँचें', continueBtn: 'आगे बढ़ें', skip: 'छोड़ें',
+    preparingLesson: 'पाठ तैयार हो रहा है...', loadingExercise: 'अभ्यास लोड हो रहा है...', abortLoading: 'लोडिंग रद्द करें', tipFromDuo: 'DUOWINDO6601 की सलाह',
+    catLang: 'भाषा पाठ्यक्रम', catNonLang: 'गैर-भाषा पाठ्यक्रम', catBetaLang: 'बीटा भाषा पाठ्यक्रम', catBetaNonLang: 'बीटा गैर-भाषा पाठ्यक्रम',
+    easyLevel: '🌱 आसान स्तर', mediumLevel: '⚡ मध्यम स्तर', hardLevel: '🔥 कठिन स्तर',
+    worksVpnNotice: '🌐 VPN के साथ और बिना दोनों तरह काम करता है', onlineModeNotice: 'मोड: ऑनलाइन (इंटरनेट आवश्यक)',
+    listeningStatus: 'सुन रहा हूँ...', voiceInputTitle: 'आवाज़ से लिखें', closeLabel: 'बंद करें',
+    writeAnswerPlaceholder: 'अपना विस्तृत उत्तर यहाँ लिखें...',
+    switchVideoCall: 'वीडियो कॉल पर जाएँ?', liveAiPartnerSub: 'DuoWindo6601 AI पार्टनर से लाइव बातचीत', backToLesson: 'पाठ पर वापस', startCall: 'कॉल शुरू करें',
+    betaCourseLabel: 'बीटा कोर्स:',
+    betaNonLangNotice: '🚫 लेखन अनुभाग उपलब्ध नहीं • बीटा गैर-भाषा कोर्स',
+    betaCuLockedNotice: '🔒 5 दिसं 2026: लेखन अनुभाग 5 दिसंबर 2026 को खुलेगा',
+    betaCuOpenNotice: '✅ 5 दिसं 2026: लेखन अनुभाग और अभ्यास खुले हैं!',
+    betaLangOpenNotice: '✅ 1 नव 2026: लेखन अनुभाग और अभ्यास खुले हैं!',
+    chessPvpTitle: 'दूसरे खिलाड़ी के साथ खेलें', chessStudyTitle: 'पाठ मोड', chessTutorialTitle: 'प्रशिक्षण', chessBotTitle: 'DuoWindo6601 के साथ खेलें',
+    chessVsLabel: 'बनाम:', chessTranslatorBtn: 'अनुवादक', chessWhiteTurn: 'चाल: सफेद ⚪', chessBlackTurn: 'चाल: काला ⚫',
+    chessYourTurnPrompt: 'आपकी बारी! मोहरा चलें।', chessThinkingPrompt: 'सोच रहा है...', chessMoveHistory: 'चालों का इतिहास', chessNoMoves: 'अभी कोई चाल नहीं चली (e2-e4)', chessMovesSuffix: 'चालें'
+  },
+  pl: {
+    easy: 'Łatwy', medium: 'Średni', hard: 'Trudny', difficultyHeader: 'Poziom trudności:',
+    great: 'Świetnie!', solution: 'Rozwiązanie:', explainAnswer: '✨ WYJAŚNIJ ODPOWIEDŹ', explainMistake: '✨ WYJAŚNIJ BŁĄD',
+    checking: 'SPRAWDZANIE...', quitTitle: 'Wyjść z lekcji?', quitDesc: 'Postęp z tej sesji zostanie utracony!',
+    keepLearning: 'UCZ SIĘ DALEJ', endSession: 'ZAKOŃCZ', aiPartner: 'Partner AI',
+    whatHeard: 'Audio: Co usłyszałeś?', soundIllusion: 'Iluzja dźwiękowa', soundIllusionSub: 'Które słowo wypowiedziano?',
+    bonusPractice: 'Po lekcji • Dodatkowe:', wordsBtn: 'Słowa', audioHeardBtn: 'Audio: Co słyszysz?',
+    artStudioBtn: 'Rysunek i Kaligrafia • Płótno', artCourseTitle: 'Rysunek i Kaligrafia', artCourseSubtitle: 'Kurs niejęzykowy • Twórczość', chessPiecesTitle: 'Nauka figur szachowych', chessPiecesSubtitle: 'Kurs niejęzykowy • Figury i ruchy',
+    speakForDuo: 'Powiedz dla DuoWindo6601', readPractice: 'Przeczytaj i przetłumacz', check: 'SPRAWDŹ', continueBtn: 'DALEJ', skip: 'POMIŃ',
+    preparingLesson: 'Przygotowywanie lekcji...', loadingExercise: 'Ładowanie ćwiczenia...', abortLoading: 'Przerwij ładowanie', tipFromDuo: 'WSKAZÓWKA OD DUOWINDO6601',
+    catLang: 'Kurs językowy', catNonLang: 'Kurs (niejęzykowy)', catBetaLang: 'Kurs beta językowy', catBetaNonLang: 'Kurs beta (niejęzykowy)',
+    easyLevel: '🌱 Poziom łatwy', mediumLevel: '⚡ Poziom średni', hardLevel: '🔥 Poziom trudny',
+    worksVpnNotice: '🌐 Działa z VPN i bez VPN', onlineModeNotice: 'Tryb: Online (wymagany internet)',
+    listeningStatus: 'Słucham...', voiceInputTitle: 'Wprowadzanie głosowe', closeLabel: 'Zamknij',
+    writeAnswerPlaceholder: 'Wpisz tutaj szczegółową odpowiedź...',
+    switchVideoCall: 'Przełączyć na rozmowę wideo?', liveAiPartnerSub: 'Rozmowa na żywo z Partnerem AI DuoWindo6601', backToLesson: 'Do lekcji', startCall: 'Rozpocznij rozmowę',
+    betaCourseLabel: 'Kurs Beta:',
+    betaNonLangNotice: '🚫 Sekcja „Pisanie” niedostępna • Kurs Beta niejęzykowy',
+    betaCuLockedNotice: '🔒 5 gru 2026: Pisanie i ćwiczenia odblokują się 5 gru 2026',
+    betaCuOpenNotice: '✅ 5 gru 2026: Sekcja Pisanie i ćwiczenia są otwarte!',
+    betaLangOpenNotice: '✅ 1 lis 2026: Sekcja Pisanie i ćwiczenia są otwarte!',
+    chessPvpTitle: 'Graj z innym graczem', chessStudyTitle: 'Tryb lekcji', chessTutorialTitle: 'Samouczek', chessBotTitle: 'Graj z DuoWindo6601',
+    chessVsLabel: 'Przeciwko:', chessTranslatorBtn: 'Tłumacz', chessWhiteTurn: 'Ruch: Białe ⚪', chessBlackTurn: 'Ruch: Czarne ⚫',
+    chessYourTurnPrompt: 'Twój ruch! Przesuń figurę.', chessThinkingPrompt: 'zastanawia się...', chessMoveHistory: 'Historia ruchów', chessNoMoves: 'Brak ruchów (e2-e4)', chessMovesSuffix: 'ruchów'
+  },
+  id: {
+    easy: 'Mudah', medium: 'Sedang', hard: 'Sulit', difficultyHeader: 'Tingkat Kesulitan:',
+    great: 'Hebat!', solution: 'Solusi:', explainAnswer: '✨ JELASKAN JAWABAN', explainMistake: '✨ JELASKAN KESALAHAN',
+    checking: 'MEMERIKSA...', quitTitle: 'Keluar pelajaran?', quitDesc: 'Semua progres sesi ini akan hilang!',
+    keepLearning: 'LANJUT BELAJAR', endSession: 'AKHIRI SESI', aiPartner: 'Mitra AI',
+    whatHeard: 'Audio: Apa yang terdengar?', soundIllusion: 'Ilusi Suara', soundIllusionSub: 'Kata apa yang diucapkan?',
+    bonusPractice: 'Setelah selesai • Latihan ekstra:', wordsBtn: 'Kata-kata', audioHeardBtn: 'Audio: Apa terdengar?',
+    artStudioBtn: 'Menggambar & Kaligrafi • Kanvas', artCourseTitle: 'Menggambar & Kaligrafi', artCourseSubtitle: 'Bukan Bahasa • Kreativitas', chessPiecesTitle: 'Pelajari Bidak Catur', chessPiecesSubtitle: 'Bukan Bahasa • Bidak & Gerakan',
+    speakForDuo: 'Ucapkan sekarang', readPractice: 'Baca & Terjemahkan', check: 'PERIKSA', continueBtn: 'LANJUT', skip: 'LEWATI',
+    preparingLesson: 'Menyiapkan pelajaran...', loadingExercise: 'Memuat latihan...', abortLoading: 'Batalkan memuat', tipFromDuo: 'TIPS DARI DUOWINDO6601',
+    catLang: 'Kursus Bahasa', catNonLang: 'Kursus (Bukan Bahasa)', catBetaLang: 'Kursus Bahasa Beta', catBetaNonLang: 'Kursus Beta (Bukan Bahasa)',
+    easyLevel: '🌱 Level Mudah', mediumLevel: '⚡ Level Sedang', hardLevel: '🔥 Level Sulit',
+    worksVpnNotice: '🌐 Bekerja dengan atau tanpa VPN', onlineModeNotice: 'Mode: Online (perlu internet)',
+    listeningStatus: 'Mendengarkan...', voiceInputTitle: 'Input suara', closeLabel: 'Tutup',
+    writeAnswerPlaceholder: 'Tulis jawaban lengkap Anda di sini...',
+    switchVideoCall: 'Beralih ke panggilan video?', liveAiPartnerSub: 'Percakapan langsung dengan Mitra AI DuoWindo6601', backToLesson: 'Ke pelajaran', startCall: 'Mulai Panggilan',
+    betaCourseLabel: 'Kursus Beta:',
+    betaNonLangNotice: '🚫 Bagian Menulis tidak tersedia • Kursus Beta Non-Bahasa',
+    betaCuLockedNotice: '🔒 5 Des 2026: Bagian Menulis akan dibuka 5 Des 2026',
+    betaCuOpenNotice: '✅ 5 Des 2026: Bagian Menulis & latihan terbuka!',
+    betaLangOpenNotice: '✅ 1 Nov 2026: Bagian Menulis & latihan terbuka!',
+    chessPvpTitle: 'Main melawan Pengguna lain', chessStudyTitle: 'Mode Pelajaran', chessTutorialTitle: 'Tutorial', chessBotTitle: 'Main melawan DuoWindo6601',
+    chessVsLabel: 'Lawan:', chessTranslatorBtn: 'Penerjemah', chessWhiteTurn: 'Giliran: Putih ⚪', chessBlackTurn: 'Giliran: Hitam ⚫',
+    chessYourTurnPrompt: 'Giliran Anda! Gerakkan bidak.', chessThinkingPrompt: 'sedang berpikir...', chessMoveHistory: 'Riwayat Langkah', chessNoMoves: 'Belum ada langkah (e2-e4)', chessMovesSuffix: 'langkah'
+  },
+  bn: {
+    easy: 'সহজ', medium: 'মাঝারি', hard: 'কঠিন', difficultyHeader: 'কঠিনতার স্তর:',
+    great: 'দারুণ!', solution: 'সমাধান:', explainAnswer: '✨ উত্তর ব্যাখ্যা করুন', explainMistake: '✨ ভুল ব্যাখ্যা করুন',
+    checking: 'যাচাই চলছে...', quitTitle: 'পাঠ ছাড়বেন?', quitDesc: 'এই সেশনের অগ্রগতি হারিয়ে যাবে!',
+    keepLearning: 'শিখতে থাকুন', endSession: 'সেশন শেষ করুন', aiPartner: 'AI পার্টনার',
+    whatHeard: 'অডিও: কী শুনলেন?', soundIllusion: 'শব্দ বিভ্রম', soundIllusionSub: 'কোন শব্দটি বলা হয়েছে?',
+    bonusPractice: 'পাঠ শেষে • অতিরিক্ত অনুশীলন:', wordsBtn: 'শব্দ অনুশীলন', audioHeardBtn: 'অডিও শুনুন',
+    artStudioBtn: 'চিত্রকলা ও ক্যালিগ্রাফি', artCourseTitle: 'চিত্রকলা ও ক্যালিগ্রাফি', artCourseSubtitle: 'অ-ভাষা কোর্স • সৃজনশীলতা', chessPiecesTitle: 'দাবা গুটি পরিচিতি', chessPiecesSubtitle: 'অ-ভাষা কোর্স • গুটি ও চাল',
+    speakForDuo: 'বলুন', readPractice: 'পড়ুন ও অনুবাদ করুন', check: 'যাচাই করুন', continueBtn: 'পরবর্তী', skip: 'এড়িয়ে যান',
+    preparingLesson: 'পাঠ প্রস্তুত হচ্ছে...', loadingExercise: 'অনুশীলন লোড হচ্ছে...', abortLoading: 'লোডিং বাতিল করুন', tipFromDuo: 'DUOWINDO6601 পরামর্শ',
+    catLang: 'ভাষা কোর্স', catNonLang: 'অ-ভাষা কোর্স', catBetaLang: 'বিটা ভাষা কোর্স', catBetaNonLang: 'বিটা অ-ভাষা কোর্স',
+    easyLevel: '🌱 সহজ স্তর', mediumLevel: '⚡ মাঝারি স্তর', hardLevel: '🔥 কঠিন স্তর',
+    worksVpnNotice: '🌐 VPN সহ ও ছাড়া কাজ করে', onlineModeNotice: 'মোড: অনলাইন (ইন্টারনেট প্রয়োজন)',
+    listeningStatus: 'শুনছি...', voiceInputTitle: 'ভয়েস ইনপুট', closeLabel: 'বন্ধ করুন',
+    writeAnswerPlaceholder: 'এখানে আপনার বিস্তারিত উত্তর লিখুন...',
+    switchVideoCall: 'ভিডিও কলে যাবেন?', liveAiPartnerSub: 'DuoWindo6601 AI পার্টনারের সাথে লাইভ কথা', backToLesson: 'পাঠে ফিরুন', startCall: 'কল শুরু করুন',
+    betaCourseLabel: 'বিটা কোর্স:',
+    betaNonLangNotice: '🚫 লেখা বিভাগ উপলব্ধ নয় • বিটা অ-ভাষা কোর্স',
+    betaCuLockedNotice: '🔒 ৫ ডিসে ২০২৬: লেখা বিভাগ ৫ ডিসেম্বর ২০২৬-এ খুলবে',
+    betaCuOpenNotice: '✅ ৫ ডিসে ২০২৬: লেখা বিভাগ ও অনুশীলন উন্মুক্ত!',
+    betaLangOpenNotice: '✅ ১ নভে ২০২৬: লেখা বিভাগ ও অনুশীলন উন্মুক্ত!',
+    chessPvpTitle: 'অন্য ব্যবহারকারীর সাথে খেলুন', chessStudyTitle: 'পাঠ মোড', chessTutorialTitle: 'টিউটোরিয়াল', chessBotTitle: 'DuoWindo6601-এর সাথে খেলুন',
+    chessVsLabel: 'প্রতিপক্ষ:', chessTranslatorBtn: 'অনুবাদক', chessWhiteTurn: 'চাল: সাদা ⚪', chessBlackTurn: 'চাল: কালো ⚫',
+    chessYourTurnPrompt: 'আপনার চাল! ঘুঁটি সরান।', chessThinkingPrompt: 'ভাবছে...', chessMoveHistory: 'চালের ইতিহাস', chessNoMoves: 'এখনো কোনো চাল নেই (e2-e4)', chessMovesSuffix: 'চাল'
+  },
+  th: {
+    easy: 'ง่าย', medium: 'ปานกลาง', hard: 'ยาก', difficultyHeader: 'ระดับความยาก:',
+    great: 'ยอดเยี่ยม!', solution: 'เฉลย:', explainAnswer: '✨ อธิบายคำตอบ', explainMistake: '✨ อธิบายข้อผิดพลาด',
+    checking: 'กำลังตรวจ...', quitTitle: 'ออกจากบทเรียน?', quitDesc: 'ความคืบหน้าในรอบนี้จะหายไป!',
+    keepLearning: 'เรียนต่อ', endSession: 'จบเซสชัน', aiPartner: 'คู่สนทนา AI',
+    whatHeard: 'เสียง: คุณได้ยินอะไร?', soundIllusion: 'ภาพลวงตาเสียง', soundIllusionSub: 'คำใดถูกพูด?',
+    bonusPractice: 'หลังจบบทเรียน • ฝึกเพิ่มเติม:', wordsBtn: 'คำศัพท์', audioHeardBtn: 'ฟังเสียง',
+    artStudioBtn: 'วาดภาพและคัดลายมือ', artCourseTitle: 'วาดภาพและคัดลายมือ', artCourseSubtitle: 'ไม่ใช่หลักสูตรภาษา • ศิลปะ', chessPiecesTitle: 'เรียนรู้ตัวหมากรุกสากล', chessPiecesSubtitle: 'ไม่ใช่หลักสูตรภาษา • ตัวหมากและการเดิน',
+    speakForDuo: 'พูดออกเสียง', readPractice: 'อ่านและแปล', check: 'ตรวจสอบ', continueBtn: 'ถัดไป', skip: 'ข้าม',
+    preparingLesson: 'กำลังเตรียมบทเรียน...', loadingExercise: 'กำลังโหลดแบบฝึกหัด...', abortLoading: 'ยกเลิกการโหลด', tipFromDuo: 'เคล็ดลับจาก DUOWINDO6601',
+    catLang: 'หลักสูตรภาษา', catNonLang: 'หลักสูตรไม่ใช่ภาษา', catBetaLang: 'หลักสูตรภาษาเบต้า', catBetaNonLang: 'หลักสูตรเบต้าไม่ใช่ภาษา',
+    easyLevel: '🌱 ระดับง่าย', mediumLevel: '⚡ ระดับปานกลาง', hardLevel: '🔥 ระดับยาก',
+    worksVpnNotice: '🌐 ใช้งานได้ทั้งมีและไม่มี VPN', onlineModeNotice: 'โหมด: ออนไลน์ (ต้องใช้อินเทอร์เน็ต)',
+    listeningStatus: 'กำลังฟัง...', voiceInputTitle: 'ป้อนข้อมูลด้วยเสียง', closeLabel: 'ปิด',
+    writeAnswerPlaceholder: 'เขียนคำตอบโดยละเอียดของคุณที่นี่...',
+    switchVideoCall: 'สลับไปวิดีโอคอลไหม?', liveAiPartnerSub: 'สนทนาสดกับคู่สนทนา AI DuoWindo6601', backToLesson: 'กลับสู่บทเรียน', startCall: 'เริ่มโทร',
+    betaCourseLabel: 'หลักสูตรเบต้า:',
+    betaNonLangNotice: '🚫 หมวดการเขียนไม่พร้อมใช้งาน • หลักสูตรเบต้าไม่ใช่ภาษา',
+    betaCuLockedNotice: '🔒 5 ธ.ค. 2026: หมวดการเขียนจะเปิดวันที่ 5 ธ.ค. 2026',
+    betaCuOpenNotice: '✅ 5 ธ.ค. 2026: หมวดการเขียนและแบบฝึกหัดเปิดแล้ว!',
+    betaLangOpenNotice: '✅ 1 พ.ย. 2026: หมวดการเขียนและแบบฝึกหัดเปิดแล้ว!',
+    chessPvpTitle: 'เล่นกับผู้ใช้อื่น', chessStudyTitle: 'โหมดบทเรียน', chessTutorialTitle: 'บทแนะนำ', chessBotTitle: 'เล่นกับ DuoWindo6601',
+    chessVsLabel: 'พบกับ:', chessTranslatorBtn: 'นักแปล', chessWhiteTurn: 'ตา: ขาว ⚪', chessBlackTurn: 'ตา: ดำ ⚫',
+    chessYourTurnPrompt: 'ตาของคุณ! เดินหมากได้เลย', chessThinkingPrompt: 'กำลังคิด...', chessMoveHistory: 'ประวัติการเดินหมาก', chessNoMoves: 'ยังไม่มีการเดินหมาก (e2-e4)', chessMovesSuffix: 'ตา'
+  },
+  vi: {
+    easy: 'Dễ', medium: 'Trung bình', hard: 'Khó', difficultyHeader: 'Độ khó bài học:',
+    great: 'Tuyệt vời!', solution: 'Đáp án:', explainAnswer: '✨ GIẢI THÍCH ĐÁP ÁN', explainMistake: '✨ GIẢI THÍCH LỖI',
+    checking: 'ĐANG KIỂM TRA...', quitTitle: 'Thoát bài học?', quitDesc: 'Tiến độ trong phiên này sẽ bị mất!',
+    keepLearning: 'TIẾP TỤC HỌC', endSession: 'KẾT THÚC', aiPartner: 'Đối tác AI',
+    whatHeard: 'Âm thanh: Bạn nghe thấy gì?', soundIllusion: 'Ảo giác âm thanh', soundIllusionSub: 'Từ nào đã được nói?',
+    bonusPractice: 'Sau bài học • Luyện thêm:', wordsBtn: 'Từ vựng', audioHeardBtn: 'Nghe & đoán',
+    artStudioBtn: 'Vẽ & Thư pháp • Khung vẽ', artCourseTitle: 'Vẽ & Thư pháp', artCourseSubtitle: 'Không phải ngôn ngữ • Sáng tạo', chessPiecesTitle: 'Học quân cờ vua', chessPiecesSubtitle: 'Không phải ngôn ngữ • Quân cờ & Nước đi',
+    speakForDuo: 'Nói cho DuoWindo6601', readPractice: 'Đọc & Dịch', check: 'KIỂM TRA', continueBtn: 'TIẾP TỤC', skip: 'BỎ QUA',
+    preparingLesson: 'Đang chuẩn bị bài học...', loadingExercise: 'Đang tải bài tập...', abortLoading: 'Hủy tải', tipFromDuo: 'MẸO TỪ DUOWINDO6601',
+    catLang: 'Khóa ngôn ngữ', catNonLang: 'Khóa học (không phải ngôn ngữ)', catBetaLang: 'Khóa ngôn ngữ Beta', catBetaNonLang: 'Khóa Beta (không phải ngôn ngữ)',
+    easyLevel: '🌱 Cấp độ Dễ', mediumLevel: '⚡ Cấp độ Trung bình', hardLevel: '🔥 Cấp độ Khó',
+    worksVpnNotice: '🌐 Hoạt động có hoặc không có VPN', onlineModeNotice: 'Chế độ: Trực tuyến (cần mạng)',
+    listeningStatus: 'Đang nghe...', voiceInputTitle: 'Nhập bằng giọng nói', closeLabel: 'Đóng',
+    writeAnswerPlaceholder: 'Viết câu trả lời chi tiết của bạn tại đây...',
+    switchVideoCall: 'Chuyển sang gọi video?', liveAiPartnerSub: 'Trò chuyện trực tiếp với Đối tác AI DuoWindo6601', backToLesson: 'Về bài học', startCall: 'Bắt đầu gọi',
+    betaCourseLabel: 'Khóa Beta:',
+    betaNonLangNotice: '🚫 Mục Viết không khả dụng • Khóa Beta không phải ngôn ngữ',
+    betaCuLockedNotice: '🔒 5 thg 12, 2026: Mục Viết sẽ mở vào ngày 5 thg 12, 2026',
+    betaCuOpenNotice: '✅ 5 thg 12, 2026: Mục Viết và luyện tập đã mở!',
+    betaLangOpenNotice: '✅ 1 thg 11, 2026: Mục Viết và luyện tập đã mở!',
+    chessPvpTitle: 'Chơi với người dùng khác', chessStudyTitle: 'Chế độ bài học', chessTutorialTitle: 'Hướng dẫn', chessBotTitle: 'Chơi với DuoWindo6601',
+    chessVsLabel: 'Đấu với:', chessTranslatorBtn: 'Trình dịch', chessWhiteTurn: 'Lượt: Trắng ⚪', chessBlackTurn: 'Lượt: Đen ⚫',
+    chessYourTurnPrompt: 'Đến lượt bạn! Hãy đi một nước.', chessThinkingPrompt: 'đang suy nghĩ...', chessMoveHistory: 'Lịch sử nước đi', chessNoMoves: 'Chưa có nước đi nào (e2-e4)', chessMovesSuffix: 'nước'
+  },
+  kk: {
+    easy: 'Жеңіл', medium: 'Орташа', hard: 'Күрделі', difficultyHeader: 'Сабақ деңгейі:',
+    great: 'Тамаша!', solution: 'Шешімі:', explainAnswer: '✨ ЖАУАБЫМДЫ ТҮСІНДІР', explainMistake: '✨ ҚАТЕМДІ ТҮСІНДІР',
+    checking: 'ТЕКСЕРІЛУДЕ...', quitTitle: 'Сабақтан шығу керек пе?', quitDesc: 'Осы сабақтағы прогресс жоғалады!',
+    keepLearning: 'ЖАЛҒАСТЫРУ', endSession: 'ШЫҒУ', aiPartner: 'AI Серіктес',
+    whatHeard: 'Аудио: Не естідіңіз?', soundIllusion: 'Дыбыстық иллюзия', soundIllusionSub: 'Қандай сөз айтылды?',
+    bonusPractice: 'Сабақтан кейін • Қосымша:', wordsBtn: 'Сөздер', audioHeardBtn: 'Аудио: Не естідіңіз?',
+    artStudioBtn: 'Сурет салу және Каллиграфия', artCourseTitle: 'Сурет салу және Каллиграфия', artCourseSubtitle: 'Тілдік емес курс • Шығармашылық', chessPiecesTitle: 'Шахмат фигураларын үйрену', chessPiecesSubtitle: 'Тілдік емес курс • Фигуралар мен жүрістер',
+    speakForDuo: 'DuoWindo6601 үшін айтыңыз', readPractice: 'Оқып аударыңыз', check: 'ТЕКСЕРУ', continueBtn: 'КЕЛЕСІ', skip: 'ӨТКІЗІП ЖІБЕРУ',
+    preparingLesson: 'Сабақ дайындалуда...', loadingExercise: 'Жаттығу жүктелуде...', abortLoading: 'Жүктеуді тоқтату', tipFromDuo: 'DUOWINDO6601 КЕҢЕСІ',
+    catLang: 'Тіл курсы', catNonLang: 'Курс (тілдік емес)', catBetaLang: 'Бета тіл курсы', catBetaNonLang: 'Бета-курс (тілдік емес)',
+    easyLevel: '🌱 Жеңіл деңгей', mediumLevel: '⚡ Орташа деңгей', hardLevel: '🔥 Күрделі деңгей',
+    worksVpnNotice: '🌐 VPN-сіз де, VPN-мен де жұмыс істейді', onlineModeNotice: 'Режим: Онлайн (интернет қажет)',
+    listeningStatus: 'Тыңдап тұрмын...', voiceInputTitle: 'Дауыспен енгізу', closeLabel: 'Жабу',
+    writeAnswerPlaceholder: 'Толық жауабыңызды осында жазыңыз...',
+    switchVideoCall: 'Бейнеқоңырауға ауысу керек пе?', liveAiPartnerSub: 'DuoWindo6601 AI серіктесімен тікелей сөйлесу', backToLesson: 'Сабаққа', startCall: 'Қоңырауды бастау',
+    betaCourseLabel: 'Бета-курс:',
+    betaNonLangNotice: '🚫 «Жазу» бөлімі қолжетімсіз • Бета тілдік емес курс',
+    betaCuLockedNotice: '🔒 5 желт. 2026: Жазу бөлімі 5 желтоқсанда ашылады',
+    betaCuOpenNotice: '✅ 5 желт. 2026: Жазу бөлімі мен жаттығулар ашық!',
+    betaLangOpenNotice: '✅ 1 қар. 2026: Жазу бөлімі мен жаттығулар ашық!',
+    chessPvpTitle: 'Басқа ойыншымен ойнау', chessStudyTitle: 'Сабақ режимі', chessTutorialTitle: 'Оқыту', chessBotTitle: 'DuoWindo6601-мен ойнау',
+    chessVsLabel: 'Қарсылас:', chessTranslatorBtn: 'Аудармашы', chessWhiteTurn: 'Жүріс: Ақтар ⚪', chessBlackTurn: 'Жүріс: Қаралар ⚫',
+    chessYourTurnPrompt: 'Сіздің кезегіңіз! Фигураны жылжытыңыз.', chessThinkingPrompt: 'жауап ойлауда...', chessMoveHistory: 'Жүрістер тарихы', chessNoMoves: 'Әзірге жүріс жасалмады (e2-e4)', chessMovesSuffix: 'жүріс'
+  },
+  uz: {
+    easy: 'Oson', medium: 'Oʻrta', hard: 'Qiyin', difficultyHeader: 'Dars qiyinchiligi:',
+    great: 'Ajoyib!', solution: 'Yechim:', explainAnswer: '✨ JAVOBNI TUSHUNTIRISH', explainMistake: '✨ XATONI TUSHUNTIRISH',
+    checking: 'TEKSHIRILMOQDA...', quitTitle: 'Darsdan chiqasizmi?', quitDesc: 'Ushbu darsdagi natijangiz yoʻqoladi!',
+    keepLearning: 'DAVOM ETISH', endSession: 'CHIQISH', aiPartner: 'AI Hamkor',
+    whatHeard: 'Audio: Nima eshitdingiz?', soundIllusion: 'Ovozli illyuziya', soundIllusionSub: 'Qaysi soʻz aytildi?',
+    bonusPractice: 'Darsdan soʻng • Qoʻshimcha:', wordsBtn: 'Soʻzlar', audioHeardBtn: 'Audio: Nima eshitdingiz?',
+    artStudioBtn: 'Rasm va Xattotlik • Xolst', artCourseTitle: 'Rasm va Xattotlik', artCourseSubtitle: 'Til kursi emas • Ijod', chessPiecesTitle: 'Shaxmat donalarini o‘rganish', chessPiecesSubtitle: 'Til kursi emas • Donalar va yurishlar',
+    speakForDuo: 'DuoWindo6601 uchun ayting', readPractice: 'Oʻqing va tarjima qiling', check: 'TEKSHIRISH', continueBtn: 'DAVOM ETISH', skip: 'OʻTKAZIB YUBORISH',
+    preparingLesson: 'Dars tayyorlanmoqda...', loadingExercise: 'Mashq yuklanmoqda...', abortLoading: 'Yuklashni bekor qilish', tipFromDuo: 'DUOWINDO6601 MASLAHATI',
+    catLang: 'Til kursi', catNonLang: 'Kurs (til emas)', catBetaLang: 'Beta til kursi', catBetaNonLang: 'Beta-kurs (til emas)',
+    easyLevel: '🌱 Oson daraja', mediumLevel: '⚡ Oʻrta daraja', hardLevel: '🔥 Qiyin daraja',
+    worksVpnNotice: '🌐 VPN bilan va VPN-siz ishlaydi', onlineModeNotice: 'Rejim: Onlayn (internet shart)',
+    listeningStatus: 'Tinglayapman...', voiceInputTitle: 'Ovozli kiritish', closeLabel: 'Yopish',
+    writeAnswerPlaceholder: 'Batafsil javobingizni shu yerga yozing...',
+    switchVideoCall: 'Videoqoʻngʻiroqqa oʻtasizmi?', liveAiPartnerSub: 'DuoWindo6601 AI hamkori bilan jonli suhbat', backToLesson: 'Darsga', startCall: 'Qoʻngʻiroqni boshlash',
+    betaCourseLabel: 'Beta Kurs:',
+    betaNonLangNotice: '🚫 «Yozuv» boʻlimi mavjud emas • Beta til boʻlmagan kurs',
+    betaCuLockedNotice: '🔒 5 dek 2026: Yozuv boʻlimi 5 dekabr 2026 da ochiladi',
+    betaCuOpenNotice: '✅ 5 dek 2026: Yozuv boʻlimi va mashqlar ochiq!',
+    betaLangOpenNotice: '✅ 1 noy 2026: Yozuv boʻlimi va mashqlar ochiq!',
+    chessPvpTitle: 'Boshqa oʻyinchi bilan oʻynash', chessStudyTitle: 'Dars rejimi', chessTutorialTitle: 'Oʻrgatish', chessBotTitle: 'DuoWindo6601 bilan oʻynash',
+    chessVsLabel: 'Raqib:', chessTranslatorBtn: 'Tarjimon', chessWhiteTurn: 'Navbat: Oqlar ⚪', chessBlackTurn: 'Navbat: Qoralar ⚫',
+    chessYourTurnPrompt: 'Sizning navbatingiz! Donani yuring.', chessThinkingPrompt: 'oʻylanmoqda...', chessMoveHistory: 'Yurishlar tarixi', chessNoMoves: 'Hali yurish qilinmadi (e2-e4)', chessMovesSuffix: 'yurish'
+  },
+  hy: {
+    easy: 'Հեշտ', medium: 'Միջին', hard: 'Դժվար', difficultyHeader: 'Բարդության մակարդակ.',
+    great: 'Հրաշալի է', solution: 'Լուծում.', explainAnswer: '✨ ԲԱՑԱՏՐԵԼ ՊԱՏԱՍԽԱՆԸ', explainMistake: '✨ ԲԱՑԱՏՐԵԼ ՍԽԱԼԸ',
+    checking: 'ՍՏՈՒԳՈՒՄ...', quitTitle: 'Դուրս գա՞լ դասից', quitDesc: 'Այս դասի առաջընթացը կկորչի:',
+    keepLearning: 'ՇԱՐՈՒՆԱԿԵԼ', endSession: 'ԴՈՒՐՍ ԳԱԼ', aiPartner: 'AI Զրուցակից',
+    whatHeard: 'Ձայնագրություն. Ի՞նչ լսեցիք', soundIllusion: 'Ձայնային պատրանք', soundIllusionSub: 'Ո՞ր բառն արտասանվեց',
+    bonusPractice: 'Դասից հետո • Լրացուցիչ.', wordsBtn: 'Բառեր', audioHeardBtn: 'Աուդիո. Ի՞նչ լսեցիք',
+    artStudioBtn: 'Նկարչություն և Գեղագրություն', artCourseTitle: 'Նկարչություն և Գեղագրություն', artCourseSubtitle: 'Ոչ լեզվական դասընթաց • Արվեստ', chessPiecesTitle: 'Շախմատի խաղաքարերի ուսուցում', chessPiecesSubtitle: 'Ոչ լեզվական դասընթաց • Խաղաքարեր և քայլեր',
+    speakForDuo: 'Արտասանեք', readPractice: 'Կարդացեք և թարգմանեք', check: 'ՍՏՈՒԳԵԼ', continueBtn: 'ԱՌԱՋ', skip: 'ԲԱՑ ԹՈՂՆԵԼ',
+    preparingLesson: 'Դասի պատրաստում...', loadingExercise: 'Վարժության բեռնում...', abortLoading: 'Դադարեցնել բեռնումը', tipFromDuo: 'DUOWINDO6601 ԽՈՐՀՈՒՐԴ',
+    catLang: 'Լեզվի դասընթաց', catNonLang: 'Ոչ լեզվական դասընթաց', catBetaLang: 'Բետա լեզվի դասընթաց', catBetaNonLang: 'Բետա ոչ լեզվական դասընթաց',
+    easyLevel: '🌱 Հեշտ մակարդակ', mediumLevel: '⚡ Միջին մակարդակ', hardLevel: '🔥 Դժվար մակարդակ',
+    worksVpnNotice: '🌐 Աշխատում է VPN-ով և առանց VPN-ի', onlineModeNotice: 'Ռեժիմ. Առցանց (ինտերնետը պարտադիր է)',
+    listeningStatus: 'Լսում եմ...', voiceInputTitle: 'Ձայնային մուտքագրում', closeLabel: 'Փակել',
+    writeAnswerPlaceholder: 'Գրեք ձեր մանրամասն պատասխանը այստեղ...',
+    switchVideoCall: 'Անցնե՞լ տեսազանգի', liveAiPartnerSub: 'Կենդանի զրույց AI գործընկեր DuoWindo6601-ի հետ', backToLesson: 'Դեպի դաս', startCall: 'Սկսել զանգը',
+    betaCourseLabel: 'Բետա Դասընթաց.',
+    betaNonLangNotice: '🚫 «Գրել» բաժինը անհասանելի է • Բետա ոչ լեզվական դասընթաց',
+    betaCuLockedNotice: '🔒 5 դեկ 2026. Գրելու բաժինը կբացվի դեկտեմբերի 5-ին',
+    betaCuOpenNotice: '✅ 5 դեկ 2026. Գրելու բաժինն ու վարժությունները բաց են',
+    betaLangOpenNotice: '✅ 1 նոյ 2026. Գրելու բաժինն ու վարժությունները բաց են',
+    chessPvpTitle: 'Խաղալ այլ օգտատիրոջ հետ', chessStudyTitle: 'Դասի ռեժիմ', chessTutorialTitle: 'Ուսուցում', chessBotTitle: 'Խաղալ DuoWindo6601-ի հետ',
+    chessVsLabel: 'Ընդդեմ.', chessTranslatorBtn: 'Թարգմանիչ', chessWhiteTurn: 'Քայլ. Սպիտակներ ⚪', chessBlackTurn: 'Քայլ. Սևեր ⚫',
+    chessYourTurnPrompt: 'Ձեր հերթն է։ Շարժեք խաղաքարը։', chessThinkingPrompt: 'մտածում է...', chessMoveHistory: 'Քայլերի պատմություն', chessNoMoves: 'Քայլեր դեռ չեն արվել (e2-e4)', chessMovesSuffix: 'քայլ'
+  },
+  ka: {
+    easy: 'მარტივი', medium: 'საშუალო', hard: 'რთული', difficultyHeader: 'სირთულის დონე:',
+    great: 'შესანიშნავია!', solution: 'გამოსავალი:', explainAnswer: '✨ პასუხის ახსნა', explainMistake: '✨ შეცდომის ახსნა',
+    checking: 'მოწმდება...', quitTitle: 'გასვლა გაკვეთილიდან?', quitDesc: 'ამ სესიის პროგრესი დაიკარგება!',
+    keepLearning: 'გაგრძელება', endSession: 'გასვლა', aiPartner: 'AI პარტნიორი',
+    whatHeard: 'აუდიო: რა გაიგონეთ?', soundIllusion: 'ხმის ილუზია', soundIllusionSub: 'რომელი სიტყვა ითქვა?',
+    bonusPractice: 'გაკვეთილის შემდეგ • დამატებით:', wordsBtn: 'სიტყვები', audioHeardBtn: 'აუდიო: რა გაიგონეთ?',
+    artStudioBtn: 'ხატვა და კალიგრაფია', artCourseTitle: 'ხატვა და კალიგრაფია', artCourseSubtitle: 'არაენობრივი კურსი • შემოქმედება', chessPiecesTitle: 'ჭადრაკის ფიგურების შესწავლა', chessPiecesSubtitle: 'არაენობრივი კურსი • ფიგურები და სვლები',
+    speakForDuo: 'წარმოთქვით', readPractice: 'წაიკითხეთ და თარგმნეთ', check: 'შემოწმება', continueBtn: 'შემდეგი', skip: 'გამოტოვება',
+    preparingLesson: 'გაკვეთილი მზადდება...', loadingExercise: 'სავარჯიშო იტვირთება...', abortLoading: 'ჩატვირთვის შეწყვეტა', tipFromDuo: 'DUOWINDO6601-ის რჩევა',
+    catLang: 'ენის კურსი', catNonLang: 'არაენობრივი კურსი', catBetaLang: 'ბეტა ენის კურსი', catBetaNonLang: 'ბეტა არაენობრივი კურსი',
+    easyLevel: '🌱 მარტივი დონე', mediumLevel: '⚡ საშუალო დონე', hardLevel: '🔥 რთული დონე',
+    worksVpnNotice: '🌐 მუშაობს VPN-ით და მის გარეშე', onlineModeNotice: 'რეჟიმი: ონლაინ (საჭიროა ინტერნეტი)',
+    listeningStatus: 'ვუსმენ...', voiceInputTitle: 'ხმოვანი შეყვანა', closeLabel: 'დახურვა',
+    writeAnswerPlaceholder: 'ჩაწერეთ თქვენი დეტალური პასუხი აქ...',
+    switchVideoCall: 'ვიდეოზარზე გადასვლა?', liveAiPartnerSub: 'ცოცხალი საუბარი AI პარტნიორ DuoWindo6601-თან', backToLesson: 'გაკვეთილზე', startCall: 'ზარის დაწყება',
+    betaCourseLabel: 'ბეტა კურსი:',
+    betaNonLangNotice: '🚫 „წერა“ განყოფილება მიუწვდომელია • ბეტა არაენობრივი კურსი',
+    betaCuLockedNotice: '🔒 5 დეკ. 2026: წერა განყოფილება გაიხსნება 5 დეკემბერს',
+    betaCuOpenNotice: '✅ 5 დეკ. 2026: წერა განყოფილება და ვარჯიში ღიაა!',
+    betaLangOpenNotice: '✅ 1 ნოე. 2026: წერა განყოფილება და ვარჯიში ღიაა!',
+    chessPvpTitle: 'თამაში სხვა მომხმარებელთან', chessStudyTitle: 'გაკვეთილის რეჟიმი', chessTutorialTitle: 'სწავლება', chessBotTitle: 'თამაში DuoWindo6601-თან',
+    chessVsLabel: 'მეტოქე:', chessTranslatorBtn: 'თარჯიმანი', chessWhiteTurn: 'სვლა: თეთრები ⚪', chessBlackTurn: 'სვლა: შავები ⚫',
+    chessYourTurnPrompt: 'თქვენი სვლაა! გადაადგილეთ ფიგურა.', chessThinkingPrompt: 'ფიქრობს...', chessMoveHistory: 'სვლების ისტორია', chessNoMoves: 'სვლა ჯერ არ გაკეთებულა (e2-e4)', chessMovesSuffix: 'სვლა'
+  },
+  az: {
+    easy: 'Asan', medium: 'Orta', hard: 'Çətin', difficultyHeader: 'Çətinlik səviyyəsi:',
+    great: 'Əla!', solution: 'Həll:', explainAnswer: '✨ CAVABIMI İZAH ET', explainMistake: '✨ SƏHVİMİ İZAH ET',
+    checking: 'YOXLANILIR...', quitTitle: 'Dərsdən çıxılsın?', quitDesc: 'Bu dərsdəki irəliləyiş itiriləcək!',
+    keepLearning: 'DAVAM ET', endSession: 'ÇIXIŞ', aiPartner: 'AI Tərəfdaş',
+    whatHeard: 'Audio: Nə eşitdiniz?', soundIllusion: 'Səs illüziyası', soundIllusionSub: 'Hansı söz deyildi?',
+    bonusPractice: 'Dərsdən sonra • Əlavə:', wordsBtn: 'Sözlər', audioHeardBtn: 'Audio: Nə eşitdiniz?',
+    artStudioBtn: 'Rəsm və Xəttatlıq', artCourseTitle: 'Rəsm və Xəttatlıq', artCourseSubtitle: 'Dil kursu deyil • Yaradıcılıq', chessPiecesTitle: 'Şahmat fiqurlarının öyrənilməsi', chessPiecesSubtitle: 'Dil kursu deyil • Fiqurlar və gedişlər',
+    speakForDuo: 'DuoWindo6601 üçün deyin', readPractice: 'Oxuyun və tərcümə edin', check: 'YOXLAMAQ', continueBtn: 'DAVAM ET', skip: 'KEÇ',
+    preparingLesson: 'Dərs hazırlanır...', loadingExercise: 'Tapşırıq yüklənir...', abortLoading: 'Yükləməni dayandır', tipFromDuo: 'DUOWINDO6601 MƏSLƏHƏTİ',
+    catLang: 'Dil kursu', catNonLang: 'Kurs (dil deyil)', catBetaLang: 'Beta dil kursu', catBetaNonLang: 'Beta-kurs (dil deyil)',
+    easyLevel: '🌱 Asan səviyyə', mediumLevel: '⚡ Orta səviyyə', hardLevel: '🔥 Çətin səviyyə',
+    worksVpnNotice: '🌐 VPN ilə və VPN-siz işləyir', onlineModeNotice: 'Rejim: Onlayn (internet tələb olunur)',
+    listeningStatus: 'Dinləyirəm...', voiceInputTitle: 'Səsli giriş', closeLabel: 'Bağla',
+    writeAnswerPlaceholder: 'Ətraflı cavabınızı bura yazın...',
+    switchVideoCall: 'Video zəngə keçilsin?', liveAiPartnerSub: 'DuoWindo6601 AI tərəfdaşı ilə canlı söhbət', backToLesson: 'Dərsə qayıt', startCall: 'Zəngə başla',
+    betaCourseLabel: 'Beta Kurs:',
+    betaNonLangNotice: '🚫 «Yazı» bölməsi əlçatan deyil • Beta dil olmayan kurs',
+    betaCuLockedNotice: '🔒 5 dek 2026: Yazı bölməsi 5 dekabr 2026-da açılacaq',
+    betaCuOpenNotice: '✅ 5 dek 2026: Yazı bölməsi və məşqlər açıqdır!',
+    betaLangOpenNotice: '✅ 1 noy 2026: Yazı bölməsi və məşqlər açıqdır!',
+    chessPvpTitle: 'Digər istifadəçi ilə oyna', chessStudyTitle: 'Dərs rejimi', chessTutorialTitle: 'Təlim', chessBotTitle: 'DuoWindo6601 ilə oyna',
+    chessVsLabel: 'Rəqib:', chessTranslatorBtn: 'Tərcüməçi', chessWhiteTurn: 'Gediş: Ağlar ⚪', chessBlackTurn: 'Gediş: Qaralar ⚫',
+    chessYourTurnPrompt: 'Sizin növbənizdir! Fiquru hərəkət etdirin.', chessThinkingPrompt: 'cavab fikirləşir...', chessMoveHistory: 'Gedişlərin tarixçəsi', chessNoMoves: 'Hələ gediş edilməyib (e2-e4)', chessMovesSuffix: 'gediş'
+  }
+};
+
+function getLessonUi(lang?: string): LessonUiBundle {
+  return ACTIVE_LESSON_I18N[lang || 'ru'] || ACTIVE_LESSON_I18N.en;
+}
 
 function App() {
   const [simSystemMode, setSimSystemMode] = useState<SimulationMode>("real");
@@ -3512,6 +4518,7 @@ function App() {
   const [completedRadioIds, setCompletedRadioIds] = useState<string[]>(() => getCompletedRadioEpisodeIds());
   const [showMusicStudioModal, setShowMusicStudioModal] = useState<boolean>(false);
   const [musicStudioTab, setMusicStudioTab] = useState<'notes' | 'learn' | 'tempo' | 'repeat'>('notes');
+  const [artInitialTab, setArtInitialTab] = useState<'lessons' | 'letters' | 'studio'>('lessons');
   const [showExplanationModal, setShowExplanationModal] = useState<boolean>(false);
   const [showChessAutoTranslatorModal, setShowChessAutoTranslatorModal] = useState<boolean>(false);
   const [explanation, setExplanation] = useState<string>('');
@@ -3531,7 +4538,7 @@ function App() {
   });
   const [mathDifficulty, setMathDifficulty] = useState<MathDifficulty>(() => {
     const saved = localStorage.getItem('duo_math_difficulty_6601');
-    return saved === 'medium' || saved === 'hard' ? saved : 'easy';
+    return saved === 'easy' || saved === 'medium' || saved === 'hard' ? saved : 'hard';
   });
   // Languages: Раздел 1-8 (A1-B2)
   const [langSection, setLangSection] = useState<number>(() => {
@@ -3542,22 +4549,86 @@ function App() {
     return Number(localStorage.getItem('duo_chess_section_6601') || '6');
   });
 
-  const startMathTraining = (
+  const isAppOnline = useOnlineStatus();
+
+  const startMathTraining = async (
     grade: number = mathGrade,
     topic: MathTopic = mathTopic,
     difficulty: MathDifficulty = mathDifficulty
   ) => {
-    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    if (!isAppOnlineNow()) {
       playSound('wrong');
       notifyNetworkOffline();
       setToast(
         user.language === 'ru'
-          ? '📡 Нет подключения к интернету. Для работы DuoWindo6601 нужен интернет. Включите Wi-Fi или мобильные данные и попробуйте снова'
+          ? `📡 ${OFFLINE_INTERNET_REQUIRED_MESSAGE}`
           : '📡 No internet connection. DuoWindo6601 requires internet. Turn on Wi-Fi or mobile data and try again.'
       );
       return;
     }
     playSound('click');
+    const syncedUserLevel: 'easy' | 'medium' | 'hard' = difficulty;
+    if (user.difficultyLevel !== syncedUserLevel) {
+      setUser(u => ({ ...u, difficultyLevel: syncedUserLevel }));
+    }
+    try {
+      localStorage.setItem('duo_math_difficulty_6601', difficulty);
+    } catch {}
+
+    if (difficulty === 'hard') {
+      const topicLabel =
+        topic === 'arithmetic'
+          ? 'Арифметика'
+          : topic === 'algebra'
+          ? 'Алгебра'
+          : topic === 'geometry'
+          ? 'Геометрия'
+          : 'Математический анализ';
+      setCurrentExercise(null);
+      setLessonLoading(true);
+      setLoading(true);
+      setScreen(AppScreen.LESSON);
+      setFeedback({ status: 'idle', message: '' });
+      setExplanation('');
+      setShowExplanationModal(false);
+      setSelectedWordIds([]);
+      try {
+        const aiMathEx = await generateExercise(
+          'Математика',
+          'math',
+          false,
+          'translation',
+          user.subscription === 'max',
+          `${grade} класс, ${topicLabel}: длинная многошаговая олимпиадная задача в 3-4 строки`,
+          user.language,
+          'hard'
+        );
+        const tokens = (aiMathEx.wordBank || [])
+          .map(w => String(w ?? '').trim())
+          .filter(Boolean)
+          .map(w => ({ id: crypto.randomUUID(), text: w }));
+        setAvailableTokens(tokens);
+        setSelectedWordIds([]);
+        setCurrentExercise({ ...aiMathEx, difficultyLevel: 'hard' });
+        return;
+      } catch (e: any) {
+        if (isNetworkDisconnectError(e) || !isAppOnlineNow()) {
+          notifyNetworkOffline();
+          setScreen(AppScreen.PATH);
+          setToast(
+            user.language === 'ru'
+              ? `📡 ${OFFLINE_INTERNET_REQUIRED_MESSAGE}`
+              : '📡 No internet connection. DuoWindo6601 requires internet. Turn on Wi-Fi or mobile data and try again.'
+          );
+          return;
+        }
+        // If AI returned unparseable output while genuinely online, use structured 3-line hard math generator
+      } finally {
+        setLessonLoading(false);
+        setLoading(false);
+      }
+    }
+
     const ex = generateMathExercise(grade, topic, difficulty);
     setCurrentExercise(ex);
     setAvailableTokens((ex.wordBank || []).map(w => ({ id: crypto.randomUUID(), text: w })));
@@ -3612,7 +4683,7 @@ const getTodayChallenge = () => {
           ...defaultChessSettings,
           ...parsed,
           language: safeLang,
-          difficultyLevel: parsed.difficultyLevel === 'easy' ? 'easy' : 'hard',
+          difficultyLevel: parsed.difficultyLevel === 'easy' ? 'easy' : parsed.difficultyLevel === 'medium' ? 'medium' : 'hard',
           chessStats: parsed.chessStats || { games: 265, wins: 134, elo: 590 },
         };
       } catch (e) {
@@ -3658,42 +4729,158 @@ const getTodayChallenge = () => {
       return ALL_APP_TRANSLATIONS[lang][directKey];
     }
     if (c.id === 'chess') {
-      if (lang === 'ru') return 'Шахматы (Курс не является языком • Навык/Игра)';
-      if (lang === 'de') return 'Schach (Keine Sprache • Logik & Spiel)';
-      if (lang === 'fr') return 'Échecs (Pas une langue • Jeu de logique)';
-      if (lang === 'es') return 'Ajedrez (No es un idioma • Juego de lógica)';
-      if (lang === 'ja') return 'チェス（言語ではありません • 論理＆スキル）';
-      if (lang === 'zh') return '国际象棋（非语言课程 • 逻辑与技能）';
-      if (lang === 'ar') return 'الشطرنج (ليست لغة • مهارة ولعبة منطق)';
-      return 'Chess (Not a Language • Skill & Logic)';
+      const chessMap: Record<string, string> = {
+        ru: 'Шахматы (Курс не является языком • Навык/Игра)',
+        en: 'Chess (Not a Language • Skill & Logic)',
+        de: 'Schach (Keine Sprache • Logik & Spiel)',
+        fr: 'Échecs (Pas une langue • Jeu de logique)',
+        es: 'Ajedrez (No es un idioma • Juego de lógica)',
+        ja: 'チェス（言語ではありません • 論理＆スキル）',
+        zh: '国际象棋（非语言课程 • 逻辑与技能）',
+        ar: 'الشطرنج (ليست لغة • مهارة ولعبة منطق)',
+        pt: 'Xadrez (Não é idioma • Lógica e Jogo)',
+        it: 'Scacchi (Non è lingua • Logica e Gioco)',
+        tr: 'Satranç (Dil Değil • Strateji ve Mantık)',
+        ko: '체스 (언어 아님 • 논리 및 게임)',
+        hi: 'शतरंज (भाषा नहीं • तर्क और कौशल)',
+        pl: 'Szachy (Nie język • Logika i Gra)',
+        id: 'Catur (Bukan Bahasa • Logika & Permainan)',
+        bn: 'দাবা (ভাষা নয় • যুক্তি ও খেলা)',
+        th: 'หมากรุก (ไม่ใช่ภาษา • ตรรกะและเกม)',
+        vi: 'Cờ vua (Không phải ngôn ngữ • Tư duy)',
+        kk: 'Шахмат (Тіл емес • Логика және ойын)',
+        uz: 'Shaxmat (Til emas • Mantiq va oʻyin)',
+        hy: 'Շախմատ (Ոչ լեզու • Տրամաբանություն)',
+        ka: 'ჭადრაკი (არა ენა • ლოგიკა და თამაში)',
+        az: 'Şahmat (Dil deyil • Məntiq və Oyun)'
+      };
+      return chessMap[lang] || chessMap.en;
     }
     if (c.id === 'math') {
-      if (lang === 'ru') return 'Математика';
-      if (lang === 'de') return 'Mathematik';
-      if (lang === 'fr') return 'Mathématiques';
-      if (lang === 'es') return 'Matemáticas';
-      if (lang === 'ja') return '数学';
-      if (lang === 'zh') return '数学';
-      if (lang === 'ar') return 'الرياضيات';
-      return 'Mathematics';
+      const mathMap: Record<string, string> = {
+        ru: 'Математика', en: 'Mathematics', de: 'Mathematik', fr: 'Mathématiques', es: 'Matemáticas',
+        ja: '数学', zh: '数学', ar: 'الرياضيات', pt: 'Matemática', it: 'Matematica', tr: 'Matematik',
+        ko: '수학', hi: 'गणित', pl: 'Matematyka', id: 'Matematika', bn: 'গণিত', th: 'คณิตศาสตร์',
+        vi: 'Toán học', kk: 'Математика', uz: 'Matematika', hy: 'Մաթեմատիկա', ka: 'მათემატიკა', az: 'Riyaziyyat'
+      };
+      return mathMap[lang] || mathMap.en;
     }
     if (c.id === 'music') {
-      if (lang === 'ru') return 'Музыка (Курс не является языком • Ноты и ритм)';
-      if (lang === 'de') return 'Musik';
-      if (lang === 'fr') return 'Musique';
-      if (lang === 'es') return 'Música';
-      if (lang === 'ja') return '音楽';
-      if (lang === 'zh') return '音乐';
-      if (lang === 'ar') return 'الموسيقى';
-      return 'Music';
+      const musicMap: Record<string, string> = {
+        ru: 'Музыка (Курс не является языком • Ноты и ритм)',
+        en: 'Music (Not a Language • Notes & Rhythm)',
+        de: 'Musik (Keine Sprache • Noten & Rhythmus)',
+        fr: 'Musique (Pas une langue • Notes et rythme)',
+        es: 'Música (No es idioma • Notas y ritmo)',
+        ja: '音楽（非言語コース • 音符とリズム）',
+        zh: '音乐（非语言课程 • 音符与节奏）',
+        ar: 'الموسيقى (ليست لغة • نوتات وإيقاع)',
+        pt: 'Música (Não é idioma • Notas e Ritmo)',
+        it: 'Musica (Non è lingua • Note e Ritmo)',
+        tr: 'Müzik (Dil Değil • Notalar ve Ritim)',
+        ko: '음악 (언어 아님 • 음표와 리듬)',
+        hi: 'संगीत (भाषा नहीं • सुर और ताल)',
+        pl: 'Muzyka (Nie język • Nuty i Rytm)',
+        id: 'Musik (Bukan Bahasa • Not & Ritme)',
+        bn: 'সংগীত (ভাষা নয় • সুর ও ছন্দ)',
+        th: 'ดนตรี (ไม่ใช่ภาษา • โน้ตและจังหวะ)',
+        vi: 'Âm nhạc (Không phải ngôn ngữ • Nốt & Nhịp)',
+        kk: 'Музыка (Тіл емес • Нота мен ырғақ)',
+        uz: 'Musiqa (Til emas • Nota va ritm)',
+        hy: 'Երաժշտություն (Ոչ լեզու • Նոտաներ)',
+        ka: 'მუსიკა (არა ენა • ნოტები და რიტმი)',
+        az: 'Musiqi (Dil deyil • Notlar və Ritm)'
+      };
+      return musicMap[lang] || musicMap.en;
     }
     if (c.id === 'coding') {
-      if (lang === 'ru') return 'Программирование (Курс не является языком • Навык/Игра)';
-      return 'Programming (Course is not a language • Skill/Game)';
+      const codingMap: Record<string, string> = {
+        ru: 'Программирование (Курс не является языком • Навык/Игра)',
+        en: 'Programming (Not a Language Course • Skill/Code)',
+        de: 'Programmierung (Keine Sprache • Code & Logik)',
+        fr: 'Programmation (Pas une langue • Code et logique)',
+        es: 'Programación (No es idioma • Código y lógica)',
+        ja: 'プログラミング（非言語 • コード＆論理）',
+        zh: '编程（非语言课程 • 代码与逻辑）',
+        ar: 'البرمجة (ليست لغة • برمجة ومنطق)',
+        pt: 'Programação (Não é idioma • Código)',
+        it: 'Programmazione (Non è lingua • Codice)',
+        tr: 'Programlama (Dil Değil • Kodlama)',
+        ko: '프로그래밍 (언어 아님 • 코딩)',
+        hi: 'प्रोग्रामिंग (भाषा नहीं • कोडिंग)',
+        pl: 'Programowanie (Nie język • Kod)',
+        id: 'Pemrograman (Bukan Bahasa • Kode)',
+        bn: 'প্রোগ্রামিং (ভাষা নয় • কোডিং)',
+        th: 'การเขียนโปรแกรม (ไม่ใช่ภาษา • โค้ด)',
+        vi: 'Lập trình (Không phải ngôn ngữ • Lập trình)',
+        kk: 'Бағдарламалау (Тіл емес • Код)',
+        uz: 'Dasturlash (Til emas • Kodlash)',
+        hy: 'Ծրագրավորում (Ոչ լեզու • Կոդ)',
+        ka: 'პროგრამირება (არა ენა • კოდი)',
+        az: 'Proqramlaşdırma (Dil deyil • Kodlaşdırma)'
+      };
+      return codingMap[lang] || codingMap.en;
     }
     if (c.id === 'art') {
-      if (lang === 'ru') return 'Рисование и Каллиграфия (Курс не является языком • Творчество)';
-      return 'Art & Calligraphy (Not a Language • Drawing)';
+      const ui = getLessonUi(lang);
+      return `${ui.artCourseTitle} (${ui.artCourseSubtitle})`;
+    }
+    if (isBetaNonLanguageCourse(c.id)) {
+      const betaNonLangNames: Record<string, Record<string, string>> = {
+        logic: {
+          pt: 'Lógica e Quebra-cabeças (Beta Não Idioma)', it: 'Logica ed Enigmi (Beta Non Lingua)',
+          tr: 'Mantık ve Bulmacalar (Beta Dil Dışı)', ko: '논리 및 퍼즐 (베타 비언어)',
+          hi: 'तर्क और पहेलियाँ (बीटा गैर-भाषा)', pl: 'Logika i Łamigłówki (Beta Niejęzykowy)',
+          id: 'Logika & Teka-teki (Beta Non-Bahasa)', bn: 'যুক্তি ও ধাঁধা (বিটা অ-ভাষা)',
+          th: 'ตรรกะและปริศนา (เบต้าไม่ใช่ภาษา)', vi: 'Logic & Câu đố (Beta Không phải ngôn ngữ)',
+          kk: 'Логика және жұмбақтар (Бета тілдік емес)', uz: 'Mantiq va boshqotirmalar (Beta til emas)',
+          hy: 'Տրամաբանություն (Բետա ոչ լեզու)', ka: 'ლოგიკა და თავსატეხები (ბეტა)',
+          az: 'Məntiq və Tapmacalar (Beta Dil Deyil)', de: 'Logik & Rätsel (Beta Keine Sprache)',
+          fr: 'Logique & Énigmes (Beta Hors Langue)', es: 'Lógica y Acertijos (Beta No Idioma)',
+          ja: '論理学・パズル（ベータ非言語）', zh: '逻辑与谜题（测试版非语言）', ar: 'المنطق والألغاز (تجريبي غير لغوي)'
+        },
+        physics: {
+          pt: 'Física e Experimentos (Beta Não Idioma)', it: 'Fisica ed Esperimenti (Beta Non Lingua)',
+          tr: 'Fizik ve Deneyler (Beta Dil Dışı)', ko: '물리학 및 실험 (베타 비언어)',
+          hi: 'भौतिकी और प्रयोग (बीटा गैर-भाषा)', pl: 'Fizyka i Eksperymenty (Beta Niejęzykowy)',
+          id: 'Fisika & Eksperimen (Beta Non-Bahasa)', bn: 'পদার্থবিজ্ঞান (বিটা অ-ভাষা)',
+          th: 'ฟิสิกส์และการทดลอง (เบต้าไม่ใช่ภาษา)', vi: 'Vật lý & Thí nghiệm (Beta)',
+          kk: 'Физика және тәжірибелер (Бета)', uz: 'Fizika va tajribalar (Beta)',
+          hy: 'Ֆիզիկա և փորձեր (Բետա)', ka: 'ფიზიკა და ცდები (ბეტა)',
+          az: 'Fizika və Təcrübələr (Beta)', de: 'Physik (Beta Keine Sprache)',
+          fr: 'Physique (Beta Hors Langue)', es: 'Física (Beta No Idioma)',
+          ja: '物理学（ベータ非言語）', zh: '物理与实验（测试版非语言）', ar: 'الفيزياء (تجريبي غير لغوي)'
+        },
+        astronomy: {
+          pt: 'Astronomia e Espaço (Beta Não Idioma)', it: 'Astronomia e Spazio (Beta Non Lingua)',
+          tr: 'Astronomi ve Uzay (Beta Dil Dışı)', ko: '천문학 및 우주 (베타 비언어)',
+          hi: 'खगोल विज्ञान (बीटा गैर-भाषा)', pl: 'Astronomia i Kosmos (Beta Niejęzykowy)',
+          id: 'Astronomi & Antariksa (Beta Non-Bahasa)', bn: 'জ্যোতির্বিজ্ঞান (বিটা অ-ভাষা)',
+          th: 'ดาราศาสตร์และอวกาศ (เบต้าไม่ใช่ภาษา)', vi: 'Thiên văn học & Vũ trụ (Beta)',
+          kk: 'Астрономия және ғарыш (Бета)', uz: 'Astronomiya va koinot (Beta)',
+          hy: 'Աստղագիտություն (Բետա)', ka: 'ასტრონომია და კოსმოსი (ბეტა)',
+          az: 'Astronomiya və Kosmos (Beta)', de: 'Astronomie (Beta Keine Sprache)',
+          fr: 'Astronomie (Beta Hors Langue)', es: 'Astronomía (Beta No Idioma)',
+          ja: '天文学・宇宙（ベータ非言語）', zh: '天文学与宇宙（测试版非语言）', ar: 'علم الفلك والفضاء (تجريبي غير لغوي)'
+        },
+        finance: {
+          pt: 'Educação Financeira (Beta Não Idioma)', it: 'Educazione Finanziaria (Beta Non Lingua)',
+          tr: 'Finansal Okuryazarlık (Beta Dil Dışı)', ko: '금융 리터러시 (베타 비언어)',
+          hi: 'वित्तीय साक्षरता (बीटा गैर-भाषा)', pl: 'Edukacja Finansowa (Beta Niejęzykowy)',
+          id: 'Literasi Keuangan (Beta Non-Bahasa)', bn: 'আর্থিক সাক্ষরতা (বিটা অ-ভাষা)',
+          th: 'ความรู้ทางการเงิน (เบต้าไม่ใช่ภาษา)', vi: 'Kiến thức Tài chính (Beta)',
+          kk: 'Қаржылық сауаттылық (Бета)', uz: 'Moliyaviy savodxonlik (Beta)',
+          hy: 'Ֆինանսական գրագիտություն (Բետա)', ka: 'ფინანსური წიგნიერება (ბეტა)',
+          az: 'Maliyyə Savadlılığı (Beta)', de: 'Finanzbildung (Beta Keine Sprache)',
+          fr: 'Éducation Financière (Beta Hors Langue)', es: 'Educación Financiera (Beta No Idioma)',
+          ja: '金融リテラシー（ベータ非言語）', zh: '金融素养（测试版非语言）', ar: 'الثقافة المالية (تجريبي غير لغوي)'
+        }
+      };
+      const betaNonLangMeta = BETA_NON_LANGUAGE_COURSES.find((b) => b.id === c.id);
+      if (betaNonLangMeta) {
+        if (lang === 'ru') return betaNonLangMeta.localNameRu;
+        return betaNonLangNames[c.id]?.[lang] || betaNonLangMeta.localNameEn;
+      }
     }
     const rfTranslations: Record<string, Record<string, string>> = {
       'rf-tatar': { ru: 'Татарский', en: 'Tatar', de: 'Tatarisch', fr: 'Tatar', es: 'Tártaro', ja: 'タタール語', zh: '鞑靼语', ar: 'التترية' },
@@ -3847,6 +5034,16 @@ const getTodayChallenge = () => {
     }
     playSound('select');
     setCurrentCourse(course);
+    if (course.id === 'cu' || course.id === 'ru') {
+      setUser(prev => {
+        if (prev.voiceProvider === 'speechgen' && (!prev.speechGenVoice || prev.speechGenVoice === 'auto')) {
+          const updated = { ...prev, speechGenVoice: 'Nikolai HD', preferredVoice: 'Nikolai HD' };
+          try { localStorage.setItem('duo_user_progress_6601', JSON.stringify(updated)); } catch {}
+          return updated;
+        }
+        return prev;
+      });
+    }
     try {
       localStorage.setItem('duo_course_id_6601', course.id);
     } catch {}
@@ -3870,7 +5067,8 @@ const getTodayChallenge = () => {
     }
     setLoadingProgress(30);
     const tipInterval = setInterval(() => {
-      setLoadingTipIndex(prev => (prev + 1) % DUO_TIPS.length);
+      const activeTips = getDuoTipsForLang(user.language);
+      setLoadingTipIndex(prev => (prev + 1) % Math.max(1, activeTips.length));
     }, 2200);
 
     const progressInterval = setInterval(() => {
@@ -4168,10 +5366,38 @@ const getTodayChallenge = () => {
   const [showTrace, setShowTrace] = useState(true); 
   const [showKlingonPIqaD, setShowKlingonPIqaD] = useState(true);
   const [showKlingonFont, setShowKlingonFont] = useState(true);
+  const [slavonicFontMode, setSlavonicFontModeState] = useState<SlavonicFontMode>(() => getSlavonicFontMode());
+  const [slavonicStage, setSlavonicStageState] = useState<SlavonicLanguageStage>(() => getSlavonicLanguageStage());
   const [klingonSpeechMode, setKlingonSpeechModeState] = useState<KlingonSpeechSource>(() => getKlingonSpeechMode());
   useEffect(() => {
     setKlingonSpeechModeState(getKlingonSpeechMode());
+    setSlavonicFontModeState(getSlavonicFontMode());
+    setSlavonicStageState(getSlavonicLanguageStage());
   }, [currentCourse.id, screen]);
+  useEffect(() => {
+    const onFontChange = (e: Event) => {
+      const detail = (e as CustomEvent)?.detail;
+      if (isValidSlavonicFontMode(detail)) {
+        setSlavonicFontModeState(detail);
+      } else {
+        setSlavonicFontModeState(getSlavonicFontMode());
+      }
+    };
+    const onStageChange = (e: Event) => {
+      const detail = (e as CustomEvent)?.detail;
+      if (isValidSlavonicLanguageStage(detail)) {
+        setSlavonicStageState(detail);
+      } else {
+        setSlavonicStageState(getSlavonicLanguageStage());
+      }
+    };
+    window.addEventListener(SLAVONIC_FONT_CHANGE_EVENT, onFontChange);
+    window.addEventListener(SLAVONIC_STAGE_CHANGE_EVENT, onStageChange);
+    return () => {
+      window.removeEventListener(SLAVONIC_FONT_CHANGE_EVENT, onFontChange);
+      window.removeEventListener(SLAVONIC_STAGE_CHANGE_EVENT, onStageChange);
+    };
+  }, []);
   const handleSwitchKlingonSpeechMode = (mode: KlingonSpeechSource, sampleText?: string) => {
     playSound('select');
     setKlingonSpeechMode(mode);
@@ -4728,8 +5954,25 @@ const getTodayChallenge = () => {
       setToast("Имя не может быть пустым");
       return;
     }
+    const nameCheck = validateSafeName(editName.trim(), user.language || 'ru');
+    if (!nameCheck.ok) {
+      playSound('wrong');
+      setToast(nameCheck.reason);
+      return;
+    }
+    const rawUsername = editUsername.trim().replace(/^@/, '');
+    let safeUsername = rawUsername;
+    if (rawUsername) {
+      const unameCheck = validateSafeName(rawUsername, user.language || 'ru');
+      if (!unameCheck.ok) {
+        playSound('wrong');
+        setToast(unameCheck.reason);
+        return;
+      }
+      safeUsername = unameCheck.sanitized;
+    }
     playSound('success');
-    const cleanUsername = editUsername.trim().replace(/^@/, '');
+    const cleanUsername = safeUsername;
     const photoChanged = (editAvatarUrl || '') !== (user.avatarUrl || user.avatarImage || '');
     const nextAvatarMode: UserProgress['avatarMode'] =
       photoChanged && editAvatarUrl
@@ -4740,7 +5983,7 @@ const getTodayChallenge = () => {
 
     const updatedUser: UserProgress = {
       ...user,
-      name: editName.trim(),
+      name: nameCheck.sanitized,
       username: cleanUsername ? cleanUsername : undefined,
       phone: editPhone.trim() || undefined,
       email: editEmail.trim() || undefined,
@@ -5012,6 +6255,20 @@ const getTodayChallenge = () => {
 
   const isKlingonCourse = currentCourse.id === 'tlh';
   const isHighValyrianCourse = currentCourse.id === 'hv';
+  const isSlavonicCourse = currentCourse.id === 'cu';
+  const isCisCourse = CIS_SPEECHGEN_LANGS.has(currentCourse.id);
+  const isSlavonicTextOrToken = useCallback((text: string) => {
+    if (!text || currentCourse.id !== 'cu') return false;
+    if (/[\u0460-\u04FF\u2DE0-\u2DFF\uA640-\uA69F\u0300-\u036F]/.test(text)) return true;
+    const orig = currentExercise?.originalSentence || '';
+    const target = currentExercise?.targetTranslation || '';
+    const norm = text.trim().toLowerCase();
+    if (!norm) return false;
+    if (/[\u0400-\u04FF]/.test(text) && (orig.toLowerCase().includes(norm) || target.toLowerCase().includes(norm))) {
+      return true;
+    }
+    return false;
+  }, [currentCourse.id, currentExercise]);
   const isHighValyrianTextOrToken = useCallback((text: string) => {
     if (!text || currentCourse.id !== 'hv') return false;
     if (/[\u0400-\u04FF]/.test(text)) return false;
@@ -5470,11 +6727,11 @@ const getTodayChallenge = () => {
           );
           return;
       }
-      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      if (!isAppOnlineNow()) {
           notifyNetworkOffline();
           setToast(
               user.language === 'ru'
-                  ? '📡 Нет подключения к интернету. Для работы DuoWindo6601 нужен интернет. Включите Wi-Fi или мобильные данные и попробуйте снова'
+                  ? `📡 ${OFFLINE_INTERNET_REQUIRED_MESSAGE}`
                   : '📡 No internet connection. DuoWindo6601 requires internet. Turn on Wi-Fi or mobile data and try again.'
           );
           return;
@@ -5501,9 +6758,9 @@ const getTodayChallenge = () => {
       setVideoCallHistory([]);
       setScreen(AppScreen.VIDEO_CALL);
 
-      const speechLangId = NON_LANGUAGE_IDS.includes(currentCourse.id) ? (user.language === 'ru' ? 'ru' : 'en') : currentCourse.id;
+      const speechLangId = (NON_LANGUAGE_IDS.includes(currentCourse.id) || isBetaNonLanguageCourse(currentCourse.id)) ? (user.language || 'ru') : currentCourse.id;
       try {
-          const activeDifficulty: 'easy' | 'hard' = user.difficultyLevel === 'easy' ? 'easy' : 'hard';
+          const activeDifficulty: 'easy' | 'medium' | 'hard' = user.difficultyLevel === 'easy' ? 'easy' : user.difficultyLevel === 'medium' ? 'medium' : 'hard';
           const greetingRes = await generateVideoCallRoleplayResponse(topic, [], '__START_VIDEO_CALL__', currentCourse.localName, user.language, activeDifficulty);
           const initialGreeting = greetingRes.text;
           setVideoQuestion(initialGreeting);
@@ -5519,14 +6776,14 @@ const getTodayChallenge = () => {
           }
       } catch (e: any) {
           console.error(e);
-          const isOfflineErr = (typeof navigator !== 'undefined' && !navigator.onLine) || isNetworkDisconnectError(e) || String(e?.message || '').includes('Нет подключения к интернету');
+          const isOfflineErr = !isAppOnlineNow() || isNetworkDisconnectError(e) || String(e?.message || '').includes('Нет подключения к интернету');
           if (isOfflineErr) {
               notifyNetworkOffline();
               setScreen(AppScreen.PATH);
           }
           setToast(
               isOfflineErr
-                  ? '📡 Нет подключения к интернету. Для работы DuoWindo6601 нужен интернет. Включите Wi-Fi или мобильные данные и попробуйте снова'
+                  ? `📡 ${OFFLINE_INTERNET_REQUIRED_MESSAGE}`
                   : (e?.message || (user.language === 'ru' ? '⚠️ Ошибка подключения к AI видеозвонку' : '⚠️ AI Video Call connection error'))
           );
       } finally {
@@ -5536,26 +6793,39 @@ const getTodayChallenge = () => {
 
   const handleVideoCallSend = async (text: string) => {
       if (!text.trim() || loading) return;
-      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      if (!isAppOnlineNow()) {
           notifyNetworkOffline();
           setToast(
               user.language === 'ru'
-                  ? '📡 Нет подключения к интернету. Для работы DuoWindo6601 нужен интернет. Включите Wi-Fi или мобильные данные и попробуйте снова'
+                  ? `📡 ${OFFLINE_INTERNET_REQUIRED_MESSAGE}`
                   : '📡 No internet connection. DuoWindo6601 requires internet. Turn on Wi-Fi or mobile data and try again.'
           );
           return;
       }
+      const vidCheck = censorText(text, {
+          source: 'video_call',
+          lang: user.language || 'ru',
+          userName: user.name || user.username,
+          recordAudit: true
+      });
+      if (vidCheck.blocked) {
+          playSound('wrong');
+          setToast(vidCheck.warningMessage);
+          return;
+      }
+      if (vidCheck.isFlagged) setToast(vidCheck.warningMessage);
+
       playSound('click');
       setLoading(true);
       setVideoInputText("");
 
-      const userMsg: RoleplayMessage = { role: 'user', text };
+      const userMsg: RoleplayMessage = { role: 'user', text: vidCheck.cleanText };
       const updatedHistory = [...videoCallHistory, userMsg];
       setVideoCallHistory(updatedHistory);
-      const speechLangId = NON_LANGUAGE_IDS.includes(currentCourse.id) ? (user.language === 'ru' ? 'ru' : 'en') : currentCourse.id;
+      const speechLangId = (NON_LANGUAGE_IDS.includes(currentCourse.id) || isBetaNonLanguageCourse(currentCourse.id)) ? (user.language || 'ru') : currentCourse.id;
 
       try {
-          const activeDifficulty: 'easy' | 'hard' = user.difficultyLevel === 'easy' ? 'easy' : 'hard';
+          const activeDifficulty: 'easy' | 'medium' | 'hard' = user.difficultyLevel === 'easy' ? 'easy' : user.difficultyLevel === 'medium' ? 'medium' : 'hard';
           const res = await generateVideoCallRoleplayResponse(videoTopic, updatedHistory, text, currentCourse.localName, user.language, activeDifficulty);
           const aiMsg: RoleplayMessage = { role: 'model', text: res.text, correction: res.correction };
           const finalHistory = [...updatedHistory, aiMsg];
@@ -5572,7 +6842,7 @@ const getTodayChallenge = () => {
           }
       } catch (e: any) {
           console.error(e);
-          const isOfflineErr = (typeof navigator !== 'undefined' && !navigator.onLine) || isNetworkDisconnectError(e) || String(e?.message || '').includes('Нет подключения к интернету');
+          const isOfflineErr = !isAppOnlineNow() || isNetworkDisconnectError(e) || String(e?.message || '').includes('Нет подключения к интернету');
           if (isOfflineErr) notifyNetworkOffline();
           setToast(
               isOfflineErr
@@ -5688,11 +6958,11 @@ const getTodayChallenge = () => {
 
   // ... (API and Logic handlers) ...
   const checkApiStatus = async () => { 
-    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    if (!isAppOnlineNow()) {
       notifyNetworkOffline();
       setToast(
         user.language === 'ru'
-          ? '📡 Нет подключения к интернету. Для работы DuoWindo6601 нужен интернет. Включите Wi-Fi или мобильные данные и попробуйте снова'
+          ? `📡 ${OFFLINE_INTERNET_REQUIRED_MESSAGE}`
           : '📡 No internet connection. DuoWindo6601 requires internet. Turn on Wi-Fi or mobile data and try again.'
       );
       playSound('wrong');
@@ -5709,10 +6979,10 @@ const getTodayChallenge = () => {
         playSound('wrong'); 
       } 
     } catch (e: any) { 
-      if (typeof navigator !== 'undefined' && !navigator.onLine) notifyNetworkOffline();
+      if (!isAppOnlineNow() || isNetworkDisconnectError(e)) notifyNetworkOffline();
       setToast(
-        typeof navigator !== 'undefined' && !navigator.onLine
-          ? '📡 Нет подключения к интернету. Для работы DuoWindo6601 нужен интернет. Включите Wi-Fi или мобильные данные и попробуйте снова'
+        !isAppOnlineNow() || isNetworkDisconnectError(e)
+          ? `📡 ${OFFLINE_INTERNET_REQUIRED_MESSAGE}`
           : (user.language === 'ru' ? "⚠️ Сбой проверки соединения с сервером API" : "⚠️ API Connection Test Failed")
       ); 
       playSound('wrong'); 
@@ -5729,11 +6999,24 @@ const getTodayChallenge = () => {
       setToast(`📡 ${OFFLINE_INTERNET_REQUIRED_MESSAGE}`);
       return;
     }
+    const transCheck = censorText(translatorInput, {
+      source: 'translator',
+      lang: user.language || 'ru',
+      userName: user.name || user.username,
+      recordAudit: true
+    });
+    if (transCheck.blocked) {
+      playSound('wrong');
+      setToast(transCheck.warningMessage);
+      return;
+    }
     setLoading(true);
     try {
       const targetLangName = targetLangOverride || (user.language === 'en' ? transTarget.name : (user.language === 'ru' ? (transTarget.localName || transTarget.name) : transTarget.name));
-      const result = await translateText(translatorInput, targetLangName);
-      setTranslatorOutput(result);
+      const result = await translateText(transCheck.cleanText, targetLangName);
+      const safeOut = censorText(result, { source: 'translator', lang: user.language || 'ru', recordAudit: false }).cleanText;
+      setTranslatorOutput(safeOut);
+      if (transCheck.isFlagged) setToast(transCheck.warningMessage);
       playSound('success');
     } catch (e: any) {
       const isOfflineErr = (typeof navigator !== 'undefined' && !navigator.onLine) || isNetworkDisconnectError(e) || String(e?.message || '').includes('Нет подключения к интернету');
@@ -5889,7 +7172,7 @@ const getTodayChallenge = () => {
     }
     handleChessHubCopyLink();
   };
-  const handleChessChatSend = async () => { if (!chessInput.trim()) return; if (typeof navigator !== 'undefined' && !navigator.onLine) { playSound('wrong'); notifyNetworkOffline(); setToast(OFFLINE_INTERNET_REQUIRED_MESSAGE); return; } const userText = chessInput; setChessInput(""); const newHistory = [...chessChat, { role: 'user', text: userText } as RoleplayMessage]; setChessChat(newHistory); setTimeout(() => chatBottomRef.current?.scrollIntoView({ behavior: 'smooth' }), 100); try { const reply = await getChessChatReply(chessFen, chessHistory, newHistory, userText); setChessChat([...newHistory, { role: 'model', text: reply }]); setTimeout(() => chatBottomRef.current?.scrollIntoView({ behavior: 'smooth' }), 100); } catch (err) { if ((typeof navigator !== 'undefined' && !navigator.onLine) || isNetworkDisconnectError(err)) notifyNetworkOffline(); } }
+  const handleChessChatSend = async () => { if (!chessInput.trim()) return; if (typeof navigator !== 'undefined' && !navigator.onLine) { playSound('wrong'); notifyNetworkOffline(); setToast(OFFLINE_INTERNET_REQUIRED_MESSAGE); return; } const chessCheck = censorText(chessInput, { source: 'chess_chat', lang: user.language || 'ru', userName: user.name || user.username, recordAudit: true }); if (chessCheck.blocked) { playSound('wrong'); setToast(chessCheck.warningMessage); return; } if (chessCheck.isFlagged) setToast(chessCheck.warningMessage); const userText = chessCheck.cleanText; setChessInput(""); const newHistory = [...chessChat, { role: 'user', text: userText } as RoleplayMessage]; setChessChat(newHistory); setTimeout(() => chatBottomRef.current?.scrollIntoView({ behavior: 'smooth' }), 100); try { const reply = await getChessChatReply(chessFen, chessHistory, newHistory, userText); const safeReply = censorText(reply, { source: 'chess_chat', lang: user.language || 'ru', recordAudit: false }).cleanText; setChessChat([...newHistory, { role: 'model', text: safeReply }]); setTimeout(() => chatBottomRef.current?.scrollIntoView({ behavior: 'smooth' }), 100); } catch (err) { if ((typeof navigator !== 'undefined' && !navigator.onLine) || isNetworkDisconnectError(err)) notifyNetworkOffline(); } }
   const getPieceTutorial = (piece: ChessPiece, lang: string) => {
       const isRu = lang === 'ru';
       switch(piece.piece.toLowerCase()) {
@@ -6166,7 +7449,7 @@ const getTodayChallenge = () => {
     const isCorrect = feedback.status === 'correct';
     const correctAnswer = currentExercise.type === 'speech' ? currentExercise.originalSentence : currentExercise.targetTranslation;
     const original = currentExercise.type === 'ishihara' ? "Ishihara Test" : currentExercise.originalSentence;
-    const userLang = user.language === 'en' ? 'English' : 'Russian';
+    const userLang = user.language || 'ru';
 
     try {
       const explanationText = await getMistakeExplanation(original, userAnswer, correctAnswer, userLang, isCorrect, currentExercise.type, false);
@@ -6188,16 +7471,32 @@ const getTodayChallenge = () => {
       setExplanationLoading(false);
     }
   };
-  const startTraining = async (type: Exercise['type'] = 'translation', topicOverride?: string) => {
+  const startTraining = async (
+    type: Exercise['type'] = 'translation',
+    topicOverride?: string,
+    difficultyOverride?: 'easy' | 'medium' | 'hard'
+  ) => {
     playSound('click');
-    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    if (!isAppOnlineNow()) {
       playSound('wrong');
       notifyNetworkOffline();
       setToast(
         user.language === 'ru'
-          ? '📡 Нет подключения к интернету. Для работы DuoWindo6601 нужен интернет. Включите Wi-Fi или мобильные данные и попробуйте снова'
+          ? `📡 ${OFFLINE_INTERNET_REQUIRED_MESSAGE}`
           : '📡 No internet connection. DuoWindo6601 requires internet. Turn on Wi-Fi or mobile data and try again.'
       );
+      return;
+    }
+    if (currentCourse.id === 'cu' && isChurchSlavonicLocked()) {
+      playSound('wrong');
+      triggerHapticFeedback('warning');
+      setToast(
+        user.language === 'ru'
+          ? `🔒 Курс Бета «Церковнославянский»: уроки и раздел «Письмо» (Буквы, Изучение слов, Аудио: ЧТО ВЫ УСЛЫШАЛИ?) будут доступны 5 декабря 2026 год (осталось дн.: ${getChurchSlavonicDaysRemaining()})`
+          : `🔒 Beta "Church Slavonic": lessons and Letters section unlock on December 5, 2026 (${getChurchSlavonicDaysRemaining()} days left)`
+      );
+      setLockedModalLang('cu');
+      setShowLanguageLockModal(true);
       return;
     }
     if (currentCourse.id === 'tlh' && type === 'roleplay') {
@@ -6212,13 +7511,29 @@ const getTodayChallenge = () => {
     if (currentCourse.id === 'tlh' && type === 'speech') {
       type = 'listening';
     }
-    if (type === 'drawing' && isSpecialNonLanguage(currentCourse.id)) {
+    if (type === 'drawing' && isSpecialNonLanguage(currentCourse.id) && currentCourse.id !== 'art') {
       playSound('wrong');
       setToast(
-        user.language === 'ru' 
-          ? `🔒 Раздел «Письмо» доступен только для языковых курсов. Курс «${currentCourse.localName || currentCourse.name}» относится к разделу «Предметы & Игры» (не языковой курс). В данном предмете нет алфавита или букв.`
-          : `🔒 Writing section is only available for language courses. Course "${currentCourse.name}" has no alphabet or letters.`
+        isBetaNonLanguageCourse(currentCourse.id)
+          ? (user.language === 'ru'
+              ? `🚫 Раздел «Письмо» не доступен для Курс-Бета Не Язык «${currentCourse.localName || currentCourse.name}» (в предмете нет алфавита и букв). Сам курс будет доступен 5 декабря 2026 год.`
+              : `🚫 Letters/Writing section is unavailable for Beta Non-Language course "${currentCourse.name}". Course unlocks December 5, 2026.`)
+          : (user.language === 'ru' 
+              ? `🔒 Раздел «Письмо» доступен только для языковых курсов. Курс «${currentCourse.localName || currentCourse.name}» относится к разделу «Предметы & Игры» (не языковой курс). В данном предмете нет алфавита или букв.`
+              : `🔒 Writing section is only available for language courses. Course "${currentCourse.name}" has no alphabet or letters.`)
       );
+      return;
+    }
+    if (isBetaNonLanguageCourse(currentCourse.id) && isBetaNonLanguageLocked()) {
+      playSound('wrong');
+      triggerHapticFeedback('warning');
+      setToast(
+        user.language === 'ru'
+          ? `🔒 Курс-Бета Не Язык «${currentCourse.localName || currentCourse.name}» будут доступ 5 декабря 2026 год (осталось дн.: ${getBetaNonLanguageDaysRemaining()}). Раздел «Письмо» не доступен.`
+          : `🔒 Beta Non-Language course "${currentCourse.name}" unlocks on December 5, 2026 (${getBetaNonLanguageDaysRemaining()} days left). Letters section is unavailable.`
+      );
+      setLockedModalLang(currentCourse.id);
+      setShowLanguageLockModal(true);
       return;
     }
     if (user.subscription === 'free' && user.energy <= 0) {
@@ -6227,7 +7542,13 @@ const getTodayChallenge = () => {
       return;
     }
 
-    if (currentCourse.id === 'chess' && (type === 'translation' || type === 'chess')) {
+    const effectiveDiff: 'easy' | 'medium' | 'hard' = difficultyOverride || user.difficultyLevel || 'hard';
+    const forceAiExercise = Boolean(topicOverride && topicOverride.trim().length > 0);
+    const cleanedTopicOverride = topicOverride?.startsWith('AI_PRACTICE:')
+      ? topicOverride.replace(/^AI_PRACTICE:/, '').trim()
+      : topicOverride;
+
+    if (currentCourse.id === 'chess' && (type === 'chess' || (type === 'translation' && !forceAiExercise))) {
       initChessGame();
       setCurrentExercise({
         id: crypto.randomUUID(),
@@ -6235,18 +7556,22 @@ const getTodayChallenge = () => {
         originalSentence: "Chess Game",
         targetTranslation: "Checkmate",
         wordBank: [],
-        chessData: { fen: INITIAL_BOARD_FEN, pgn: [], difficulty: 'beginner' }
+        chessData: {
+          fen: INITIAL_BOARD_FEN,
+          pgn: [],
+          difficulty: effectiveDiff === 'easy' ? 'beginner' : effectiveDiff === 'medium' ? 'intermediate' : 'grandmaster'
+        }
       });
       setScreen(AppScreen.LESSON);
       return;
     }
 
-    if (currentCourse.id === 'math' && type === 'translation') {
-      startMathTraining(mathGrade, mathTopic, mathDifficulty);
+    if (currentCourse.id === 'math' && type === 'translation' && !topicOverride?.startsWith('AI_PRACTICE:')) {
+      void startMathTraining(mathGrade, mathTopic, effectiveDiff);
       return;
     }
 
-    if (currentCourse.id === 'music' && type === 'translation') {
+    if (currentCourse.id === 'music' && type === 'translation' && !forceAiExercise) {
       setMusicStudioTab('notes');
       setShowMusicStudioModal(true);
       return;
@@ -6265,14 +7590,14 @@ const getTodayChallenge = () => {
     setIshiharaInput("");
     setReadingInput("");
 
-    const speechLangId = NON_LANGUAGE_IDS.includes(currentCourse.id) ? (user.language === 'ru' ? 'ru' : 'en') : currentCourse.id;
+    const speechLangId = (NON_LANGUAGE_IDS.includes(currentCourse.id) || isBetaNonLanguageCourse(currentCourse.id)) ? (user.language || 'ru') : currentCourse.id;
     const toWordTokens = (bank: any) =>
       (Array.isArray(bank) ? bank : [])
         .map(w => String(w ?? '').trim())
         .filter(Boolean)
         .map(w => ({ id: crypto.randomUUID(), text: w }));
 
-    const activeDifficulty: 'easy' | 'hard' = user.difficultyLevel === 'easy' ? 'easy' : 'hard';
+    const activeDifficulty: 'easy' | 'medium' | 'hard' = effectiveDiff;
     try {
       if (type === 'roleplay') {
         if (user.subscription !== 'max') {
@@ -6295,7 +7620,7 @@ const getTodayChallenge = () => {
         setCurrentExercise(ex);
         if (ex.illusionData) speakText(ex.illusionData.soundText, speechLangId, false, user.preferredVoice, user.voiceProvider);
       } else if (type === 'drawing') {
-        const ex = await generateDrawing(currentCourse.localName, currentCourse.id, topicOverride, user.language);
+        const ex = await generateDrawing(currentCourse.localName, currentCourse.id, cleanedTopicOverride, user.language, activeDifficulty);
         setCurrentExercise(ex);
         setPaths([]);
         setShowTrace(true);
@@ -6313,7 +7638,7 @@ const getTodayChallenge = () => {
           setSelectedWordIds([]);
         }
       } else {
-        const ex = await generateExercise(currentCourse.localName, currentCourse.id, isLanguageCourse, type, user.subscription === 'max', topicOverride, user.language, activeDifficulty);
+        const ex = await generateExercise(currentCourse.localName, currentCourse.id, isLanguageCourse, type, user.subscription === 'max', cleanedTopicOverride, user.language, activeDifficulty);
         setAvailableTokens(toWordTokens(ex.wordBank));
         setSelectedWordIds([]);
         setCurrentExercise(ex);
@@ -6322,7 +7647,7 @@ const getTodayChallenge = () => {
       }
     } catch (e: any) {
       console.warn("API exercise generation failed:", e);
-      const isOfflineErr = (typeof navigator !== 'undefined' && !navigator.onLine) || isNetworkDisconnectError(e) || String(e?.message || '').includes('Нет подключения к интернету');
+      const isOfflineErr = !isAppOnlineNow() || isNetworkDisconnectError(e) || String(e?.message || '').includes('Нет подключения к интернету');
       if (isOfflineErr) {
         notifyNetworkOffline();
       }
@@ -6356,13 +7681,13 @@ const getTodayChallenge = () => {
     }
   };
 
-  const handleRoleplaySend = async (text: string) => { if (!currentExercise || !currentExercise.roleplayData || !text.trim()) return; if (typeof navigator !== 'undefined' && !navigator.onLine) { notifyNetworkOffline(); setToast(user.language === 'ru' ? '📡 Нет подключения к интернету. Для работы DuoWindo6601 нужен интернет. Включите Wi-Fi или мобильные данные и попробуйте снова' : '📡 No internet connection. DuoWindo6601 requires internet.'); return; } const newMessage: RoleplayMessage = { role: 'user', text: text }; const updatedMessages = [...currentExercise.roleplayData.messages, newMessage]; setCurrentExercise({ ...currentExercise, roleplayData: { ...currentExercise.roleplayData, messages: updatedMessages, userTurn: false } }); setRoleplayInput(""); setTimeout(() => chatBottomRef.current?.scrollIntoView({ behavior: 'smooth' }), 100); setLoading(true); const speechLangId = NON_LANGUAGE_IDS.includes(currentCourse.id) ? (user.language === 'ru' ? 'ru' : 'en') : currentCourse.id; const activeDifficulty: 'easy' | 'hard' = user.difficultyLevel === 'easy' ? 'easy' : 'hard'; try { const reply = await replyToRoleplay(updatedMessages, text, currentCourse.localName, user.subscription === 'max', user.language, currentCourse.id, activeDifficulty); if (reply.isFallback && !isCustomApiKeySkipped() && user.subscription !== 'super' && user.subscription !== 'max') setShowLimitModal(true); setCurrentExercise(prev => { if (!prev || !prev.roleplayData) return prev; return { ...prev, roleplayData: { ...prev.roleplayData, messages: [...updatedMessages, reply], userTurn: true } } }); setRoleplayTypingNonce(n => n + 1); setTimeout(() => chatBottomRef.current?.scrollIntoView({ behavior: 'smooth' }), 100); speakText(reply.text, speechLangId, false, user.preferredVoice, user.voiceProvider); setUser(u => ({ ...u, xp: u.xp + 10 })); checkAndAwardDailyChallenge('roleplay'); awardLessonStreak(); } catch (e: any) { console.error(e); const isOfflineErr = (typeof navigator !== 'undefined' && !navigator.onLine) || isNetworkDisconnectError(e) || String(e?.message || '').includes('Нет подключения к интернету'); if (isOfflineErr) notifyNetworkOffline(); setCurrentExercise(prev => { if (!prev || !prev.roleplayData) return prev; return { ...prev, roleplayData: { ...prev.roleplayData, userTurn: true } }; }); setToast(isOfflineErr ? (user.language === 'ru' ? '📡 Нет подключения к интернету. Для работы DuoWindo6601 нужен интернет. Включите Wi-Fi или мобильные данные и попробуйте снова' : '📡 Network error. Check your internet connection.') : (user.language === 'ru' ? '⚠️ Ошибка ответа AI. Попробуйте ещё раз.' : '⚠️ AI reply error. Please try again.')); } finally { setLoading(false); } };
-  const checkIllusionAnswer = async (selectedOption: 'A' | 'B') => { if (!currentExercise || !currentExercise.illusionData) return; if (typeof navigator !== 'undefined' && !navigator.onLine) { playSound('wrong'); notifyNetworkOffline(); setToast(user.language === 'ru' ? '📡 Нет подключения к интернету. Для работы DuoWindo6601 нужен интернет. Включите Wi-Fi или мобильные данные и попробуйте снова' : '📡 No internet connection. DuoWindo6601 requires internet.'); return; } setLoading(true); try { const isCorrect = currentExercise.illusionData.correctOption === selectedOption; const isHardMode = (currentExercise?.difficultyLevel || user.difficultyLevel || 'hard') === 'hard'; if (isCorrect) { playSound('correct'); setFeedback({ status: 'correct', message: currentExercise.illusionData.explanation }); setUser(u => ({ ...u, xp: u.xp + (isHardMode ? 35 : 20) })); checkAndAwardDailyChallenge('illusion'); awardLessonStreak(); } else { playSound('wrong'); const correctText = currentExercise.illusionData.correctOption === 'A' ? currentExercise.illusionData.optionA : currentExercise.illusionData.optionB; setFeedback({ status: 'wrong', message: `${t('correctAnswer')} ${correctText}. ${currentExercise.illusionData.explanation}` }); if (user.subscription === 'free') setUser(u => ({ ...u, energy: Math.max(0, u.energy - 1) })); } } finally { setLoading(false); } };
-  const checkDrawingAnswer = async () => { if (!currentExercise || !currentExercise.drawingData || !canvasRef.current) return; if (typeof navigator !== 'undefined' && !navigator.onLine) { playSound('wrong'); notifyNetworkOffline(); setToast(user.language === 'ru' ? '📡 Нет подключения к интернету. Для работы DuoWindo6601 нужен интернет. Включите Wi-Fi или мобильные данные и попробуйте снова' : '📡 No internet connection. DuoWindo6601 requires internet.'); return; } playSound('click'); setLoading(true); try { const imageBase64 = canvasRef.current.toDataURL('image/png').split(',')[1]; const result = await checkDrawing(imageBase64, currentExercise.drawingData.character); const isHardMode = (currentExercise?.difficultyLevel || user.difficultyLevel || 'hard') === 'hard'; if (result.isFallback && !isCustomApiKeySkipped() && user.subscription !== 'super' && user.subscription !== 'max') setShowLimitModal(true); if (result.isCorrect) { playSound('correct'); setFeedback({ status: 'correct', message: result.feedback }); setUser(u => ({ ...u, xp: u.xp + (isHardMode ? 35 : 20) })); checkAndAwardDailyChallenge('drawing'); awardLessonStreak(); } else { playSound('wrong'); setFeedback({ status: 'wrong', message: result.feedback }); if (user.subscription === 'free') setUser(u => ({ ...u, energy: Math.max(0, u.energy - 1) })); } } catch (e: any) { console.error(e); const isOfflineErr = (typeof navigator !== 'undefined' && !navigator.onLine) || isNetworkDisconnectError(e) || String(e?.message || '').includes('Нет подключения к интернету'); if (isOfflineErr) { notifyNetworkOffline(); setToast(OFFLINE_INTERNET_REQUIRED_MESSAGE); } else { setToast(user.language === 'ru' ? 'Ошибка проверки рисунка' : 'Drawing check error'); } } finally { setLoading(false); } };
-  const checkAnswer = async (spokenText?: string) => { if (!currentExercise) return; if (typeof navigator !== 'undefined' && !navigator.onLine) { playSound('wrong'); notifyNetworkOffline(); setToast(user.language === 'ru' ? '📡 Нет подключения к интернету. Для работы DuoWindo6601 нужен интернет. Включите Wi-Fi или мобильные данные и попробуйте снова' : '📡 No internet connection. DuoWindo6601 requires internet.'); return; } const effectiveDifficulty = currentExercise?.difficultyLevel || user.difficultyLevel || 'hard'; const isHardMode = effectiveDifficulty === 'hard'; const isMediumMode = effectiveDifficulty === 'medium'; const xpGain = isHardMode ? 35 : isMediumMode ? 28 : 20; const gemGain = isHardMode ? 10 : isMediumMode ? 7 : 5; if (isRecording) { setIsRecording(false); if (recognitionRef.current) recognitionRef.current.stop(); if (timerRef.current) clearTimeout(timerRef.current); } if (!spokenText && currentExercise.type !== 'ishihara') playSound('click'); if (currentExercise.type === 'ishihara') { const correct = currentExercise.targetTranslation; const userAnswer = ishiharaInput.trim(); if (userAnswer === correct) { playSound('correct'); setFeedback({ status: 'correct', message: "Correct! You have good color vision for this plate." }); setUser(u => ({ ...u, xp: u.xp + (isHardMode ? 30 : 15) })); checkAndAwardDailyChallenge('ishihara'); awardLessonStreak(); } else { playSound('wrong'); setFeedback({ status: 'wrong', message: `Incorrect. The number was ${correct}.` }); if (user.subscription === 'free') setUser(u => ({ ...u, energy: Math.max(0, u.energy - 1) })); } return; } if (currentExercise.type === 'reading') { setLoading(true); try { if (currentExercise.readingData?.mode === 'write') { const ans = readingInput; if (!ans.trim()) { setToast(user.language === 'ru' ? 'Введите текст ответа!' : 'Please write an answer!'); return; } const res = await checkAnswerWithAI(currentCourse.localName, ans, currentExercise.readingData.prompt || "Write something relevant", user.subscription === 'max'); if (res.isFallback && !isCustomApiKeySkipped() && user.subscription !== 'super' && user.subscription !== 'max') setShowLimitModal(true); if (res.isCorrect) { playSound('correct'); setFeedback({ status: 'correct', message: res.feedback }); setUser(u => ({ ...u, xp: u.xp + xpGain, gems: u.gems + gemGain })); checkAndAwardDailyChallenge('reading'); awardLessonStreak(); } else { playSound('wrong'); setFeedback({ status: 'wrong', message: res.feedback }); if (user.subscription === 'free') setUser(u => ({ ...u, energy: Math.max(0, u.energy - 1) })); } return; } else { const tempText = currentExercise.readingData?.text || ''; const blanksCount = (tempText.match(/___/g) || []).length; if (selectedWordIds.length !== blanksCount) { setToast(user.language === 'ru' ? 'Заполните все пропуски!' : 'Fill all blanks!'); return; } const correctWords = (currentExercise.readingData?.blanks || []).map(b => String(b?.word || '')); const userWords = selectedWordIds.map(id => String(availableTokens.find(t => t.id === id)?.text || '')); const isCorrect = correctWords.length > 0 && correctWords.every((w, i) => w.toLowerCase() === (userWords[i] || '').toLowerCase()); if (isCorrect) { playSound('correct'); setFeedback({ status: 'correct', message: user.language === 'ru' ? 'Отлично!' : 'Perfect!' }); setUser(u => ({ ...u, xp: u.xp + xpGain })); checkAndAwardDailyChallenge('reading'); awardLessonStreak(); } else { playSound('wrong'); setFeedback({ status: 'wrong', message: `${t('correctAnswer')} ${currentExercise.targetTranslation || correctWords.join(', ')}` }); if (user.subscription === 'free') setUser(u => ({ ...u, energy: Math.max(0, u.energy - 1) })); } return; } } catch (e: any) { console.error(e); const isOfflineErr = (typeof navigator !== 'undefined' && !navigator.onLine) || isNetworkDisconnectError(e) || String(e?.message || '').includes('Нет подключения к интернету'); if (isOfflineErr) { notifyNetworkOffline(); setToast(OFFLINE_INTERNET_REQUIRED_MESSAGE); } else { setToast(user.language === 'ru' ? 'Ошибка проверки чтения' : 'Reading check error'); } return; } finally { setLoading(false);  } } setLoading(true); try { const effectiveSpeechMode = currentExercise.type === 'speech' && currentCourse.id !== 'tlh'; let ans = ""; if (typeof spokenText === 'string') ans = spokenText; else if (effectiveSpeechMode) { if (transcriptRef.current.trim()) ans = transcriptRef.current; else if (!recognitionRef.current) ans = currentExercise.originalSentence; else { setLoading(false); setToast(t('t_speech_empty')); return; } } else ans = selectedWordIds.map(id => availableTokens.find(t => t.id === id)?.text).join(' '); const correctAnswer = effectiveSpeechMode ? currentExercise.originalSentence : currentExercise.targetTranslation; const res = await checkAnswerWithAI(currentCourse.localName, ans, correctAnswer, user.subscription === 'max'); if (res.isFallback && !isCustomApiKeySkipped() && user.subscription !== 'super' && user.subscription !== 'max') setShowLimitModal(true); if (res.isCorrect) { playSound('correct'); setFeedback({ status: 'correct', message: res.feedback }); setUser(u => ({ ...u, xp: u.xp + xpGain, gems: u.gems + gemGain })); checkAndAwardDailyChallenge(currentExercise.type); awardLessonStreak(); } else { playSound('wrong'); setFeedback({ status: 'wrong', message: `${t('correctAnswer')} ${correctAnswer}` }); if (user.subscription === 'free') setUser(u => ({ ...u, energy: Math.max(0, u.energy - 1) })); } } catch (e: any) { console.error(e); const isOfflineErr = (typeof navigator !== 'undefined' && !navigator.onLine) || isNetworkDisconnectError(e) || String(e?.message || '').includes('Нет подключения к интернету'); if (isOfflineErr) { notifyNetworkOffline(); setToast(OFFLINE_INTERNET_REQUIRED_MESSAGE); } else { setToast("Ошибка проверки"); } } finally { setLoading(false); } };
+  const handleRoleplaySend = async (text: string) => { if (!currentExercise || !currentExercise.roleplayData || !text.trim()) return; if (!isAppOnlineNow()) { notifyNetworkOffline(); setToast(user.language === 'ru' ? `📡 ${OFFLINE_INTERNET_REQUIRED_MESSAGE}` : '📡 No internet connection. DuoWindo6601 requires internet.'); return; } const rpCheck = censorText(text, { source: 'roleplay', lang: user.language || 'ru', userName: user.name || user.username, recordAudit: true }); if (rpCheck.blocked) { playSound('wrong'); setToast(rpCheck.warningMessage); return; } if (rpCheck.isFlagged) setToast(rpCheck.warningMessage); const newMessage: RoleplayMessage = { role: 'user', text: rpCheck.cleanText }; const updatedMessages = [...currentExercise.roleplayData.messages, newMessage]; setCurrentExercise({ ...currentExercise, roleplayData: { ...currentExercise.roleplayData, messages: updatedMessages, userTurn: false } }); setRoleplayInput(""); setTimeout(() => chatBottomRef.current?.scrollIntoView({ behavior: 'smooth' }), 100); setLoading(true); const speechLangId = (NON_LANGUAGE_IDS.includes(currentCourse.id) || isBetaNonLanguageCourse(currentCourse.id)) ? (user.language || 'ru') : currentCourse.id; const activeDifficulty: 'easy' | 'medium' | 'hard' = user.difficultyLevel === 'easy' ? 'easy' : user.difficultyLevel === 'medium' ? 'medium' : 'hard'; try { const reply = await replyToRoleplay(updatedMessages, rpCheck.cleanText, currentCourse.localName, user.subscription === 'max', user.language, currentCourse.id, activeDifficulty); if (reply.isFallback && !isCustomApiKeySkipped() && user.subscription !== 'super' && user.subscription !== 'max') setShowLimitModal(true); setCurrentExercise(prev => { if (!prev || !prev.roleplayData) return prev; return { ...prev, roleplayData: { ...prev.roleplayData, messages: [...updatedMessages, reply], userTurn: true } } }); setRoleplayTypingNonce(n => n + 1); setTimeout(() => chatBottomRef.current?.scrollIntoView({ behavior: 'smooth' }), 100); speakText(reply.text, speechLangId, false, user.preferredVoice, user.voiceProvider); setUser(u => ({ ...u, xp: u.xp + 10 })); checkAndAwardDailyChallenge('roleplay'); awardLessonStreak(); } catch (e: any) { console.error(e); const isOfflineErr = !isAppOnlineNow() || isNetworkDisconnectError(e) || String(e?.message || '').includes('Нет подключения к интернету'); if (isOfflineErr) notifyNetworkOffline(); setCurrentExercise(prev => { if (!prev || !prev.roleplayData) return prev; return { ...prev, roleplayData: { ...prev.roleplayData, userTurn: true } }; }); setToast(isOfflineErr ? (user.language === 'ru' ? `📡 ${OFFLINE_INTERNET_REQUIRED_MESSAGE}` : '📡 Network error. Check your internet connection.') : (user.language === 'ru' ? '⚠️ Ошибка ответа AI. Попробуйте ещё раз.' : '⚠️ AI reply error. Please try again.')); } finally { setLoading(false); } };
+  const checkIllusionAnswer = async (selectedOption: 'A' | 'B') => { if (!currentExercise || !currentExercise.illusionData) return; if (!isAppOnlineNow()) { playSound('wrong'); notifyNetworkOffline(); setToast(user.language === 'ru' ? `📡 ${OFFLINE_INTERNET_REQUIRED_MESSAGE}` : '📡 No internet connection. DuoWindo6601 requires internet.'); return; } setLoading(true); try { const isCorrect = currentExercise.illusionData.correctOption === selectedOption; const effDiff = currentExercise?.difficultyLevel || user.difficultyLevel || 'hard'; const xpEarn = effDiff === 'hard' ? 35 : effDiff === 'medium' ? 28 : 20; if (isCorrect) { playSound('correct'); setFeedback({ status: 'correct', message: currentExercise.illusionData.explanation }); setUser(u => ({ ...u, xp: u.xp + xpEarn })); checkAndAwardDailyChallenge('illusion'); awardLessonStreak(); } else { playSound('wrong'); const correctText = currentExercise.illusionData.correctOption === 'A' ? currentExercise.illusionData.optionA : currentExercise.illusionData.optionB; setFeedback({ status: 'wrong', message: `${t('correctAnswer')} ${correctText}. ${currentExercise.illusionData.explanation}` }); if (user.subscription === 'free') setUser(u => ({ ...u, energy: Math.max(0, u.energy - 1) })); } } finally { setLoading(false); } };
+  const checkDrawingAnswer = async () => { if (!currentExercise || !currentExercise.drawingData || !canvasRef.current) return; if (!isAppOnlineNow()) { playSound('wrong'); notifyNetworkOffline(); setToast(user.language === 'ru' ? `📡 ${OFFLINE_INTERNET_REQUIRED_MESSAGE}` : '📡 No internet connection. DuoWindo6601 requires internet.'); return; } playSound('click'); setLoading(true); try { const imageBase64 = canvasRef.current.toDataURL('image/png').split(',')[1]; const result = await checkDrawing(imageBase64, currentExercise.drawingData.character, user.language); const effDiff = currentExercise?.difficultyLevel || user.difficultyLevel || 'hard'; const xpEarn = effDiff === 'hard' ? 35 : effDiff === 'medium' ? 28 : 20; if (result.isFallback && !isCustomApiKeySkipped() && user.subscription !== 'super' && user.subscription !== 'max') setShowLimitModal(true); if (result.isCorrect) { playSound('correct'); setFeedback({ status: 'correct', message: result.feedback }); setUser(u => ({ ...u, xp: u.xp + xpEarn })); checkAndAwardDailyChallenge('drawing'); awardLessonStreak(); } else { playSound('wrong'); setFeedback({ status: 'wrong', message: result.feedback }); if (user.subscription === 'free') setUser(u => ({ ...u, energy: Math.max(0, u.energy - 1) })); } } catch (e: any) { console.error(e); const isOfflineErr = !isAppOnlineNow() || isNetworkDisconnectError(e) || String(e?.message || '').includes('Нет подключения к интернету'); if (isOfflineErr) { notifyNetworkOffline(); setToast(OFFLINE_INTERNET_REQUIRED_MESSAGE); } else { setToast(user.language === 'ru' ? 'Ошибка проверки рисунка' : 'Drawing check error'); } } finally { setLoading(false); } };
+  const checkAnswer = async (spokenText?: string) => { if (!currentExercise) return; if (!isAppOnlineNow()) { playSound('wrong'); notifyNetworkOffline(); setToast(user.language === 'ru' ? `📡 ${OFFLINE_INTERNET_REQUIRED_MESSAGE}` : '📡 No internet connection. DuoWindo6601 requires internet.'); return; } const effectiveDifficulty = currentExercise?.difficultyLevel || user.difficultyLevel || 'hard'; const isHardMode = effectiveDifficulty === 'hard'; const isMediumMode = effectiveDifficulty === 'medium'; const xpGain = isHardMode ? 35 : isMediumMode ? 28 : 20; const gemGain = isHardMode ? 10 : isMediumMode ? 7 : 5; if (isRecording) { setIsRecording(false); if (recognitionRef.current) recognitionRef.current.stop(); if (timerRef.current) clearTimeout(timerRef.current); } if (!spokenText && currentExercise.type !== 'ishihara') playSound('click'); if (currentExercise.type === 'ishihara') { const correct = currentExercise.targetTranslation; const userAnswer = ishiharaInput.trim(); if (userAnswer === correct) { playSound('correct'); setFeedback({ status: 'correct', message: "Correct! You have good color vision for this plate." }); setUser(u => ({ ...u, xp: u.xp + (isHardMode ? 30 : 15) })); checkAndAwardDailyChallenge('ishihara'); awardLessonStreak(); } else { playSound('wrong'); setFeedback({ status: 'wrong', message: `Incorrect. The number was ${correct}.` }); if (user.subscription === 'free') setUser(u => ({ ...u, energy: Math.max(0, u.energy - 1) })); } return; } if (currentExercise.type === 'reading') { setLoading(true); try { if (currentExercise.readingData?.mode === 'write') { const ans = readingInput; if (!ans.trim()) { setToast(user.language === 'ru' ? 'Введите текст ответа!' : 'Please write an answer!'); return; } const res = await checkAnswerWithAI(currentCourse.localName, ans, currentExercise.readingData.prompt || "Write something relevant", user.subscription === 'max'); if (res.isFallback && !isCustomApiKeySkipped() && user.subscription !== 'super' && user.subscription !== 'max') setShowLimitModal(true); if (res.isCorrect) { playSound('correct'); setFeedback({ status: 'correct', message: res.feedback }); setUser(u => ({ ...u, xp: u.xp + xpGain, gems: u.gems + gemGain })); checkAndAwardDailyChallenge('reading'); awardLessonStreak(); } else { playSound('wrong'); setFeedback({ status: 'wrong', message: res.feedback }); if (user.subscription === 'free') setUser(u => ({ ...u, energy: Math.max(0, u.energy - 1) })); } return; } else { const tempText = currentExercise.readingData?.text || ''; const blanksCount = (tempText.match(/___/g) || []).length; if (selectedWordIds.length !== blanksCount) { setToast(user.language === 'ru' ? 'Заполните все пропуски!' : 'Fill all blanks!'); return; } const correctWords = (currentExercise.readingData?.blanks || []).map(b => String(b?.word || '')); const userWords = selectedWordIds.map(id => String(availableTokens.find(t => t.id === id)?.text || '')); const isCorrect = correctWords.length > 0 && correctWords.every((w, i) => w.toLowerCase() === (userWords[i] || '').toLowerCase()); if (isCorrect) { playSound('correct'); setFeedback({ status: 'correct', message: user.language === 'ru' ? 'Отлично!' : 'Perfect!' }); setUser(u => ({ ...u, xp: u.xp + xpGain })); checkAndAwardDailyChallenge('reading'); awardLessonStreak(); } else { playSound('wrong'); setFeedback({ status: 'wrong', message: `${t('correctAnswer')} ${currentExercise.targetTranslation || correctWords.join(', ')}` }); if (user.subscription === 'free') setUser(u => ({ ...u, energy: Math.max(0, u.energy - 1) })); } return; } } catch (e: any) { console.error(e); const isOfflineErr = !isAppOnlineNow() || isNetworkDisconnectError(e) || String(e?.message || '').includes('Нет подключения к интернету'); if (isOfflineErr) { notifyNetworkOffline(); setToast(OFFLINE_INTERNET_REQUIRED_MESSAGE); } else { setToast(user.language === 'ru' ? 'Ошибка проверки чтения' : 'Reading check error'); } return; } finally { setLoading(false);  } } setLoading(true); try { const effectiveSpeechMode = currentExercise.type === 'speech' && currentCourse.id !== 'tlh'; let ans = ""; if (typeof spokenText === 'string') ans = spokenText; else if (effectiveSpeechMode) { if (transcriptRef.current.trim()) ans = transcriptRef.current; else if (!recognitionRef.current) ans = currentExercise.originalSentence; else { setLoading(false); setToast(t('t_speech_empty')); return; } } else ans = selectedWordIds.map(id => availableTokens.find(t => t.id === id)?.text).join(' '); const correctAnswer = effectiveSpeechMode ? currentExercise.originalSentence : currentExercise.targetTranslation; const res = await checkAnswerWithAI(currentCourse.localName, ans, correctAnswer, user.subscription === 'max'); if (res.isFallback && !isCustomApiKeySkipped() && user.subscription !== 'super' && user.subscription !== 'max') setShowLimitModal(true); if (res.isCorrect) { playSound('correct'); setFeedback({ status: 'correct', message: res.feedback }); setUser(u => ({ ...u, xp: u.xp + xpGain, gems: u.gems + gemGain })); checkAndAwardDailyChallenge(currentExercise.type); awardLessonStreak(); } else { playSound('wrong'); setFeedback({ status: 'wrong', message: `${t('correctAnswer')} ${correctAnswer}` }); if (user.subscription === 'free') setUser(u => ({ ...u, energy: Math.max(0, u.energy - 1) })); } } catch (e: any) { console.error(e); const isOfflineErr = !isAppOnlineNow() || isNetworkDisconnectError(e) || String(e?.message || '').includes('Нет подключения к интернету'); if (isOfflineErr) { notifyNetworkOffline(); setToast(OFFLINE_INTERNET_REQUIRED_MESSAGE); } else { setToast("Ошибка проверки"); } } finally { setLoading(false); } };
   const handleContinueAfterLesson = () => { playSound('click'); if (user.subscription === 'free' && Math.random() > 0.5) setShowAd(true); else setScreen(AppScreen.PATH); setFeedback({ status: 'idle', message: '' }); setCurrentExercise(null); setExplanation(null); setShowExplanationModal(false); }
   const openLettersSubTab = (tab: 'letters' | 'words' | 'illusion' | 'audio') => {
-    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    if (!isAppOnlineNow()) {
       playSound('wrong');
       notifyNetworkOffline();
       setToast(OFFLINE_INTERNET_REQUIRED_MESSAGE);
@@ -6424,13 +7749,12 @@ const getTodayChallenge = () => {
   };
 
   const isSpecialNonLanguage = (courseId: string) => {
-    return courseId === 'math' || courseId === 'music' || courseId === 'chess' || courseId === 'coding' || courseId === 'art';
+    return courseId === 'math' || courseId === 'music' || courseId === 'chess' || courseId === 'coding' || courseId === 'art' || isBetaNonLanguageCourse(courseId);
   };
 
   const handleNavigation = (s: AppScreen) => { 
     if (
-      typeof navigator !== 'undefined' &&
-      !navigator.onLine &&
+      !isAppOnlineNow() &&
       (s === AppScreen.ALPHABET ||
         s === AppScreen.CHESS_MATCH ||
         s === AppScreen.CHESS_ANALYSIS ||
@@ -6442,6 +7766,28 @@ const getTodayChallenge = () => {
       setToast(OFFLINE_INTERNET_REQUIRED_MESSAGE);
       return;
     }
+    if (s === AppScreen.VIDEO_CALL && currentCourse.id === 'cu' && isChurchSlavonicLocked()) {
+      playSound('wrong');
+      setToast(
+        user.language === 'ru'
+          ? '🔒 Курс Бета «Церковнославянский»: уроки и видеозвонки будут доступны 5 декабря 2026 год!'
+          : '🔒 Beta "Church Slavonic": lessons and video calls unlock on December 5, 2026!'
+      );
+      setLockedModalLang('cu');
+      setShowLanguageLockModal(true);
+      return;
+    }
+    if (s === AppScreen.VIDEO_CALL && isBetaNonLanguageCourse(currentCourse.id) && isBetaNonLanguageLocked()) {
+      playSound('wrong');
+      setToast(
+        user.language === 'ru'
+          ? '🔒 Курс-Бета Не Язык будут доступ 5 декабря 2026 год! Раздел «Письмо» не доступен.'
+          : '🔒 Beta Non-Language course unlocks on December 5, 2026! Letters section is unavailable.'
+      );
+      setLockedModalLang(currentCourse.id);
+      setShowLanguageLockModal(true);
+      return;
+    }
     if (s === AppScreen.VIDEO_CALL && currentCourse.id === 'tlh') {
       playSound('wrong');
       setToast(
@@ -6451,11 +7797,16 @@ const getTodayChallenge = () => {
       );
       return;
     }
-    if (s === AppScreen.ALPHABET && isSpecialNonLanguage(currentCourse.id)) {
+    if (s === AppScreen.ALPHABET && isSpecialNonLanguage(currentCourse.id) && currentCourse.id !== 'art' && currentCourse.id !== 'chess') {
       playSound('wrong');
-      setToast(user.language === 'ru' 
-        ? `🔒 Раздел «Письмо» доступен только для языковых курсов. Курс «${currentCourse.localName}» относится к разделу «Предметы & Игры» (не языковой курс). В данном предмете нет алфавита или букв.`
-        : `🔒 The Letters section is only available for language courses. The course "${currentCourse.name}" belongs to "Subjects & Games" (non-language course). There is no alphabet or letters in this subject.`
+      setToast(
+        isBetaNonLanguageCourse(currentCourse.id)
+          ? (user.language === 'ru'
+              ? `🚫 Раздел «Письмо» не доступен для Курс-Бета Не Язык «${currentCourse.localName || currentCourse.name}». Сам курс будет доступен 5 декабря 2026 год.`
+              : `🚫 Letters section is unavailable for Beta Non-Language "${currentCourse.name}". Course unlocks December 5, 2026.`)
+          : (user.language === 'ru' 
+              ? `🔒 Раздел «Письмо» доступен только для языковых курсов. Курс «${currentCourse.localName}» относится к разделу «Предметы & Игры» (не языковой курс). В данном предмете нет алфавита или букв.`
+              : `🔒 The Letters section is only available for language courses. The course "${currentCourse.name}" belongs to "Subjects & Games" (non-language course). There is no alphabet or letters in this subject.`)
       );
       return;
     }
@@ -6471,13 +7822,21 @@ const getTodayChallenge = () => {
   );
 
   const isNonLangCourse = isSpecialNonLanguage(currentCourse.id);
+  const isArtCourse = currentCourse.id === 'art';
+  const isChessCourse = currentCourse.id === 'chess';
+  const isAlphabetBlocked = isNonLangCourse && !isArtCourse && !isChessCourse;
+  const lessonUi = getLessonUi(user.language);
 
   const NAV_ITEMS = [
     { screen: AppScreen.PATH, icon: HomeIcon, label: t('home') },
     { 
       screen: AppScreen.ALPHABET, 
-      icon: AlphabetIcon, 
-      label: isNonLangCourse 
+      icon: isChessCourse ? ChessNavIcon : (isArtCourse ? PenIcon : AlphabetIcon), 
+      label: isChessCourse
+        ? `♟️ ${lessonUi.chessPiecesTitle || (user.language === 'ru' ? 'Изучение фигур' : 'Chess Pieces')}`
+        : isArtCourse
+        ? `🎨 ${lessonUi.artCourseTitle}`
+        : isAlphabetBlocked
         ? (t('alphabet') + ' 🔒')
         : t('alphabet') 
     },
@@ -6549,17 +7908,17 @@ const getTodayChallenge = () => {
                 className={`flex items-center space-x-4 w-full px-4 py-3.5 rounded-2xl border-2 transition-all relative cursor-pointer ${
                   screen === item.screen 
                     ? 'bg-duo-blue/10 border-duo-blue/40 text-duo-blue font-black' 
-                    : item.screen === AppScreen.ALPHABET && isNonLangCourse
+                    : item.screen === AppScreen.ALPHABET && isAlphabetBlocked
                       ? 'border-transparent text-gray-500 opacity-60 hover:opacity-100'
                       : isLightMode 
                         ? 'border-transparent text-slate-600 hover:bg-slate-100 hover:text-slate-900' 
                         : 'border-transparent text-gray-400 hover:bg-white/5 hover:text-white'
                 }`}
-                title={item.screen === AppScreen.ALPHABET && isNonLangCourse ? (user.language === 'ru' ? 'Раздел «Письма» доступен только для языковых курсов' : 'Only available for language courses') : item.label}
+                title={item.screen === AppScreen.ALPHABET && isAlphabetBlocked ? (user.language === 'ru' ? 'Раздел «Письмо» доступен только для языковых курсов' : 'Only available for language courses') : item.label}
               >
                 <div className="relative">
-                  <item.icon className={`w-6 h-6 ${item.screen === AppScreen.ALPHABET && isNonLangCourse ? 'opacity-40' : ''}`} />
-                  {item.screen === AppScreen.ALPHABET && (isNonLangCourse || isBetaWritingRestricted(currentCourse.id)) && (
+                  <item.icon className={`w-6 h-6 ${item.screen === AppScreen.ALPHABET && isAlphabetBlocked ? 'opacity-40' : ''}`} />
+                  {item.screen === AppScreen.ALPHABET && (isAlphabetBlocked || isBetaWritingRestricted(currentCourse.id)) && (
                     <span className="absolute -top-1.5 -right-1.5 text-xs">🔒</span>
                   )}
                   {isTodayChallengePending && (
@@ -6568,14 +7927,28 @@ const getTodayChallenge = () => {
                 </div>
                 <div className="flex flex-col text-left">
                   <span className="font-bold text-xs uppercase tracking-widest">{item.label}</span>
-                  {item.screen === AppScreen.ALPHABET && isNonLangCourse && (
+                  {item.screen === AppScreen.ALPHABET && isAlphabetBlocked && (
                     <span className="text-[9px] text-amber-400 font-bold normal-case leading-tight">
-                      {user.language === 'ru' ? 'Только для языков' : 'Languages only'}
+                      {isBetaNonLanguageCourse(currentCourse.id)
+                        ? (user.language === 'ru' ? 'Письмо не доступно' : 'Letters unavailable')
+                        : (user.language === 'ru' ? 'Только для языков' : 'Languages only')}
+                    </span>
+                  )}
+                  {item.screen === AppScreen.ALPHABET && isArtCourse && (
+                    <span className="text-[9px] text-amber-300 font-bold normal-case leading-tight">
+                      {lessonUi.artCourseSubtitle}
+                    </span>
+                  )}
+                  {item.screen === AppScreen.ALPHABET && isChessCourse && (
+                    <span className="text-[9px] text-emerald-400 font-bold normal-case leading-tight">
+                      {lessonUi.chessPiecesSubtitle || (user.language === 'ru' ? 'Курс не является языком • Фигуры и ходы' : 'Pieces & Moves')}
                     </span>
                   )}
                   {item.screen === AppScreen.ALPHABET && !isNonLangCourse && isBetaWritingRestricted(currentCourse.id) && (
                     <span className="text-[9px] text-amber-400 font-bold normal-case leading-tight">
-                      {user.language === 'ru' ? 'Ограничение до 1 ноя 2026' : 'Restricted until Nov 1 2026'}
+                      {currentCourse.id === 'cu' && isChurchSlavonicLocked()
+                        ? (user.language === 'ru' ? 'Доступ 5 дек 2026' : 'Unlocks Dec 5, 2026')
+                        : (user.language === 'ru' ? 'Ограничение до 1 ноя 2026' : 'Restricted until Nov 1 2026')}
                     </span>
                   )}
                 </div>
@@ -6745,6 +8118,31 @@ const getTodayChallenge = () => {
                   {/* PWA INSTALL BUTTON (Desktop PC & Mobile Standalone) */}
                   <PWAInstallButton isRu={user.language === 'ru'} onOpenReviews={() => setScreen(AppScreen.FEEDBACK)} />
 
+                  {/* ONLINE + VPN / NO-VPN STATUS INDICATOR */}
+                  <div
+                    className={`hidden sm:inline-flex items-center space-x-1.5 px-2.5 py-1.5 rounded-xl text-[10px] font-black tracking-wide border shadow-sm select-none ${
+                      isAppOnline
+                        ? isLightMode
+                          ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
+                          : 'bg-emerald-950/70 text-emerald-300 border-emerald-500/40'
+                        : 'bg-red-950/80 text-red-300 border-red-500/60 animate-pulse'
+                    }`}
+                    title={
+                      isAppOnline
+                        ? (user.language === 'ru'
+                            ? 'Онлайн-режим: Работает без VPN и использует VPN'
+                            : 'Online mode: Works without VPN and with VPN')
+                        : OFFLINE_INTERNET_REQUIRED_MESSAGE
+                    }
+                  >
+                    <span>{isAppOnline ? '🌐' : '📡'}</span>
+                    <span>
+                      {isAppOnline
+                        ? (user.language === 'ru' ? 'Работает без VPN и использует VPN' : 'Works without & with VPN')
+                        : (user.language === 'ru' ? 'Нет интернета' : 'No internet')}
+                    </span>
+                  </div>
+
                   {/* QUICK LANGUAGE SWITCHER */}
                     <div className="relative group">
                       <button 
@@ -6898,7 +8296,7 @@ const getTodayChallenge = () => {
                         </span>
                       )}
                       {SPECIAL_IDS.includes(c.id) ? (
-                        <span className="text-xl font-bold">{c.id === 'math' ? 'Σ' : c.id === 'music' ? '♫' : c.id === 'chess' ? '♔' : c.id === 'hv' ? '🐉' : '🖖'}</span>
+                        <span className="text-xl font-bold">{getSpecialCourseSymbol(c.id)}</span>
                       ) : (
                         <img src={`https://flagcdn.com/w40/${c.flagCode}.png`} className="w-8 rounded-sm shadow-sm" alt={c.name} />
                       )}
@@ -6984,25 +8382,60 @@ const getTodayChallenge = () => {
 
         {/* ... (Other Screens) ... */}
         {screen === AppScreen.ALPHABET && (
-          <LettersScreen
-            currentCourse={currentCourse}
-            user={user}
-            setUser={setUser}
-            onSaveProgress={(updatedUser) => {
-              setUser(updatedUser);
-              localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedUser));
-            }}
-            speakText={speakText}
-            isLightMode={isLightMode}
-            onBackToPath={() => setScreen(AppScreen.PATH)}
-            onSwitchCourse={(course) => {
-              setCurrentCourse(course);
-              localStorage.setItem('duo_course_id_6601', course.id);
-            }}
-            allCourses={COURSES}
-            initialSectionTab={lettersTabRequest.tab}
-            initialTabNonce={lettersTabRequest.nonce}
-          />
+          currentCourse.id === 'art' ? (
+            <ArtWorkoutScreen
+              user={user}
+              onUpdateUser={(updater) => {
+                setUser((prev) => {
+                  const next = updater(prev);
+                  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); } catch {}
+                  return next;
+                });
+              }}
+              playSound={playSound}
+              onClose={() => setScreen(AppScreen.PATH)}
+              isLightMode={isLightMode}
+              currentCourseId="art"
+              initialTab={artInitialTab}
+              onSpeakText={(txt) => speakText(txt, user.language || 'ru', false, user.preferredVoice, user.voiceProvider)}
+            />
+          ) : currentCourse.id === 'chess' ? (
+            <ChessPiecesStudyScreen
+              user={user}
+              onUpdateUser={(updater) => {
+                setUser((prev) => {
+                  const next = updater(prev);
+                  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); } catch {}
+                  return next;
+                });
+              }}
+              playSound={playSound}
+              onClose={() => setScreen(AppScreen.PATH)}
+              isLightMode={isLightMode}
+              currentCourseId="chess"
+              onSpeakText={(txt) => speakText(txt, user.language || 'ru', false, user.preferredVoice, user.voiceProvider)}
+            />
+          ) : (
+            <LettersScreen
+              currentCourse={currentCourse}
+              user={user}
+              setUser={setUser}
+              onSaveProgress={(updatedUser) => {
+                setUser(updatedUser);
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedUser));
+              }}
+              speakText={speakText}
+              isLightMode={isLightMode}
+              onBackToPath={() => setScreen(AppScreen.PATH)}
+              onSwitchCourse={(course) => {
+                setCurrentCourse(course);
+                localStorage.setItem('duo_course_id_6601', course.id);
+              }}
+              allCourses={COURSES}
+              initialSectionTab={lettersTabRequest.tab}
+              initialTabNonce={lettersTabRequest.nonce}
+            />
+          )
         )}
 
         {/* SETTINGS OVERLAY */}
@@ -7143,16 +8576,16 @@ const getTodayChallenge = () => {
                       <h3 className="text-xl font-bold mb-4 text-white uppercase tracking-widest">{t('apiStatus')}</h3>
                       <div className="flex items-center justify-between flex-wrap gap-4">
                         <div className="flex items-center space-x-3">
-                          <div className={`w-4 h-4 rounded-full ${(typeof navigator !== 'undefined' && !navigator.onLine) ? 'bg-red-500 animate-pulse' : 'bg-green-500'}`}></div>
+                          <div className={`w-4 h-4 rounded-full ${!isAppOnline ? 'bg-red-500 animate-pulse' : 'bg-green-500'}`}></div>
                           <div>
-                            <span className={`font-black text-lg ${(typeof navigator !== 'undefined' && !navigator.onLine) ? 'text-red-400' : 'text-green-400'}`}>
-                              {(typeof navigator !== 'undefined' && !navigator.onLine)
+                            <span className={`font-black text-lg ${!isAppOnline ? 'text-red-400' : 'text-green-400'}`}>
+                              {!isAppOnline
                                 ? (user.language === 'ru' ? 'Нет подключения к интернету' : 'No Internet') 
                                 : (user.language === 'ru' ? 'Онлайн • Работает без VPN и использует VPN' : 'Online • Works without VPN and with VPN')}
                             </span>
                             <p className="text-xs text-gray-400 font-bold">
-                              {(typeof navigator !== 'undefined' && !navigator.onLine)
-                                ? 'Для работы DuoWindo6601 нужен интернет. Включите Wi-Fi или мобильные данные и попробуйте снова'
+                              {!isAppOnline
+                                ? OFFLINE_INTERNET_REQUIRED_MESSAGE
                                 : (user.language === 'ru' ? 'Серверный доступ к Gemini AI (us-east1.run.app / ai.studio без офлайн-режима)' : 'Server-side Gemini AI connection (us-east1.run.app / ai.studio)')}
                             </p>
                           </div>
@@ -7591,24 +9024,26 @@ const getTodayChallenge = () => {
                             <span className="text-lg">🎉</span>
                             <div>
                               <h4 className="text-xs sm:text-sm font-black text-emerald-300 uppercase tracking-wider">
-                                {user.language === 'ru' ? '✅ Открыто 1 ноября 2026 г. • Доступно переключение' : '✅ Unlocked Nov 1, 2026 • Language switching available'}
+                                {user.language === 'ru' ? '✅ Все 23+ языков открыты • Мгновенное переключение' : '✅ All 23+ Languages Open • Instant Switching'}
                               </h4>
                               <p className="text-[11px] text-emerald-200/90 font-medium">
                                 {user.language === 'ru' 
-                                  ? 'Переключение на эти языки и раздел «Письмо» открыты с 1 ноября 2026 года' 
-                                  : 'Switching to these languages and "Letters" section are now open as of Nov 1, 2026'}
+                                  ? 'Полное переключение интерфейса, уроков и авто-переводчика на английский, французский, испанский, немецкий, японский и еще 18+ языков' 
+                                  : 'Instant switching for UI, lessons, and auto-translator across English, French, Spanish, German, Japanese, and 18+ more languages'}
                               </p>
                             </div>
                           </div>
                           <span className="text-[10px] font-black px-2.5 py-1 rounded-full bg-emerald-500 text-black shrink-0 uppercase">
-                            15 {user.language === 'ru' ? 'языков • Доступно' : 'langs • Available'}
+                            23+ {user.language === 'ru' ? 'языков • Открыты' : 'langs • Open'}
                           </span>
                         </div>
 
                         {/* World Languages (10) */}
                         <div className="text-[11px] font-black uppercase tracking-wider text-emerald-300 mb-2 flex items-center justify-between">
-                          <span>🌍 {t('worldLangsTitle') || (user.language === 'ru' ? 'Языки мира (10) — Открыты с 1 ноября 2026:' : 'World Languages (10) — Open Nov 1, 2026:')}</span>
-                          <span className="text-[10px] font-bold text-emerald-400">✅ 1 нояб. 2026</span>
+                          <span>🌍 {t('worldLangsTitle') || (user.language === 'ru' ? 'Языки мира (10) — Мгновенное переключение:' : 'World Languages (10) — Instant Switch:')}</span>
+                          <span className="text-[10px] font-bold text-emerald-400">
+                            {user.language === 'ru' ? '✅ Открыто' : '✅ Open'}
+                          </span>
                         </div>
                         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 mb-3.5">
                           {[
@@ -7666,7 +9101,7 @@ const getTodayChallenge = () => {
                               <span>{t('cisSectionTitle') || (user.language === 'ru' ? 'Языки стран СНГ (5)' : 'CIS Languages (5)')}</span>
                             </span>
                             <span className="text-[10px] font-black text-emerald-300 bg-emerald-500/20 border border-emerald-500/40 px-2 py-0.5 rounded-md self-start sm:self-auto">
-                              ✅ 1 нояб. 2026 г.
+                              {user.language === 'ru' ? '✅ 1 нояб. 2026 г.' : '✅ Nov 1, 2026'}
                             </span>
                           </div>
 
@@ -7706,7 +9141,7 @@ const getTodayChallenge = () => {
                                   </div>
                                 </div>
                                 <span className="text-[10px] font-black px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shrink-0 ml-1">
-                                  {user.language === item.code ? '✓ АКТИВЕН' : '✅ 1 нояб.'}
+                                  {user.language === item.code ? (user.language === 'ru' ? '✓ АКТИВЕН' : '✓ ACTIVE') : (user.language === 'ru' ? '✅ 1 нояб.' : '✅ Nov 1')}
                                 </span>
                               </button>
                             ))}
@@ -7948,6 +9383,20 @@ const getTodayChallenge = () => {
                       </div>
                     </div>
 
+                    {/* DUOLINGO-STYLE CONTENT CENSORSHIP SETTINGS */}
+                    <CensorshipSettingsCard
+                      userLanguage={user.language || 'ru'}
+                      playSound={playSound}
+                      setToast={setToast}
+                      onSyncUserField={(mode, censorBrandMentions) => {
+                        setUser(prev => {
+                          const updated = { ...prev, censorshipMode: mode, censorBrandMentions };
+                          try { localStorage.setItem(STORAGE_KEY, JSON.stringify(updated)); } catch {}
+                          return updated;
+                        });
+                      }}
+                    />
+
                     {/* DATA SECURITY & EXPERT MIGRATION SECTION */}
                     <div className="bg-gray-800/80 border-2 border-red-500/40 rounded-2xl p-4 flex flex-col space-y-3 shadow-inner mt-3 text-left">
                       <div className="flex items-start justify-between flex-wrap gap-2">
@@ -8072,7 +9521,7 @@ const getTodayChallenge = () => {
                         ))}
                     </div>
                     </div>
-                    <div className="bg-duo-card border-2 border-gray-700 rounded-3xl p-6 mb-6 shadow-xl"><h3 className="text-xl font-bold mb-4 text-white uppercase tracking-widest">{t('voiceProvider')}</h3><div className="grid grid-cols-2 md:grid-cols-6 gap-2"><button onClick={() => { playSound('select'); setUser({...user, voiceProvider: 'fish', fishModel: user.fishModel && canUserAccessFishModel(user.fishModel, user).allowed ? user.fishModel : 's2.1-pro-free'}); }} className={`p-3 rounded-xl font-bold border-b-4 ${(user.voiceProvider === 'fish' || user.voiceProvider === 'fish-drama-3') ? 'bg-cyan-600 border-cyan-800 text-white' : 'bg-gray-800 border-gray-700 text-gray-400 hover:bg-gray-700'} text-[10px]`}>Fish Audio 🐋</button><button onClick={() => { playSound('select'); setUser({...user, voiceProvider: 'gemini'}); }} className={`p-3 rounded-xl font-bold border-b-4 ${user.voiceProvider === 'gemini' || !user.voiceProvider ? 'bg-purple-600 border-purple-800 text-white' : 'bg-gray-800 border-gray-700 text-gray-400 hover:bg-gray-700'} text-[10px]`}>Gemini AI 🤖</button><button onClick={() => { playSound('select'); setUser({...user, voiceProvider: 'google'}); }} className={`p-3 rounded-xl font-bold border-b-4 ${user.voiceProvider === 'google' ? 'bg-blue-600 border-blue-800 text-white' : 'bg-gray-800 border-gray-700 text-gray-400 hover:bg-gray-700'} text-[10px]`}>Google</button><button onClick={() => { playSound('select'); setUser({...user, voiceProvider: 'yandex'}); }} className={`p-3 rounded-xl font-bold border-b-4 ${user.voiceProvider === 'yandex' ? 'bg-red-600 border-red-800 text-white' : 'bg-gray-800 border-gray-700 text-gray-400 hover:bg-gray-700'} text-[10px]`}>Yandex</button><button onClick={() => { playSound('select'); setUser({...user, voiceProvider: 'system'}); }} className={`p-3 rounded-xl font-bold border-b-4 ${user.voiceProvider === 'system' ? 'bg-green-600 border-green-800 text-white' : 'bg-gray-800 border-gray-700 text-gray-400 hover:bg-gray-700'} text-[10px]`}>System</button><button onClick={() => { playSound('select'); setUser({...user, voiceProvider: 'sapi53'}); }} className={`p-3 rounded-xl font-bold border-b-4 ${user.voiceProvider === 'sapi53' ? 'bg-blue-700 border-blue-900 text-white' : 'bg-gray-800 border-gray-700 text-gray-400 hover:bg-gray-700'} text-[10px]`}>Microsoft SAPI 5.3 🪟</button></div><div className="mt-3 pt-3 border-t border-gray-700/60 grid grid-cols-2 md:grid-cols-4 gap-2">{[{ id: 's2.1-pro-free', label: '🐋 S2.1 Pro Free', badge: user.language === 'ru' ? 'Бесплатно' : 'Free', paid: false }, { id: 'drama-3', label: '🎭 Drama 3', badge: user.language === 'ru' ? 'Платно' : 'Paid', paid: true }, { id: 's2.1-pro', label: '✨ S2.1 Pro', badge: user.language === 'ru' ? 'Платно' : 'Paid', paid: true }, { id: 's2-pro', label: '⚡ S2 Pro', badge: user.language === 'ru' ? 'Платно' : 'Paid', paid: true }].map(m => { const currentM = user.voiceProvider === 'fish-drama-3' ? 'drama-3' : (user.fishModel || 's2.1-pro-free'); const active = (user.voiceProvider === 'fish' || user.voiceProvider === 'fish-drama-3') && currentM === m.id; return (<button key={m.id} onClick={() => { const access = canUserAccessFishModel(m.id, user); if (!access.allowed) { playSound('wrong'); setToast(user.language === 'ru' ? `💎 ${m.label} — платная модель (DuoWindo6601 Super / DuoWindo6601 Max). Бесплатно доступна S2.1 Pro Free!` : `💎 ${m.label} is a paid model (DuoWindo6601 Super / Max). S2.1 Pro Free is free!`); return; } playSound('select'); setUser({...user, voiceProvider: 'fish', fishModel: m.id}); }} className={`p-2 rounded-xl font-bold border-b-4 text-[10px] flex items-center justify-between ${active ? 'bg-cyan-700 border-cyan-900 text-white' : 'bg-gray-800 border-gray-700 text-gray-300 hover:bg-gray-700'}`}><span>{m.label}</span><span className={`px-1.5 py-0.5 rounded text-[8px] font-black ${m.paid ? 'bg-amber-500/20 text-amber-300' : 'bg-emerald-500/20 text-emerald-300'}`}>{m.badge}</span></button>); })}</div></div>
+                    <div className="bg-duo-card border-2 border-gray-700 rounded-3xl p-6 mb-6 shadow-xl"><h3 className="text-xl font-bold mb-4 text-white uppercase tracking-widest">{t('voiceProvider')}</h3><div className="grid grid-cols-2 md:grid-cols-7 gap-2"><button onClick={() => { playSound('select'); setUser({...user, voiceProvider: 'fish', fishModel: user.fishModel && canUserAccessFishModel(user.fishModel, user).allowed ? user.fishModel : 's2.1-pro-free'}); }} className={`p-3 rounded-xl font-bold border-b-4 ${(user.voiceProvider === 'fish' || user.voiceProvider === 'fish-drama-3') ? 'bg-cyan-600 border-cyan-800 text-white' : 'bg-gray-800 border-gray-700 text-gray-400 hover:bg-gray-700'} text-[10px]`}>Fish Audio 🐋</button><button onClick={() => { playSound('select'); setUser({...user, voiceProvider: 'gemini'}); }} className={`p-3 rounded-xl font-bold border-b-4 ${user.voiceProvider === 'gemini' || !user.voiceProvider ? 'bg-purple-600 border-purple-800 text-white' : 'bg-gray-800 border-gray-700 text-gray-400 hover:bg-gray-700'} text-[10px]`}>Gemini AI 🤖</button><button onClick={() => { playSound('select'); setUser({...user, voiceProvider: 'google'}); }} className={`p-3 rounded-xl font-bold border-b-4 ${user.voiceProvider === 'google' ? 'bg-blue-600 border-blue-800 text-white' : 'bg-gray-800 border-gray-700 text-gray-400 hover:bg-gray-700'} text-[10px]`}>Google</button><button onClick={() => { playSound('select'); setUser({...user, voiceProvider: 'yandex'}); }} className={`p-3 rounded-xl font-bold border-b-4 ${user.voiceProvider === 'yandex' ? 'bg-red-600 border-red-800 text-white' : 'bg-gray-800 border-gray-700 text-gray-400 hover:bg-gray-700'} text-[10px]`}>Yandex</button><button onClick={() => { playSound('select'); setUser({...user, voiceProvider: 'system'}); }} className={`p-3 rounded-xl font-bold border-b-4 ${user.voiceProvider === 'system' ? 'bg-green-600 border-green-800 text-white' : 'bg-gray-800 border-gray-700 text-gray-400 hover:bg-gray-700'} text-[10px]`}>System</button><button onClick={() => { playSound('select'); setUser({...user, voiceProvider: 'sapi53'}); }} className={`p-3 rounded-xl font-bold border-b-4 ${user.voiceProvider === 'sapi53' ? 'bg-blue-700 border-blue-900 text-white' : 'bg-gray-800 border-gray-700 text-gray-400 hover:bg-gray-700'} text-[10px]`}>Microsoft SAPI 5.3 🪟</button><button onClick={() => { playSound('select'); setUser({...user, voiceProvider: 'speechgen', speechGenVoice: user.speechGenVoice || 'Nikolai HD', preferredVoice: user.speechGenVoice || 'Nikolai HD', speechGenFormat: user.speechGenFormat || 'mp3'}); setToast(`🎙️ SpeechGen API Speech (${user.speechGenVoice || 'Nikolai HD'})`); }} className={`p-3 rounded-xl font-bold border-b-4 ${user.voiceProvider === 'speechgen' ? 'bg-amber-600 border-amber-800 text-white' : 'bg-gray-800 border-gray-700 text-gray-400 hover:bg-gray-700'} text-[10px]`}>SpeechGen API ({user.speechGenVoice || 'Nikolai HD'}) 🎙️</button></div><div className="mt-2 flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-amber-950/30 border border-amber-500/30 text-[10px] text-amber-200"><span>🎙️ SpeechGen API Speech • Голос: <strong>{user.speechGenVoice || 'Nikolai HD'}</strong> ({user.speechGenFormat || 'mp3'})</span><div className="flex items-center gap-2"><a href="https://speechgen.io/en/node/api/" target="_blank" rel="noopener noreferrer" className="text-sky-300 hover:underline font-bold">speechgen.io/en/node/api/ ↗</a><a href="https://speechgen.io/" target="_blank" rel="noopener noreferrer" className="text-sky-300 hover:underline font-bold">speechgen.io/ ↗</a></div></div><div className="mt-3 pt-3 border-t border-gray-700/60 grid grid-cols-2 md:grid-cols-4 gap-2">{[{ id: 's2.1-pro-free', label: '🐋 S2.1 Pro Free', badge: user.language === 'ru' ? 'Бесплатно' : 'Free', paid: false }, { id: 'drama-3', label: '🎭 Drama 3', badge: user.language === 'ru' ? 'Платно' : 'Paid', paid: true }, { id: 's2.1-pro', label: '✨ S2.1 Pro', badge: user.language === 'ru' ? 'Платно' : 'Paid', paid: true }, { id: 's2-pro', label: '⚡ S2 Pro', badge: user.language === 'ru' ? 'Платно' : 'Paid', paid: true }].map(m => { const currentM = user.voiceProvider === 'fish-drama-3' ? 'drama-3' : (user.fishModel || 's2.1-pro-free'); const active = (user.voiceProvider === 'fish' || user.voiceProvider === 'fish-drama-3') && currentM === m.id; return (<button key={m.id} onClick={() => { const access = canUserAccessFishModel(m.id, user); if (!access.allowed) { playSound('wrong'); setToast(user.language === 'ru' ? `💎 ${m.label} — платная модель (DuoWindo6601 Super / DuoWindo6601 Max). Бесплатно доступна S2.1 Pro Free!` : `💎 ${m.label} is a paid model (DuoWindo6601 Super / Max). S2.1 Pro Free is free!`); return; } playSound('select'); setUser({...user, voiceProvider: 'fish', fishModel: m.id}); }} className={`p-2 rounded-xl font-bold border-b-4 text-[10px] flex items-center justify-between ${active ? 'bg-cyan-700 border-cyan-900 text-white' : 'bg-gray-800 border-gray-700 text-gray-300 hover:bg-gray-700'}`}><span>{m.label}</span><span className={`px-1.5 py-0.5 rounded text-[8px] font-black ${m.paid ? 'bg-amber-500/20 text-amber-300' : 'bg-emerald-500/20 text-emerald-300'}`}>{m.badge}</span></button>); })}</div></div>
                 </div>
             </div>
         )}
@@ -8087,6 +9536,16 @@ const getTodayChallenge = () => {
               onSelectCourse={(c) => {
                 playSound('select');
                 setCurrentCourse(c);
+                if (c.id === 'cu' || c.id === 'ru') {
+                  setUser(prev => {
+                    if (prev.voiceProvider === 'speechgen' && (!prev.speechGenVoice || prev.speechGenVoice === 'auto')) {
+                      const updated = { ...prev, speechGenVoice: 'Nikolai HD', preferredVoice: 'Nikolai HD' };
+                      try { localStorage.setItem('duo_user_progress_6601', JSON.stringify(updated)); } catch {}
+                      return updated;
+                    }
+                    return prev;
+                  });
+                }
                 localStorage.setItem('duo_course_id_6601', c.id);
                 setScreen(AppScreen.PATH);
               }}
@@ -8117,7 +9576,7 @@ const getTodayChallenge = () => {
                               className="px-3 py-2 rounded-xl bg-duo-blue hover:bg-duo-blue/80 text-white text-xs font-black uppercase tracking-wider flex items-center space-x-1.5 transition-all cursor-pointer shadow-md"
                             >
                               <span>✨</span>
-                              <span>{user.language === 'ru' ? 'Вид DuoWindo (Аккордеон)' : 'Duolingo Accordion View'}</span>
+                              <span>{user.language === 'ru' ? 'Вид DuoWindo (Аккордеон)' : 'DuoWindo Accordion View'}</span>
                             </button>
                             <h2 className="text-xl md:text-3xl font-black uppercase tracking-widest text-white">{t('coursesAndRegions')}</h2>
                         </div>
@@ -8437,7 +9896,7 @@ const getTodayChallenge = () => {
                                     <div className="flex items-center space-x-3.5 mb-3">
                                         {SPECIAL_IDS.includes(currentCourse.id) ? (
                                             <div className={`w-14 h-14 rounded-2xl flex items-center justify-center text-2xl font-black ${currentCourse.themeColor} text-white shadow-lg`}>
-                                                {currentCourse.id === 'math' ? 'Σ' : currentCourse.id === 'music' ? '♫' : currentCourse.id === 'chess' ? '♔' : '🚀'}
+                                                {getSpecialCourseSymbol(currentCourse.id)}
                                             </div>
                                         ) : (
                                             <img 
@@ -8758,7 +10217,7 @@ const getTodayChallenge = () => {
                                 onClick={() => { playSound('click'); setCourseRegionTab('beta'); }}
                                 className={`px-4 py-2.5 rounded-2xl font-black text-xs uppercase tracking-wider whitespace-nowrap transition-all border-b-4 ${courseRegionTab === 'beta' ? 'bg-gradient-to-r from-purple-600 via-indigo-600 to-fuchsia-600 border-purple-900 text-white shadow-lg shadow-purple-500/25 ring-2 ring-purple-400/40' : 'bg-gray-800 border-gray-900 text-gray-400 hover:bg-gray-700'}`}
                             >
-                                {user.isBetaTester ? '🧪' : '🔒'} {user.language === 'ru' ? 'Бета-курсы (8)' : 'Beta Courses (8)'}
+                                {user.isBetaTester ? '🧪' : '🔒'} {user.language === 'ru' ? `Бета-курсы (${BETA_COURSES.length})` : `Beta Courses (${BETA_COURSES.length})`}
                             </button>
                         </div>
                     )}
@@ -8788,7 +10247,7 @@ const getTodayChallenge = () => {
                                             <div className="flex items-center space-x-4">
                                                 {SPECIAL_IDS.includes(c.id) ? (
                                                      <div className={`w-12 h-12 rounded-xl flex items-center justify-center text-xl font-black ${c.themeColor} text-white shadow-md`}>
-                                                        {c.id === 'math' ? 'Σ' : c.id === 'music' ? '♫' : c.id === 'chess' ? '♔' : '🚀'}
+                                                        {getSpecialCourseSymbol(c.id)}
                                                     </div>
                                                 ) : (
                                                     <img src={`https://flagcdn.com/w80/${c.flagCode}.png`} className="w-12 h-8 rounded-md object-cover shadow-md group-hover:scale-110 transition-transform" alt={c.name} />
@@ -8901,7 +10360,7 @@ const getTodayChallenge = () => {
                                             >
                                                 {SPECIAL_IDS.includes(c.id) ? (
                                                     <div className={`w-12 h-12 rounded-xl flex items-center justify-center text-xl font-black ${c.themeColor} text-white shadow-md`}>
-                                                        {c.id === 'math' ? 'Σ' : c.id === 'music' ? '♫' : c.id === 'chess' ? '♔' : '🚀'}
+                                                        {getSpecialCourseSymbol(c.id)}
                                                     </div>
                                                 ) : (
                                                     <img src={`https://flagcdn.com/w80/${c.flagCode}.png`} className="w-12 h-8 rounded-md object-cover shadow-md group-hover:scale-110 transition-transform" alt={c.name} />
@@ -9125,6 +10584,68 @@ const getTodayChallenge = () => {
                                         </span>
                                     </div>
 
+                                    {/* SPEECHGEN API SPEECH FOR CIS COURSES (КУРСЫ СНГ) */}
+                                    <div className="rounded-2xl p-4 bg-amber-950/30 border-2 border-amber-500/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-lg">
+                                        <div className="space-y-1">
+                                            <div className="flex items-center flex-wrap gap-2">
+                                                <span className="text-lg">🎙️</span>
+                                                <span className="text-xs sm:text-sm font-black uppercase tracking-wider text-amber-300">
+                                                    {user.language === 'ru' ? 'Курс СНГ • SpeechGen API Speech' : 'CIS Courses • SpeechGen API Speech'}
+                                                </span>
+                                                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-200 border border-amber-500/40">
+                                                    Nikolai HD • Aigul • Madina • Anahit • Giorgi • Babek • Ostap
+                                                </span>
+                                            </div>
+                                            <div className="flex flex-wrap items-center gap-2 text-[11px] text-amber-200/85">
+                                                <a href="https://speechgen.io/en/node/api/" target="_blank" rel="noopener noreferrer" className="text-sky-300 hover:underline font-bold">
+                                                    ↗ speechgen.io/en/node/api/
+                                                </a>
+                                                <span>•</span>
+                                                <a href="https://speechgen.io/" target="_blank" rel="noopener noreferrer" className="text-sky-300 hover:underline font-bold">
+                                                    ↗ speechgen.io/
+                                                </a>
+                                            </div>
+                                        </div>
+                                        <div className="flex items-center gap-2 flex-wrap shrink-0">
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    playSound('click');
+                                                    void speakWithSpeechGenApi('Привет! Это тестовая озвучка текста.', 'ru', false, user.speechGenVoice || 'Nikolai HD', user.speechGenFormat || 'mp3').catch(() => {});
+                                                }}
+                                                className="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-black text-xs uppercase tracking-wider shadow cursor-pointer active:scale-95 transition-all"
+                                            >
+                                                🔊 {user.language === 'ru' ? 'Тест Nikolai' : 'Test Nikolai'}
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    playSound('select');
+                                                    setUser(prev => {
+                                                        const updated: UserProgress = {
+                                                            ...prev,
+                                                            voiceProvider: 'speechgen',
+                                                            speechGenVoice: prev.speechGenVoice || 'Nikolai HD',
+                                                            preferredVoice: prev.speechGenVoice || 'Nikolai HD',
+                                                        };
+                                                        try { localStorage.setItem('duo_user_progress_6601', JSON.stringify(updated)); } catch {}
+                                                        return updated;
+                                                    });
+                                                    setToast(user.language === 'ru' ? '🎙️ SpeechGen API Speech включен для курсов СНГ!' : '🎙️ SpeechGen API Speech enabled for CIS courses!');
+                                                }}
+                                                className={`px-3 py-2 rounded-xl font-black text-xs uppercase tracking-wider border cursor-pointer transition-all ${
+                                                    user.voiceProvider === 'speechgen'
+                                                        ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/50'
+                                                        : 'bg-black/40 hover:bg-black/60 text-amber-200 border-amber-500/40'
+                                                }`}
+                                            >
+                                                {user.voiceProvider === 'speechgen'
+                                                    ? (user.language === 'ru' ? '✅ Включено для СНГ' : '✅ Active for CIS')
+                                                    : (user.language === 'ru' ? '🎙️ Включить SpeechGen' : '🎙️ Enable SpeechGen')}
+                                            </button>
+                                        </div>
+                                    </div>
+
                                     {/* PROMINENT SPOTLIGHT BANNER: САМЫЙ СЛОЖНЫЙ ЯЗЫК СТРАН БЫВШЕГО СНГ И СССР */}
                                     <div className="rounded-3xl p-5 md:p-6 bg-gradient-to-br from-purple-950/70 via-slate-900 to-rose-950/60 border-2 border-purple-500/60 shadow-2xl relative overflow-hidden">
                                         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-5">
@@ -9320,7 +10841,21 @@ const getTodayChallenge = () => {
                                                             {isHy && <span className="text-orange-300 bg-orange-950/80 px-1.5 py-0.5 rounded border border-orange-500/30">Кавказ</span>}
                                                         </div>
 
-                                                        <div className="flex items-center gap-2 pt-1">
+                                                        <div className="flex items-center gap-1.5 pt-1">
+                                                            <button
+                                                                type="button"
+                                                                onClick={(e) => {
+                                                                    e.stopPropagation();
+                                                                    playSound('click');
+                                                                    const sample = CIS_SPEECHGEN_VOICE_MAP[c.id]?.nativeSample || 'Привет! Это тестовая озвучка текста.';
+                                                                    const cisVoice = resolveSpeechGenCisVoice(c.id, user.speechGenVoice);
+                                                                    void speakWithSpeechGenApi(sample, c.id, false, cisVoice, user.speechGenFormat || 'mp3').catch(() => {});
+                                                                }}
+                                                                title={`SpeechGen API Speech (${resolveSpeechGenCisVoice(c.id, user.speechGenVoice)})`}
+                                                                className="py-1.5 px-2 bg-amber-950/60 hover:bg-amber-900/80 text-amber-300 font-black text-[10px] rounded-xl transition-all shadow cursor-pointer border border-amber-500/40 shrink-0"
+                                                            >
+                                                                🎙️
+                                                            </button>
                                                             <button
                                                                 type="button"
                                                                 onClick={(e) => { e.stopPropagation(); playSound('click'); setSelectedHardestLanguageId(c.id); }}
@@ -9574,7 +11109,7 @@ const getTodayChallenge = () => {
                                     )}
 
                                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                                        {BETA_COURSES.map(c => {
+                                        {BETA_COURSES.filter(c => !isBetaNonLanguageCourse(c.id)).map(c => {
                                             const isSelected = currentCourse.id === c.id;
                                             const isBetaLocked = Boolean(c.isBeta && !user.isBetaTester);
                                             return (
@@ -9627,6 +11162,16 @@ const getTodayChallenge = () => {
                                                                 💬 {c.betaFeedbackCount || 50}+ отчётов
                                                             </span>
                                                         </div>
+                                                        {c.id === 'cu' && (
+                                                            <div className={`text-[10px] font-black px-2 py-1 rounded-lg border flex items-center justify-between gap-1 ${
+                                                                isChurchSlavonicLocked()
+                                                                    ? 'bg-amber-500/15 border-amber-500/40 text-amber-200'
+                                                                    : 'bg-emerald-500/15 border-emerald-500/40 text-emerald-200'
+                                                            }`}>
+                                                                <span className="font-slavonic text-xs">Словѣ́ньскїй • Ponomar</span>
+                                                                <span>{isChurchSlavonicLocked() ? '🔒 5 дек. 2026' : '✅ Открыт'}</span>
+                                                            </div>
+                                                        )}
 
                                                         <div className="flex items-center gap-2 pt-1">
                                                             <button
@@ -9662,6 +11207,138 @@ const getTodayChallenge = () => {
                                                 </div>
                                             );
                                         })}
+                                    </div>
+
+                                    {/* SUBSECTION: BETA NON-LANGUAGE COURSES (БЕТА НЕ ЯЗЫК) */}
+                                    <div className="mt-7 pt-6 border-t-2 border-purple-500/30">
+                                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                                            <div className="flex items-center space-x-3">
+                                                <div className="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-2xl shrink-0">
+                                                    🧩
+                                                </div>
+                                                <div>
+                                                    <h4 className="text-base md:text-lg font-black text-amber-300 uppercase tracking-wider flex items-center gap-2 flex-wrap">
+                                                        <span>{user.language === 'ru' ? 'Бета Не Язык (Предметы и Навыки)' : 'Beta Non-Language (Subjects & Skills)'}</span>
+                                                        <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-500/20 text-rose-200 border border-rose-500/40">
+                                                            🚫 {user.language === 'ru' ? 'Раздел «Письмо» не доступен' : 'Letters Section Unavailable'}
+                                                        </span>
+                                                    </h4>
+                                                    <p className="text-xs text-amber-200/85 font-bold mt-0.5">
+                                                        {isBetaNonLanguageLocked()
+                                                            ? (user.language === 'ru'
+                                                                ? `🔒 Курс-Бета Не Язык будут доступ 5 декабря 2026 год (осталось дн.: ${getBetaNonLanguageDaysRemaining()})`
+                                                                : `🔒 Beta Non-Language courses unlock December 5, 2026 (${getBetaNonLanguageDaysRemaining()} days left)`)
+                                                            : (user.language === 'ru'
+                                                                ? '✅ Курсы-Бета Не Язык открыты (с 5 декабря 2026 г.) • Раздел «Письмо» не доступен'
+                                                                : '✅ Beta Non-Language courses unlocked (Dec 5, 2026) • Letters section unavailable')}
+                                                    </p>
+                                                </div>
+                                            </div>
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    playSound('click');
+                                                    setLockedModalLang('beta_non_lang');
+                                                    setShowLanguageLockModal(true);
+                                                }}
+                                                className="px-3.5 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-200 font-black text-xs uppercase tracking-wider transition-all cursor-pointer self-start sm:self-center shrink-0"
+                                            >
+                                                📅 {user.language === 'ru' ? '5 декабря 2026 год' : 'Dec 5, 2026'}
+                                            </button>
+                                        </div>
+
+                                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                                            {BETA_COURSES.filter(c => isBetaNonLanguageCourse(c.id)).map(c => {
+                                                const meta = BETA_NON_LANGUAGE_COURSES.find(b => b.id === c.id);
+                                                const isSelected = currentCourse.id === c.id;
+                                                const isLocked = isBetaNonLanguageLocked();
+                                                const isBetaTesterLocked = Boolean(c.isBeta && !user.isBetaTester);
+                                                return (
+                                                    <div
+                                                        key={c.id}
+                                                        className={`relative p-4 rounded-2xl border-2 border-b-4 transition-all flex flex-col justify-between shadow-xl group ${
+                                                            isBetaTesterLocked
+                                                                ? 'bg-gray-900/75 border-gray-800 opacity-75'
+                                                                : isSelected
+                                                                    ? 'bg-amber-950/50 border-amber-400 ring-2 ring-amber-400'
+                                                                    : 'bg-gray-900/85 border-amber-500/40 hover:border-amber-400/70'
+                                                        }`}
+                                                    >
+                                                        <div
+                                                            className="flex items-start justify-between gap-2.5 mb-2 cursor-pointer"
+                                                            onClick={() => selectCourseSafely(c, AppScreen.PATH)}
+                                                        >
+                                                            <div className="flex items-center space-x-3 min-w-0">
+                                                                <div className={`w-11 h-11 rounded-xl flex items-center justify-center text-2xl font-black ${c.themeColor} text-white shadow-md shrink-0`}>
+                                                                    {meta?.icon || getSpecialCourseSymbol(c.id)}
+                                                                </div>
+                                                                <div className="flex-1 min-w-0">
+                                                                    <h4 className="font-bold text-sm text-white truncate">
+                                                                        {getLocalizedCourseName(c)}
+                                                                    </h4>
+                                                                    <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
+                                                                        <span className="text-[9px] px-1.5 py-0.5 rounded font-black bg-purple-500/20 text-purple-200 border border-purple-400/30">
+                                                                            {c.betaVersion || 'Beta'}
+                                                                        </span>
+                                                                        <span className="text-[9px] px-1.5 py-0.5 rounded font-black bg-rose-500/20 text-rose-200 border border-rose-500/30">
+                                                                            🚫 Письмо нет
+                                                                        </span>
+                                                                    </div>
+                                                                </div>
+                                                            </div>
+                                                            {isSelected && (
+                                                                <div className="bg-duo-green rounded-full p-1 shrink-0">
+                                                                    <CheckCircleIcon className="w-4 h-4 text-white"/>
+                                                                </div>
+                                                            )}
+                                                        </div>
+
+                                                        <div className="mt-2 pt-2 border-t border-amber-500/20 flex flex-col space-y-2">
+                                                            <div className={`text-[10px] font-black px-2 py-1 rounded-lg border flex items-center justify-between gap-1 ${
+                                                                isLocked
+                                                                    ? 'bg-amber-500/15 border-amber-500/40 text-amber-200'
+                                                                    : 'bg-emerald-500/15 border-emerald-500/40 text-emerald-200'
+                                                            }`}>
+                                                                <span>{isLocked ? '🔒 Доступ 5 дек. 2026' : '✅ Курс открыт'}</span>
+                                                                <span className="font-mono">{meta?.symbol || ''}</span>
+                                                            </div>
+
+                                                            <div className="flex items-center gap-2 pt-1">
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={(e) => {
+                                                                        e.stopPropagation();
+                                                                        if (isBetaTesterLocked) {
+                                                                            selectCourseSafely(c, AppScreen.PATH);
+                                                                            return;
+                                                                        }
+                                                                        selectCourseSafely(c, AppScreen.PATH);
+                                                                    }}
+                                                                    className="flex-1 py-1.5 px-3 font-black text-[10px] uppercase tracking-wider rounded-xl transition-all shadow text-center bg-gradient-to-r from-amber-600 to-orange-600 hover:brightness-110 text-white cursor-pointer border border-amber-400/40 active:scale-95"
+                                                                >
+                                                                    {isLocked
+                                                                        ? (user.language === 'ru' ? '🔒 5 декабря 2026' : '🔒 Dec 5, 2026')
+                                                                        : (user.language === 'ru' ? 'Открыть курс' : 'Open Course')}
+                                                                </button>
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={(e) => {
+                                                                        e.stopPropagation();
+                                                                        playSound('click');
+                                                                        setLockedModalLang(c.id);
+                                                                        setShowLanguageLockModal(true);
+                                                                    }}
+                                                                    className="py-1.5 px-2.5 bg-gray-800 hover:bg-gray-750 text-amber-300 hover:text-white font-black text-[10px] uppercase tracking-wider rounded-xl transition-all shadow cursor-pointer border border-gray-700 active:scale-95"
+                                                                    title="Информация о доступе 5 декабря 2026 года"
+                                                                >
+                                                                    ℹ️
+                                                                </button>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                );
+                                            })}
+                                        </div>
                                     </div>
                                 </div>
                             )}
@@ -9839,13 +11516,13 @@ const getTodayChallenge = () => {
                         <button 
                             onClick={() => { 
                                 playSound('click'); 
-                                if (lessonBackupExercise && (typeof navigator === 'undefined' || navigator.onLine)) {
+                                if (lessonBackupExercise && isAppOnlineNow()) {
                                     setCurrentExercise(lessonBackupExercise);
                                     setScreen(AppScreen.LESSON);
                                     setLessonBackupExercise(null);
                                 } else {
                                     setLessonBackupExercise(null);
-                                    setScreen(typeof navigator !== 'undefined' && !navigator.onLine ? AppScreen.PATH : AppScreen.PRACTICE); 
+                                    setScreen(!isAppOnlineNow() ? AppScreen.PATH : AppScreen.PRACTICE); 
                                 }
                             }}
                             className="p-2 bg-white/10 hover:bg-white/20 rounded-xl text-white transition-all active:scale-95"
@@ -9940,7 +11617,7 @@ const getTodayChallenge = () => {
                                 )}
                             </p>
                             <h4 
-                                className={`text-white text-base md:text-xl font-bold leading-relaxed ${isArabicText(videoQuestion) ? 'font-arabic text-right' : isHighValyrianCourse ? 'font-valyrian text-lg md:text-2xl' : ''}`}
+                                className={`text-white text-base md:text-xl font-bold leading-relaxed ${isArabicText(videoQuestion) ? 'font-arabic text-right' : isHighValyrianCourse ? 'font-valyrian text-lg md:text-2xl' : isSlavonicCourse ? 'font-slavonic text-lg md:text-2xl' : ''}`}
                                 dir="auto"
                             >
                                 {videoQuestion ? (
@@ -10077,13 +11754,13 @@ const getTodayChallenge = () => {
                     <button 
                         onClick={() => { 
                             playSound('click'); 
-                            if (lessonBackupExercise && (typeof navigator === 'undefined' || navigator.onLine)) {
+                            if (lessonBackupExercise && isAppOnlineNow()) {
                                 setCurrentExercise(lessonBackupExercise);
                                 setScreen(AppScreen.LESSON);
                                 setLessonBackupExercise(null);
                             } else {
                                 setLessonBackupExercise(null);
-                                setScreen(typeof navigator !== 'undefined' && !navigator.onLine ? AppScreen.PATH : AppScreen.PRACTICE); 
+                                setScreen(!isAppOnlineNow() ? AppScreen.PATH : AppScreen.PRACTICE); 
                             }
                         }} 
                         className="p-4 rounded-2xl bg-red-600 hover:bg-red-500 text-white transition-all transform hover:scale-105 active:scale-95 shadow-lg flex items-center justify-center cursor-pointer"
@@ -10099,54 +11776,80 @@ const getTodayChallenge = () => {
         <div className="p-4 md:p-10 max-w-5xl mx-auto">
           {screen === AppScreen.PATH && (
             <div className="flex flex-col items-center py-10 animate-in fade-in slide-in-from-bottom-5">
-              {/* DIFFICULTY LEVEL SELECTOR: ЛЁГКИЙ УРОВЕНЬ И СЛОЖНЫЙ УРОВЕНЬ */}
-              <div className="w-full max-w-md bg-gray-900/85 border border-gray-800 rounded-2xl p-2 mb-5 shadow-lg">
+              {/* DIFFICULTY LEVEL SELECTOR: ЛЁГКИЙ, СРЕДНИЙ И СЛОЖНЫЙ УРОВНИ */}
+              <div className="w-full max-w-md bg-gray-900/85 border border-gray-800 rounded-2xl p-2.5 mb-5 shadow-lg">
                 <div className="flex items-center justify-between px-2 pb-1.5">
                   <span className="text-[11px] font-black uppercase tracking-wider text-gray-300">
-                    {user.language === 'ru' ? 'Уровень сложности уроков:' : 'Lesson Difficulty Level:'}
+                    {lessonUi.difficultyHeader}
                   </span>
                   <span className={`text-[10px] font-black px-2 py-0.5 rounded-full ${
                     (user.difficultyLevel || 'hard') === 'hard'
                       ? 'bg-red-500/20 text-red-300 border border-red-500/40'
+                      : (user.difficultyLevel || 'hard') === 'medium'
+                      ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
                       : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
                   }`}>
                     {(user.difficultyLevel || 'hard') === 'hard'
-                      ? (user.language === 'ru' ? '🔥 +35 XP / +10💎' : '🔥 +35 XP / +10💎')
-                      : (user.language === 'ru' ? '🌱 +20 XP / +5💎' : '🌱 +20 XP / +5💎')}
+                      ? '🔥 +35 XP / +10💎'
+                      : (user.difficultyLevel || 'hard') === 'medium'
+                      ? '⚡ +28 XP / +7💎'
+                      : '🌱 +20 XP / +5💎'}
                   </span>
                 </div>
-                <div className="grid grid-cols-2 gap-1.5">
+                <div className="grid grid-cols-3 gap-1.5">
                   <button
                     type="button"
                     onClick={() => {
                       playSound('select');
                       setUser(u => ({ ...u, difficultyLevel: 'easy' }));
-                      setToast(user.language === 'ru' ? '🌱 Выбран Лёгкий уровень (базовые фразы и задания)' : '🌱 Easy level selected');
+                      setMathDifficulty('easy');
+                      try { localStorage.setItem('duo_math_difficulty_6601', 'easy'); } catch {}
+                      setToast(user.language === 'ru' ? `🌱 Выбран ${lessonUi.easy} уровень (+20 XP)` : `🌱 ${lessonUi.easy} (+20 XP)`);
                     }}
-                    className={`py-2.5 px-3 rounded-xl font-black text-xs uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                    className={`py-2.5 px-2 rounded-xl font-black text-[11px] uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-1 ${
                       user.difficultyLevel === 'easy'
                         ? 'bg-emerald-500 text-slate-950 shadow-md border-b-2 border-emerald-700'
                         : 'bg-gray-800 text-gray-300 hover:text-white hover:bg-gray-700'
                     }`}
                   >
                     <span>🌱</span>
-                    <span>{user.language === 'ru' ? 'Лёгкий уровень' : 'Easy Level'}</span>
+                    <span className="truncate">{lessonUi.easy}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playSound('select');
+                      setUser(u => ({ ...u, difficultyLevel: 'medium' }));
+                      setMathDifficulty('medium');
+                      try { localStorage.setItem('duo_math_difficulty_6601', 'medium'); } catch {}
+                      setToast(user.language === 'ru' ? `⚡ Выбран ${lessonUi.medium} уровень (контекст и +28 XP)` : `⚡ ${lessonUi.medium} (+28 XP)`);
+                    }}
+                    className={`py-2.5 px-2 rounded-xl font-black text-[11px] uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-1 ${
+                      user.difficultyLevel === 'medium'
+                        ? 'bg-amber-500 text-slate-950 shadow-md border-b-2 border-amber-700'
+                        : 'bg-gray-800 text-gray-300 hover:text-white hover:bg-gray-700'
+                    }`}
+                  >
+                    <span>⚡</span>
+                    <span className="truncate">{lessonUi.medium}</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => {
                       playSound('select');
                       setUser(u => ({ ...u, difficultyLevel: 'hard' }));
-                      setToast(user.language === 'ru' ? '🔥 Выбран Сложный уровень (повышенная сложность и +35 XP)' : '🔥 Hard level selected (+35 XP)');
+                      setMathDifficulty('hard');
+                      try { localStorage.setItem('duo_math_difficulty_6601', 'hard'); } catch {}
+                      setToast(user.language === 'ru' ? `🔥 Выбран ${lessonUi.hard} уровень (длинные задания и +35 XP)` : `🔥 ${lessonUi.hard} (+35 XP)`);
                     }}
-                    className={`py-2.5 px-3 rounded-xl font-black text-xs uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                    className={`py-2.5 px-2 rounded-xl font-black text-[11px] uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-1 ${
                       (user.difficultyLevel || 'hard') === 'hard'
                         ? 'bg-gradient-to-r from-red-600 to-amber-500 text-white shadow-md border-b-2 border-red-800'
                         : 'bg-gray-800 text-gray-300 hover:text-white hover:bg-gray-700'
                     }`}
                   >
                     <span>🔥</span>
-                    <span>{user.language === 'ru' ? 'Сложный уровень' : 'Hard Level'}</span>
+                    <span className="truncate">{lessonUi.hard}</span>
                   </button>
                 </div>
               </div>
@@ -10526,6 +12229,30 @@ const getTodayChallenge = () => {
                           </div>
                       </div>
 
+                      {/* CHESS PIECES STUDY SHORTCUT BANNER */}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playSound('select');
+                          setScreen(AppScreen.ALPHABET);
+                        }}
+                        className="w-full bg-gradient-to-r from-emerald-950 via-gray-900 to-teal-950 border-2 border-b-6 border-emerald-500 p-4 rounded-3xl cursor-pointer hover:scale-[1.02] active:scale-95 transition-all flex items-center space-x-4 shadow-xl group text-left mb-6"
+                      >
+                        <div className="w-13 h-13 rounded-2xl bg-emerald-500 flex items-center justify-center text-2xl text-black shadow-md group-hover:scale-110 transition-transform shrink-0">
+                          ♟️
+                        </div>
+                        <div className="flex-1">
+                          <div className="flex items-center gap-2">
+                            <h3 className="text-base font-black text-white">{lessonUi.chessPiecesTitle || (user.language === 'ru' ? 'Изучение фигур шахматы' : 'Chess Pieces Study')}</h3>
+                            <span className="text-[10px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-2 py-0.5 rounded-full font-bold">
+                              {user.language === 'ru' ? 'Вместо «Письма»' : 'Pieces Guide'}
+                            </span>
+                          </div>
+                          <p className="text-xs text-gray-400 mt-0.5">{lessonUi.chessPiecesSubtitle || (user.language === 'ru' ? 'Правила, ходы 6 фигур, интерактивная доска, тренажер и ценность' : 'Rules, moves of 6 pieces, interactive board, trainer & values')}</p>
+                        </div>
+                        <span className="text-emerald-400 text-xl font-black">→</span>
+                      </button>
+
                       {/* ACTIVE CHESS SECTION CARD */}
                       <div className="w-full bg-gray-800/90 border border-emerald-500/30 p-4 rounded-2xl mb-6 shadow-md text-left">
                           <div className="flex items-center space-x-2 mb-1">
@@ -10578,7 +12305,7 @@ const getTodayChallenge = () => {
                           <button
                               type="button"
                               onClick={() => {
-                                  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+                                  if (!isAppOnlineNow()) {
                                       playSound('wrong');
                                       notifyNetworkOffline();
                                       setToast(OFFLINE_INTERNET_REQUIRED_MESSAGE);
@@ -10598,6 +12325,19 @@ const getTodayChallenge = () => {
                       <div className="flex flex-col items-center space-y-8 relative w-full">
                           <button onClick={() => handleNavigation(AppScreen.CHESS_MATCH)} className="w-20 h-20 rounded-full bg-duo-green border-b-8 border-duo-greenDark active:translate-y-2 active:border-b-0 transition-all flex items-center justify-center shadow-2xl hover:brightness-110 z-10">
                               <StarIcon className="w-10 h-10 text-white" />
+                          </button>
+
+                          <button
+                              type="button"
+                              onClick={() => void startTraining('translation', `AI_PRACTICE:Шахматы — Раздел ${chessSection}: тактика, стратегия и эндшпили`)}
+                              className="w-full max-w-xs py-3 px-4 rounded-2xl bg-gradient-to-r from-emerald-700 to-teal-700 hover:brightness-110 border-b-4 border-emerald-900 text-white font-black text-xs uppercase tracking-wider shadow-xl transition-all cursor-pointer flex items-center justify-center gap-2 z-10"
+                          >
+                              <span>🧠</span>
+                              <span>
+                                  {user.language === 'ru'
+                                    ? `ИИ-задача по шахматам (${user.difficultyLevel === 'easy' ? 'Лёгкий' : user.difficultyLevel === 'medium' ? 'Средний' : 'Сложный'})`
+                                    : `AI Chess Challenge (${user.difficultyLevel === 'easy' ? lessonUi.easy : user.difficultyLevel === 'medium' ? lessonUi.medium : lessonUi.hard})`}
+                              </span>
                           </button>
                           
                           <button onClick={() => handleNavigation(AppScreen.CHESS_MATCH)} className="w-20 h-20 rounded-full bg-duo-green border-b-8 border-duo-greenDark active:translate-y-2 active:border-b-0 transition-all flex items-center justify-center shadow-2xl hover:brightness-110 z-10 -ml-16">
@@ -10721,7 +12461,7 @@ const getTodayChallenge = () => {
                           <button
                               type="button"
                               onClick={() => {
-                                  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+                                  if (!isAppOnlineNow()) {
                                       playSound('wrong');
                                       notifyNetworkOffline();
                                       setToast(OFFLINE_INTERNET_REQUIRED_MESSAGE);
@@ -10738,10 +12478,23 @@ const getTodayChallenge = () => {
                           </button>
                       </div>
 
-                      {/* 4 CORE MUSIC ACTIONS */}
+                      {/* 4 CORE MUSIC ACTIONS + AI DIFFICULTY PRACTICE */}
                       <div className="flex flex-col space-y-4 w-full">
+                          <button
+                              type="button"
+                              onClick={() => void startTraining('translation', `AI_PRACTICE:Теория музыки и гармония — Раздел ${musicSection}`)}
+                              className="w-full py-3.5 px-5 rounded-2xl bg-gradient-to-r from-pink-600 to-purple-600 hover:brightness-110 border-b-4 border-pink-900 text-white font-black text-xs uppercase tracking-wider shadow-xl transition-all cursor-pointer flex items-center justify-center gap-2"
+                          >
+                              <span>🎼</span>
+                              <span>
+                                  {user.language === 'ru'
+                                    ? `ИИ-урок по музыке (${user.difficultyLevel === 'easy' ? 'Лёгкий уровень' : user.difficultyLevel === 'medium' ? 'Средний уровень' : 'Сложный уровень'})`
+                                    : `AI Music Lesson (${user.difficultyLevel === 'easy' ? lessonUi.easy : user.difficultyLevel === 'medium' ? lessonUi.medium : lessonUi.hard})`}
+                              </span>
+                          </button>
+
                           <div 
-                              onClick={() => { if (typeof navigator !== 'undefined' && !navigator.onLine) { playSound('wrong'); notifyNetworkOffline(); setToast(OFFLINE_INTERNET_REQUIRED_MESSAGE); return; } playSound('select'); setMusicStudioTab('notes'); setShowMusicStudioModal(true); }}
+                              onClick={() => { if (!isAppOnlineNow()) { playSound('wrong'); notifyNetworkOffline(); setToast(OFFLINE_INTERNET_REQUIRED_MESSAGE); return; } playSound('select'); setMusicStudioTab('notes'); setShowMusicStudioModal(true); }}
                               className="bg-gray-800 border-2 border-b-6 border-pink-600 p-5 rounded-3xl cursor-pointer hover:scale-[1.02] active:scale-95 transition-all flex items-center space-x-4 shadow-xl group"
                           >
                               <div className="w-14 h-14 rounded-2xl bg-red-600 flex items-center justify-center text-2xl text-white shadow-md group-hover:scale-110 transition-transform shrink-0">
@@ -10755,7 +12508,7 @@ const getTodayChallenge = () => {
                           </div>
 
                           <div 
-                              onClick={() => { if (typeof navigator !== 'undefined' && !navigator.onLine) { playSound('wrong'); notifyNetworkOffline(); setToast(OFFLINE_INTERNET_REQUIRED_MESSAGE); return; } playSound('select'); setMusicStudioTab('learn'); setShowMusicStudioModal(true); }}
+                              onClick={() => { if (!isAppOnlineNow()) { playSound('wrong'); notifyNetworkOffline(); setToast(OFFLINE_INTERNET_REQUIRED_MESSAGE); return; } playSound('select'); setMusicStudioTab('learn'); setShowMusicStudioModal(true); }}
                               className="bg-gray-800 border-2 border-b-6 border-pink-600 p-5 rounded-3xl cursor-pointer hover:scale-[1.02] active:scale-95 transition-all flex items-center space-x-4 shadow-xl group"
                           >
                               <div className="w-14 h-14 rounded-2xl bg-pink-600 flex items-center justify-center text-2xl text-white shadow-md group-hover:scale-110 transition-transform shrink-0">
@@ -10769,7 +12522,7 @@ const getTodayChallenge = () => {
                           </div>
 
                           <div 
-                              onClick={() => { if (typeof navigator !== 'undefined' && !navigator.onLine) { playSound('wrong'); notifyNetworkOffline(); setToast(OFFLINE_INTERNET_REQUIRED_MESSAGE); return; } playSound('select'); setMusicStudioTab('tempo'); setShowMusicStudioModal(true); }}
+                              onClick={() => { if (!isAppOnlineNow()) { playSound('wrong'); notifyNetworkOffline(); setToast(OFFLINE_INTERNET_REQUIRED_MESSAGE); return; } playSound('select'); setMusicStudioTab('tempo'); setShowMusicStudioModal(true); }}
                               className="bg-gray-800 border-2 border-b-6 border-pink-600 p-5 rounded-3xl cursor-pointer hover:scale-[1.02] active:scale-95 transition-all flex items-center space-x-4 shadow-xl group"
                           >
                               <div className="w-14 h-14 rounded-2xl bg-purple-600 flex items-center justify-center text-2xl text-white shadow-md group-hover:scale-110 transition-transform shrink-0">
@@ -10783,7 +12536,7 @@ const getTodayChallenge = () => {
                           </div>
 
                           <div 
-                              onClick={() => { if (typeof navigator !== 'undefined' && !navigator.onLine) { playSound('wrong'); notifyNetworkOffline(); setToast(OFFLINE_INTERNET_REQUIRED_MESSAGE); return; } playSound('select'); setMusicStudioTab('repeat'); setShowMusicStudioModal(true); }}
+                              onClick={() => { if (!isAppOnlineNow()) { playSound('wrong'); notifyNetworkOffline(); setToast(OFFLINE_INTERNET_REQUIRED_MESSAGE); return; } playSound('select'); setMusicStudioTab('repeat'); setShowMusicStudioModal(true); }}
                               className="bg-gray-800 border-2 border-b-6 border-pink-600 p-5 rounded-3xl cursor-pointer hover:scale-[1.02] active:scale-95 transition-all flex items-center space-x-4 shadow-xl group"
                           >
                               <div className="w-14 h-14 rounded-2xl bg-amber-600 flex items-center justify-center text-2xl text-white shadow-md group-hover:scale-110 transition-transform shrink-0">
@@ -10968,6 +12721,7 @@ const getTodayChallenge = () => {
                                               playSound('click');
                                               setMathDifficulty(level);
                                               localStorage.setItem('duo_math_difficulty_6601', level);
+                                              setUser(u => ({ ...u, difficultyLevel: level }));
                                               setToast(
                                                   user.language === 'ru'
                                                       ? `Сложность математики: ${meta.label}`
@@ -11132,12 +12886,108 @@ const getTodayChallenge = () => {
               ) : currentCourse.id === 'coding' ? (
                   <ProgrammingCourseHub
                     language={user.language}
-                    difficultyLevel={user.difficultyLevel === 'easy' ? 'easy' : 'hard'}
-                    onChangeDifficulty={(level) => setUser((u) => ({ ...u, difficultyLevel: level }))}
+                    difficultyLevel={user.difficultyLevel === 'easy' ? 'easy' : user.difficultyLevel === 'medium' ? 'medium' : 'hard'}
+                    onChangeDifficulty={(level) => {
+                      setUser((u) => ({ ...u, difficultyLevel: level }));
+                      setMathDifficulty(level);
+                      try { localStorage.setItem('duo_math_difficulty_6601', level); } catch {}
+                    }}
                     onStartLesson={(topic) => { void startTraining('translation', topic); }}
                     playSound={playSound}
                     setToast={setToast}
                   />
+              ) : currentCourse.id === 'art' ? (
+                  <div className="w-full max-w-md flex flex-col items-center px-4 relative space-y-4">
+                    {/* ART & CALLIGRAPHY BANNER */}
+                    <div className="bg-gradient-to-r from-amber-600 via-orange-600 to-rose-600 w-full p-6 rounded-3xl border-b-8 border-amber-900 flex justify-between items-center shadow-2xl">
+                      <div>
+                        <span className="text-[10px] font-black uppercase tracking-widest text-amber-100 bg-black/30 px-2.5 py-0.5 rounded-full">
+                          {lessonUi.artCourseSubtitle}
+                        </span>
+                        <h2 className="text-2xl font-black text-white mt-1.5">{lessonUi.artCourseTitle}</h2>
+                        <p className="text-xs text-amber-100 font-bold mt-0.5">
+                          {user.language === 'ru' ? 'Живая каллиграфия, штрихи кистью, композиция и холст AI' : 'Live calligraphy, brush strokes, composition & AI canvas'}
+                        </p>
+                      </div>
+                      <span className="text-4xl drop-shadow-md">🎨</span>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playSound('select');
+                        setArtInitialTab('lessons');
+                        setScreen(AppScreen.ALPHABET);
+                      }}
+                      className="w-full bg-gray-800 border-2 border-b-6 border-amber-500 p-5 rounded-3xl cursor-pointer hover:scale-[1.02] active:scale-95 transition-all flex items-center space-x-4 shadow-xl group text-left"
+                    >
+                      <div className="w-14 h-14 rounded-2xl bg-amber-500 flex items-center justify-center text-2xl text-black shadow-md group-hover:scale-110 transition-transform shrink-0">
+                        🖌️
+                      </div>
+                      <div className="flex-1">
+                        <h3 className="text-lg font-black text-white">{user.language === 'ru' ? 'Интерактивные уроки каллиграфии' : 'Interactive Calligraphy Lessons'}</h3>
+                        <p className="text-xs text-gray-400">{user.language === 'ru' ? 'Перо, кисть, прописи, наклон письма и точность штриха' : 'Nib pen, brush strokes, slants & stroke precision'}</p>
+                      </div>
+                      <span className="text-amber-400 text-xl font-black">→</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playSound('select');
+                        setArtInitialTab('studio');
+                        setScreen(AppScreen.ALPHABET);
+                      }}
+                      className="w-full bg-gray-800 border-2 border-b-6 border-orange-500 p-5 rounded-3xl cursor-pointer hover:scale-[1.02] active:scale-95 transition-all flex items-center space-x-4 shadow-xl group text-left"
+                    >
+                      <div className="w-14 h-14 rounded-2xl bg-orange-600 flex items-center justify-center text-2xl text-white shadow-md group-hover:scale-110 transition-transform shrink-0">
+                        🎨
+                      </div>
+                      <div className="flex-1">
+                        <h3 className="text-lg font-black text-white">{user.language === 'ru' ? 'Свободный холст ArtWorkout' : 'ArtWorkout Free Canvas'}</h3>
+                        <p className="text-xs text-gray-400">{user.language === 'ru' ? 'Плоское перо, тушь, линер, палитра и сетки' : 'Flat nib, ink brush, liner, palette & guide grids'}</p>
+                      </div>
+                      <span className="text-orange-400 text-xl font-black">→</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => void startTraining('drawing')}
+                      className="w-full bg-gradient-to-r from-amber-600 to-rose-600 hover:brightness-110 border-b-4 border-rose-900 p-4 rounded-2xl text-white font-black text-xs uppercase tracking-wider shadow-xl transition-all cursor-pointer flex items-center justify-center gap-2"
+                    >
+                      <span>✍️</span>
+                      <span>
+                        {user.language === 'ru'
+                          ? `AI-Задание на холсте: Каллиграфия (${user.difficultyLevel === 'easy' ? lessonUi.easy : user.difficultyLevel === 'medium' ? lessonUi.medium : lessonUi.hard})`
+                          : `AI Canvas Calligraphy (${user.difficultyLevel === 'easy' ? lessonUi.easy : user.difficultyLevel === 'medium' ? lessonUi.medium : lessonUi.hard})`}
+                      </span>
+                    </button>
+
+                    <div className="grid grid-cols-2 gap-2.5 w-full">
+                      <button
+                        type="button"
+                        onClick={() => void startTraining('translation', 'AI_PRACTICE:Композиция, перспектива, светотень и теория цвета в живописи и каллиграфии')}
+                        className="p-4 rounded-2xl bg-gray-800/90 hover:bg-gray-750 border-2 border-indigo-500/40 text-left transition-all cursor-pointer"
+                      >
+                        <div className="text-xl mb-1">📖</div>
+                        <div className="font-black text-xs text-white">{user.language === 'ru' ? 'Теория искусства' : 'Art Theory'}</div>
+                        <div className="text-[10px] text-gray-400 font-bold">
+                          {user.difficultyLevel === 'easy' ? lessonUi.easy : user.difficultyLevel === 'medium' ? lessonUi.medium : lessonUi.hard}
+                        </div>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void startTraining('reading')}
+                        className="p-4 rounded-2xl bg-gray-800/90 hover:bg-gray-750 border-2 border-emerald-500/40 text-left transition-all cursor-pointer"
+                      >
+                        <div className="text-xl mb-1">📚</div>
+                        <div className="font-black text-xs text-white">{user.language === 'ru' ? 'Статьи о живописи' : 'Art Reading'}</div>
+                        <div className="text-[10px] text-gray-400 font-bold">
+                          {user.difficultyLevel === 'easy' ? lessonUi.easy : user.difficultyLevel === 'medium' ? lessonUi.medium : lessonUi.hard}
+                        </div>
+                      </button>
+                    </div>
+                  </div>
               ) : (
                   <>
                   {/* NOTIFICATION PROMPT BANNER FOR PC & MOBILE */}
@@ -11155,7 +13005,7 @@ const getTodayChallenge = () => {
                     <StreakSaverCountdown 
                       user={user} 
                       setUser={setUser} 
-                      onStartLesson={() => startTraining('translation')} 
+                      onStartLesson={() => startTraining('translation', isSlavonicCourse ? getSlavonicStageMeta(slavonicStage).lessonTopic : undefined)} 
                       onOpenShop={() => setScreen(AppScreen.SHOP)} 
                       playSound={playSound} 
                       setToast={setToast} 
@@ -11166,12 +13016,123 @@ const getTodayChallenge = () => {
                   <div className={`${currentCourse.themeColor} w-full max-w-md p-8 rounded-[2.5rem] border-b-8 ${currentCourse.themeBorder} mb-6 flex justify-between items-center shadow-2xl transition-transform hover:scale-[1.01]`}>
                       <div>
                           <p className="text-xs font-bold opacity-80 uppercase tracking-widest mb-1">
-                              {user.language === 'ru' ? `Раздел ${langSection} из 8 • Уровень ${langSection <= 2 ? 'A1' : langSection <= 4 ? 'A2' : langSection <= 6 ? 'B1' : 'B2'}` : `Section ${langSection} of 8`}
+                              {isBetaNonLanguageCourse(currentCourse.id)
+                                ? (user.language === 'ru' ? '🧪 Бета Не Язык • Предмет' : '🧪 Beta Non-Language • Subject')
+                                : (user.language === 'ru' ? `Раздел ${langSection} из 8 • Уровень ${langSection <= 2 ? 'A1' : langSection <= 4 ? 'A2' : langSection <= 6 ? 'B1' : 'B2'}` : `Section ${langSection} of 8`)}
                           </p>
                           <h2 className="text-3xl font-bold">{getLocalizedCourseName(currentCourse)}</h2>
+                          {isSlavonicCourse && (
+                            <p className="text-xs font-black text-amber-200 mt-1">
+                              Праславянский • Старославянский (46 букв) • Церковнославянский
+                            </p>
+                          )}
+                          {isBetaNonLanguageCourse(currentCourse.id) && (
+                            <p className="text-xs font-black text-amber-200 mt-1">
+                              🚫 Раздел «Письмо» не доступен • {isBetaNonLanguageLocked() ? '🔒 Доступ 5 декабря 2026 год' : '✅ Открыт 5 декабря 2026 г.'}
+                            </p>
+                          )}
                       </div>
-                      <ActivityIcon className="w-12 h-12 text-white" />
+                      {isBetaNonLanguageCourse(currentCourse.id) ? (
+                        <span className="text-4xl">{getSpecialCourseSymbol(currentCourse.id)}</span>
+                      ) : (
+                        <ActivityIcon className="w-12 h-12 text-white" />
+                      )}
                   </div>
+
+                  {isBetaNonLanguageCourse(currentCourse.id) && (
+                    <div className="w-full max-w-md bg-gradient-to-br from-amber-950/75 via-stone-900/90 to-rose-950/60 border-2 border-amber-500/50 p-4 rounded-3xl mb-6 shadow-xl text-left space-y-2.5">
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <span className="text-xs font-black uppercase tracking-wider text-amber-300">
+                          🧩 Раздел «Бета Не Язык»
+                        </span>
+                        <span className="text-[10px] font-black px-2.5 py-0.5 rounded-full bg-rose-500/20 text-rose-200 border border-rose-500/40">
+                          🚫 Раздел «Письмо» не доступен
+                        </span>
+                      </div>
+                      <p className="text-xs text-gray-200 font-semibold leading-relaxed">
+                        {isBetaNonLanguageLocked()
+                          ? (user.language === 'ru'
+                              ? `🔒 Курс-Бета Не Язык будут доступ 5 декабря 2026 год (осталось дн.: ${getBetaNonLanguageDaysRemaining()}). Раздел «Письмо» в этом курсе не доступен, так как предмет не является языком.`
+                              : `🔒 Beta Non-Language course unlocks on December 5, 2026 (${getBetaNonLanguageDaysRemaining()} days left). Writing/Letters section is permanently unavailable.`)
+                          : (user.language === 'ru'
+                              ? '✅ Курс-Бета Не Язык открыт с 5 декабря 2026 года! Раздел «Письмо» не доступен (в предмете нет алфавита).'
+                              : '✅ Beta Non-Language course unlocked! Writing/Letters section is permanently unavailable.')}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playSound('click');
+                          setLockedModalLang(currentCourse.id);
+                          setShowLanguageLockModal(true);
+                        }}
+                        className="w-full py-2.5 px-4 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-200 font-black text-xs uppercase tracking-wider transition-all cursor-pointer"
+                      >
+                        📅 {user.language === 'ru' ? 'Подробнее: Бета Не Язык и 5 декабря 2026 год' : 'Details: Beta Non-Language & Dec 5, 2026'}
+                      </button>
+                    </div>
+                  )}
+
+                  {isSlavonicCourse && (
+                    <div className="w-full max-w-md bg-gradient-to-br from-amber-950/60 via-stone-900/90 to-black/80 border-2 border-amber-500/45 p-4 rounded-3xl mb-6 shadow-xl text-left space-y-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-black uppercase tracking-wider text-amber-300">
+                          🕊️ Ступень языка (Бета • cu)
+                        </span>
+                        <span className="text-[10px] font-mono text-amber-200 bg-amber-500/15 border border-amber-500/30 px-2 py-0.5 rounded-full">
+                          {getSlavonicStageMeta(slavonicStage).era}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-3 gap-1.5">
+                        {SLAVONIC_LANGUAGE_STAGES.map((st) => {
+                          const active = slavonicStage === st.id;
+                          return (
+                            <button
+                              key={st.id}
+                              type="button"
+                              onClick={() => {
+                                playSound('select');
+                                setSlavonicLanguageStage(st.id);
+                                setSlavonicStageState(st.id);
+                                setToast(`Выбрана ступень: ${st.titleRu} (${st.era})`);
+                              }}
+                              className={`p-2 rounded-xl border text-center transition-all cursor-pointer ${
+                                active
+                                  ? 'bg-amber-500 text-black border-amber-300 shadow-lg font-black'
+                                  : 'bg-black/40 hover:bg-amber-500/15 text-gray-200 border-white/15 font-bold'
+                              }`}
+                            >
+                              <div className="text-[11px] truncate">{st.shortTitleRu}</div>
+                              <div className={`text-[9px] font-mono ${active ? 'text-black/80' : 'text-amber-300/80'}`}>{st.era}</div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <div className={`${slavonicFontMode === 'kuhlenbach' ? 'font-kuhlenbach' : 'font-slavonic'} text-lg text-white bg-black/40 border border-white/10 rounded-xl px-3 py-1.5 text-center`}>
+                        {getSlavonicStageMeta(slavonicStage).nativeSample}
+                      </div>
+                      <p className="text-[11px] text-gray-300 leading-snug">
+                        {getSlavonicStageMeta(slavonicStage).descriptionRu}
+                      </p>
+                      <div className="flex flex-wrap items-center gap-1.5 text-[10px] pt-0.5">
+                        <a
+                          href={CHURCH_SLAVONIC_FONT_INFO.wikiChurchSlavonicUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="px-2 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 font-bold"
+                        >
+                          Википедия: Церковнославянский ↗
+                        </a>
+                        <a
+                          href={CHURCH_SLAVONIC_FONT_INFO.wikiOldSlavonicCyrillicUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="px-2 py-1 rounded-lg bg-teal-500/20 hover:bg-teal-500/30 border border-teal-400/40 text-teal-200 font-bold"
+                        >
+                          Старославянская кириллица (46 букв) ↗
+                        </a>
+                      </div>
+                    </div>
+                  )}
 
                   {/* LANGUAGE SECTIONS SELECTOR: РАЗДЕЛ 1-8 */}
                   <div className="w-full max-w-md bg-gray-900/80 border border-gray-800 p-3 rounded-2xl mb-6 shadow-inner">
@@ -11333,7 +13294,7 @@ const getTodayChallenge = () => {
                   )}
 
                   <div className="flex flex-col items-center space-y-12">
-                    <button onClick={() => startTraining('translation')} className="w-28 h-28 rounded-full bg-duo-green border-b-8 border-duo-greenDark active:translate-y-2 active:border-b-0 transition-all flex items-center justify-center shadow-2xl hover:brightness-110 group cursor-pointer"><StarIcon className="w-14 h-14 text-white group-hover:scale-110 transition-transform" /></button>
+                    <button onClick={() => startTraining('translation', isSlavonicCourse ? getSlavonicStageMeta(slavonicStage).lessonTopic : undefined)} className="w-28 h-28 rounded-full bg-duo-green border-b-8 border-duo-greenDark active:translate-y-2 active:border-b-0 transition-all flex items-center justify-center shadow-2xl hover:brightness-110 group cursor-pointer"><StarIcon className="w-14 h-14 text-white group-hover:scale-110 transition-transform" /></button>
                     <div className="w-3 h-12 bg-gray-800 rounded-full"></div>
 
                     {/* DUOWINDO6601RADIO PODCAST LISTENING NODE ON THE PATH */}
@@ -12010,7 +13971,7 @@ const getTodayChallenge = () => {
                 playerColor="w"
                 onBack={() => handleNavigation(AppScreen.CHESS_MATCH)}
                 onNewGame={() => {
-                  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+                  if (!isAppOnlineNow()) {
                     playSound('wrong');
                     notifyNetworkOffline();
                     setToast(OFFLINE_INTERNET_REQUIRED_MESSAGE);
@@ -12036,7 +13997,7 @@ const getTodayChallenge = () => {
                   setScreen(AppScreen.LESSON);
                 }}
                 onPlayAgainstBot={(startFen?: string, startMoves?: string[]) => {
-                  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+                  if (!isAppOnlineNow()) {
                     playSound('wrong');
                     notifyNetworkOffline();
                     setToast(OFFLINE_INTERNET_REQUIRED_MESSAGE);
@@ -13476,7 +15437,7 @@ const getTodayChallenge = () => {
               user.dailyChallengeCompletedDate !== todayStr && 
               dailyChallengeDismissedDate !== todayStr;
             const isActive = screen === item.screen;
-            const isAlphabetRestricted = item.screen === AppScreen.ALPHABET && (isNonLangCourse || isBetaWritingRestricted(currentCourse.id));
+            const isAlphabetRestricted = item.screen === AppScreen.ALPHABET && (isAlphabetBlocked || isBetaWritingRestricted(currentCourse.id));
             return (
               <button 
                 key={item.screen} 
@@ -14086,8 +16047,10 @@ const getTodayChallenge = () => {
           </div>
       )}
 
-      {/* AUTHENTIC DUOLINGO LESSON LOADING SCREEN */}
-      {screen === AppScreen.LESSON && (!currentExercise || lessonLoading) && (
+      {/* AUTHENTIC DUOLINGO LESSON LOADING SCREEN (LOCALIZED FOR ALL 23+ INTERFACE LANGUAGES & ALL 4 COURSE CATEGORIES; RUSSIAN PRESERVED FOR 'ru') */}
+      {screen === AppScreen.LESSON && (!currentExercise || lessonLoading) && (() => {
+        const activeTips = getDuoTipsForLang(user.language);
+        return (
         <div className="fixed inset-0 z-[100] bg-duo-dark flex flex-col p-4 md:p-6 animate-in fade-in duration-300 font-din h-[100dvh] select-none">
           <div className="max-w-3xl mx-auto w-full flex flex-col h-full relative">
             {/* TOP BAR */}
@@ -14095,14 +16058,31 @@ const getTodayChallenge = () => {
               <button 
                 onClick={() => { playSound('click'); setLessonLoading(false); setLoading(false); setScreen(AppScreen.PATH); }} 
                 className="text-gray-500 hover:text-white transition-colors p-1"
-                title={user.language === 'ru' ? 'Прервать загрузку' : 'Cancel'}
+                title={lessonUi.abortLoading}
               >
                 <CloseIcon className="w-8 h-8 md:w-10 md:h-10"/>
               </button>
               <div className="flex-1 mx-4 text-center">
                 <span className="text-xs md:text-sm font-black uppercase tracking-widest text-emerald-400">
-                  {user.language === 'ru' ? 'Подготовка урока...' : 'Preparing lesson...'}
+                  {lessonUi.preparingLesson}
                 </span>
+                <div className="text-[11px] font-bold text-gray-300 flex items-center justify-center gap-1.5 flex-wrap">
+                  <span className="text-amber-400 font-black">
+                    {isBetaNonLanguageCourse(currentCourse.id)
+                      ? lessonUi.catBetaNonLang
+                      : currentCourse.isBeta
+                      ? lessonUi.catBetaLang
+                      : (NON_LANGUAGE_IDS.includes(currentCourse.id) || currentCourse.isNonLanguage)
+                      ? lessonUi.catNonLang
+                      : lessonUi.catLang}
+                  </span>
+                  <span>•</span>
+                  <span>{user.language === 'ru' ? (currentCourse.localName || currentCourse.name) : (getLocalizedCourseName(currentCourse) || currentCourse.name)}</span>
+                  <span>•</span>
+                  <span className={user.difficultyLevel === 'easy' ? 'text-emerald-400 font-black' : user.difficultyLevel === 'medium' ? 'text-amber-400 font-black' : 'text-rose-400 font-black'}>
+                    {user.difficultyLevel === 'easy' ? lessonUi.easyLevel : user.difficultyLevel === 'medium' ? lessonUi.mediumLevel : lessonUi.hardLevel}
+                  </span>
+                </div>
               </div>
               <div className="flex items-center space-x-2 text-yellow-400 font-bold text-xl md:text-2xl">
                 {user.subscription !== 'free' ? <InfiniteEnergyIcon className="w-6 h-6 md:w-8 md:h-8 text-yellow-400"/> : <><LightningIcon className="w-5 h-5 md:w-7 md:h-7" /> <span>{user.energy}</span></>}
@@ -14128,10 +16108,10 @@ const getTodayChallenge = () => {
                 <div className="absolute -top-3 left-1/2 -translate-x-1/2 w-6 h-3 bg-gray-800 border-t-2 border-l-2 border-gray-700 rotate-45" />
                 <p className="text-[11px] md:text-xs uppercase font-black text-amber-400 tracking-wider mb-1.5 flex items-center justify-center space-x-1.5">
                   <span>💡</span>
-                  <span>{user.language === 'ru' ? 'СОВЕТ ОТ DUO' : 'DUO TIP'}</span>
+                  <span>{lessonUi.tipFromDuo}</span>
                 </p>
                 <p className="text-sm md:text-base font-bold text-white leading-relaxed min-h-[3rem] flex items-center justify-center">
-                  {DUO_TIPS[loadingTipIndex % DUO_TIPS.length]}
+                  {activeTips[loadingTipIndex % activeTips.length]}
                 </p>
               </div>
 
@@ -14148,15 +16128,21 @@ const getTodayChallenge = () => {
                 <div className="flex items-center justify-between text-xs font-bold text-gray-400 px-1">
                   <span className="flex items-center space-x-2">
                     <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping inline-block" />
-                    <span>{user.language === 'ru' ? 'Загрузка упражнения...' : 'Loading exercise...'}</span>
+                    <span>{lessonUi.loadingExercise}</span>
                   </span>
                   <span className="text-emerald-400 font-mono font-black">{Math.round(loadingProgress)}%</span>
+                </div>
+                <div className="text-[10px] text-gray-400 font-bold flex items-center justify-center gap-2 pt-1 flex-wrap">
+                  <span className="text-emerald-300">{lessonUi.worksVpnNotice}</span>
+                  <span>•</span>
+                  <span>{lessonUi.onlineModeNotice}</span>
                 </div>
               </div>
             </div>
           </div>
         </div>
-      )}
+        );
+      })()}
 
       {/* LESSON OVERLAY */}
       {screen === AppScreen.LESSON && currentExercise && !lessonLoading && (
@@ -14164,20 +16150,81 @@ const getTodayChallenge = () => {
            <div className="max-w-4xl mx-auto w-full flex flex-col h-full relative">
              <div className="flex items-center justify-between mb-4 flex-shrink-0">
                <button onClick={() => { playSound('click'); setShowQuitModal(true); }} className="text-gray-500 hover:text-white transition-colors" title={user.language === 'ru' ? 'Выйти' : 'Quit'}><CloseIcon className="w-8 h-8 md:w-10 md:h-10"/></button>
-               {currentExercise.type === 'chess' ? (
-                   <div className="flex-1 flex justify-center">
+               {currentExercise.type === 'chess' ? (() => {
+                   const activeChessDiff: 'easy' | 'medium' | 'hard' =
+                     currentExercise.chessData?.difficulty === 'grandmaster'
+                       ? 'hard'
+                       : currentExercise.chessData?.difficulty === 'intermediate'
+                       ? 'medium'
+                       : currentExercise.chessData?.difficulty === 'beginner'
+                       ? 'easy'
+                       : (user.difficultyLevel || 'hard');
+                   const chessXpText = activeChessDiff === 'hard' ? '+35 XP' : activeChessDiff === 'medium' ? '+28 XP' : '+20 XP';
+                   return (
+                   <div className="flex-1 flex justify-center items-center gap-2 flex-wrap">
                        <div className="flex items-center bg-gray-800/80 rounded-full border border-gray-700 overflow-hidden shadow-md">
-                           <div className="flex items-center px-4 md:px-6 py-1.5 border-r border-gray-700 bg-amber-500/10">
-                               <span className="text-amber-400 font-black text-sm md:text-lg mr-2">⚡</span>
-                               <span className="text-amber-400 font-black uppercase tracking-wider text-xs md:text-sm">+30 ОЧКОВ ОПЫТА</span>
+                           <div className="flex items-center px-3 md:px-5 py-1.5 border-r border-gray-700 bg-amber-500/10">
+                               <span className="text-amber-400 font-black text-sm md:text-base mr-1.5">⚡</span>
+                               <span className="text-amber-400 font-black uppercase tracking-wider text-xs md:text-sm">
+                                 {chessXpText}
+                               </span>
                            </div>
-                           <div className="flex items-center px-4 md:px-5 py-1.5">
-                               <span className="text-gray-400 mr-2 text-sm">⏱</span>
+                           <div className="flex items-center px-3 md:px-4 py-1.5">
+                               <span className="text-gray-400 mr-1.5 text-sm">⏱</span>
                                <span className="text-gray-300 font-bold tracking-widest text-xs md:text-sm">20:00</span>
                            </div>
                        </div>
+                       <div
+                         className="inline-flex items-center bg-gray-800/90 border border-gray-700 rounded-xl p-0.5 gap-0.5"
+                         title={`${lessonUi.difficultyHeader} ${lessonUi.easy} / ${lessonUi.medium} / ${lessonUi.hard}`}
+                       >
+                         {(['easy', 'medium', 'hard'] as const).map((lvl) => {
+                           const isActive = activeChessDiff === lvl;
+                           const label = lvl === 'easy' ? `🌱 ${lessonUi.easy}` : lvl === 'medium' ? `⚡ ${lessonUi.medium}` : `🔥 ${lessonUi.hard}`;
+                           const activeCls =
+                             lvl === 'hard'
+                               ? 'bg-red-500/30 text-red-200 border border-red-400/60 shadow-sm'
+                               : lvl === 'medium'
+                               ? 'bg-amber-500/30 text-amber-200 border border-amber-400/60 shadow-sm'
+                               : 'bg-emerald-500/30 text-emerald-200 border border-emerald-400/60 shadow-sm';
+                           return (
+                             <button
+                               key={lvl}
+                               type="button"
+                               onClick={() => {
+                                 if (lvl === activeChessDiff) return;
+                                 playSound('select');
+                                 setUser(u => ({ ...u, difficultyLevel: lvl }));
+                                 setMathDifficulty(lvl);
+                                 try { localStorage.setItem('duo_math_difficulty_6601', lvl); } catch {}
+                                 setCurrentExercise(prev => prev && prev.chessData ? {
+                                   ...prev,
+                                   difficultyLevel: lvl,
+                                   chessData: {
+                                     ...prev.chessData,
+                                     difficulty: lvl === 'hard' ? 'grandmaster' : lvl === 'medium' ? 'intermediate' : 'beginner'
+                                   }
+                                 } : prev);
+                                 setToast(
+                                   lvl === 'hard'
+                                     ? (user.language === 'ru' ? '🔥 Шахматы: Сложный уровень (Гроссмейстер • Stockfish 18 • +35 XP)' : `🔥 ${lessonUi.hard} (+35 XP)`)
+                                     : lvl === 'medium'
+                                     ? (user.language === 'ru' ? '⚡ Шахматы: Средний уровень (Клубный игрок • 1400 Elo • +28 XP)' : `⚡ ${lessonUi.medium} (+28 XP)`)
+                                     : (user.language === 'ru' ? '🌱 Шахматы: Лёгкий уровень (Новичок • 800 Elo • +20 XP)' : `🌱 ${lessonUi.easy} (+20 XP)`)
+                                 );
+                               }}
+                               className={`px-2 md:px-2.5 py-1 rounded-lg text-[10px] md:text-[11px] font-black uppercase tracking-wider transition-all cursor-pointer ${
+                                 isActive ? activeCls : 'text-gray-400 hover:text-white'
+                               }`}
+                             >
+                               {label}
+                             </button>
+                           );
+                         })}
+                       </div>
                    </div>
-               ) : currentExercise.type === 'ishihara' ? (
+                   );
+               })() : currentExercise.type === 'ishihara' ? (
                    <div className="flex-1 text-center font-bold text-gray-400 uppercase tracking-widest text-xs md:text-sm truncate px-2">Ishihara Test</div>
                ) : currentExercise.type !== 'roleplay' ? (
                   <div className="flex-1 mx-3 md:mx-6 h-4 md:h-5 bg-gray-800/90 border border-gray-700/80 rounded-full p-0.5 relative overflow-hidden shadow-inner flex items-center">
@@ -14205,19 +16252,71 @@ const getTodayChallenge = () => {
                )}
                {currentExercise.type !== 'chess' ? (
                    <div className="flex items-center space-x-2">
-                       <span className={`hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] font-black uppercase tracking-wider border ${
-                         (currentExercise.difficultyLevel || user.difficultyLevel || 'hard') === 'hard'
-                           ? 'bg-red-500/20 text-red-300 border-red-500/40'
-                           : (currentExercise.difficultyLevel || user.difficultyLevel || 'hard') === 'medium'
-                           ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
-                           : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
-                       }`}>
-                         {(currentExercise.difficultyLevel || user.difficultyLevel || 'hard') === 'hard'
-                           ? (user.language === 'ru' ? '🔥 Сложный' : '🔥 Hard')
-                           : (currentExercise.difficultyLevel || user.difficultyLevel || 'hard') === 'medium'
-                           ? (user.language === 'ru' ? '⚡ Средний' : '⚡ Medium')
-                           : (user.language === 'ru' ? '🌱 Лёгкий' : '🌱 Easy')}
-                       </span>
+                       {(() => {
+                         const activeDiff: 'easy' | 'medium' | 'hard' =
+                           currentExercise.difficultyLevel === 'easy'
+                             ? 'easy'
+                             : currentExercise.difficultyLevel === 'medium'
+                             ? 'medium'
+                             : currentExercise.difficultyLevel === 'hard'
+                             ? 'hard'
+                             : (user.difficultyLevel || 'hard');
+                         return (
+                           <div
+                             className="inline-flex items-center bg-gray-800/90 border border-gray-700 rounded-xl p-0.5 gap-0.5"
+                             title={`${lessonUi.difficultyHeader} ${lessonUi.easy} / ${lessonUi.medium} / ${lessonUi.hard}`}
+                           >
+                             {(['easy', 'medium', 'hard'] as const).map((lvl) => {
+                               const isActive = activeDiff === lvl;
+                               const icon = lvl === 'easy' ? '🌱' : lvl === 'medium' ? '⚡' : '🔥';
+                               const text = lvl === 'easy' ? lessonUi.easy : lvl === 'medium' ? lessonUi.medium : lessonUi.hard;
+                               const activeCls =
+                                 lvl === 'hard'
+                                   ? 'bg-red-500/30 text-red-200 border border-red-400/60 shadow-sm'
+                                   : lvl === 'medium'
+                                   ? 'bg-amber-500/30 text-amber-200 border border-amber-400/60 shadow-sm'
+                                   : 'bg-emerald-500/30 text-emerald-200 border border-emerald-400/60 shadow-sm';
+                               return (
+                                 <button
+                                   key={lvl}
+                                   type="button"
+                                   onClick={() => {
+                                     if (lvl === activeDiff) return;
+                                     playSound('select');
+                                     setUser(u => ({ ...u, difficultyLevel: lvl }));
+                                     setMathDifficulty(lvl);
+                                     try { localStorage.setItem('duo_math_difficulty_6601', lvl); } catch {}
+                                     setToast(
+                                       lvl === 'hard'
+                                         ? `🔥 ${lessonUi.hard} (+35 XP)`
+                                         : lvl === 'medium'
+                                         ? `⚡ ${lessonUi.medium} (+28 XP)`
+                                         : `🌱 ${lessonUi.easy} (+20 XP)`
+                                     );
+                                     if (currentCourse.id === 'math') {
+                                       void startMathTraining(mathGrade, mathTopic, lvl);
+                                     } else {
+                                       const isNonLang = NON_LANGUAGE_IDS.includes(currentCourse.id) || isBetaNonLanguageCourse(currentCourse.id);
+                                       void startTraining(
+                                         currentExercise.type,
+                                         isNonLang ? `AI_PRACTICE:${currentCourse.localName}` : undefined,
+                                         lvl
+                                       );
+                                     }
+                                   }}
+                                   className={`px-2 py-1 rounded-lg text-[10px] md:text-[11px] font-black uppercase tracking-wider transition-all cursor-pointer flex items-center gap-1 ${
+                                     isActive ? activeCls : 'text-gray-400 hover:text-white'
+                                   }`}
+                                   title={text}
+                                 >
+                                   <span>{icon}</span>
+                                   <span className="hidden md:inline">{text}</span>
+                                 </button>
+                               );
+                             })}
+                           </div>
+                         );
+                       })()}
                        {/* Live AI Partner (Video Call & Roleplays Max) Button during Lesson — hidden for Klingon tlh */}
                        {!isKlingonCourse && (
                          <button
@@ -14227,10 +16326,10 @@ const getTodayChallenge = () => {
                                  setShowLessonAiPartnerModal(true);
                              }}
                              className="flex items-center space-x-1.5 px-3 py-1.5 bg-gradient-to-r from-purple-600 via-indigo-600 to-pink-600 hover:brightness-110 active:scale-95 text-white rounded-2xl font-black text-xs shadow-lg transition-all border border-purple-400/40 cursor-pointer"
-                             title={user.language === 'ru' ? 'AI Партнер: Видеозвонок и Roleplays Max' : 'AI Partner: Video Call & Roleplays Max'}
+                             title={`${lessonUi.aiPartner}: Video Call & Roleplays Max`}
                          >
                              <VideoIcon className="w-4 h-4 text-white animate-pulse" />
-                             <span className="hidden sm:inline">{user.language === 'ru' ? 'AI Партнер' : 'AI Partner'}</span>
+                             <span className="hidden sm:inline">{lessonUi.aiPartner}</span>
                              {user.subscription !== 'max' ? (
                                <span className="bg-slate-900/90 text-amber-300 border border-amber-400/60 text-[9px] px-1.5 py-0.5 rounded-full font-black tracking-wider flex items-center gap-0.5 shadow">
                                  <span>🔒</span>
@@ -14252,18 +16351,172 @@ const getTodayChallenge = () => {
              </div>
 
              {/* Beta Course Writing Restriction Notice during Lesson */}
-             {isBetaWritingRestricted(currentCourse.id) && (
+             {(currentCourse.id === 'cu' || isBetaWritingRestricted(currentCourse.id)) && (
                <div className="w-full mb-3 px-3.5 py-2 bg-gradient-to-r from-amber-950/80 via-stone-900/90 to-purple-950/80 border-2 border-amber-500/60 rounded-2xl text-center flex flex-col sm:flex-row items-center justify-between gap-1.5 shrink-0 shadow-xl animate-in fade-in">
                  <div className="flex items-center space-x-2 text-amber-300 font-black text-xs sm:text-sm">
-                   <span className="text-base">🔒</span>
-                   <span>Бета Курс: {currentCourse.localName || currentCourse.name}</span>
+                   <span className="text-base">
+                     {isBetaNonLanguageCourse(currentCourse.id)
+                       ? '🚫'
+                       : currentCourse.id === 'cu' && isChurchSlavonicLocked()
+                         ? '🔒'
+                         : '✅'}
+                   </span>
+                   <span>{lessonUi.betaCourseLabel} {user.language === 'ru' ? (currentCourse.localName || currentCourse.name) : (getLocalizedCourseName(currentCourse) || currentCourse.name)}</span>
                    <span className="font-mono text-purple-300 bg-purple-900/70 border border-purple-500/40 px-2 py-0.5 rounded-md text-[10px] shrink-0">
                      {getBetaWritingRestrictedInfo(currentCourse.id)?.version || 'Beta'}
                    </span>
                  </div>
                  <div className="text-[11px] text-emerald-200 font-bold">
-                   ✅ 1 ноября 2026 год: Раздел «Письмо» и тренировки во время урока открыты!
+                   {isBetaNonLanguageCourse(currentCourse.id)
+                     ? lessonUi.betaNonLangNotice
+                     : currentCourse.id === 'cu'
+                       ? (isChurchSlavonicLocked()
+                           ? lessonUi.betaCuLockedNotice
+                           : lessonUi.betaCuOpenNotice)
+                       : lessonUi.betaLangOpenNotice}
                  </div>
+               </div>
+             )}
+
+             {isSlavonicCourse && currentExercise.type !== 'chess' && currentExercise.type !== 'ishihara' && (
+               <div className="mb-3 flex flex-wrap items-center justify-between gap-2 bg-stone-900/90 border border-amber-500/40 rounded-2xl px-3.5 py-2 flex-shrink-0">
+                 <div className="flex items-center gap-2 min-w-0 flex-wrap">
+                   <span className="text-base">☦️</span>
+                   <span className={`${slavonicFontMode === 'kuhlenbach' ? 'font-kuhlenbach' : 'font-slavonic'} text-sm md:text-base font-bold text-amber-300 truncate`}>
+                     {getSlavonicStageMeta(slavonicStage).shortTitleRu} • {getSlavonicFontMeta(slavonicFontMode).name}
+                   </span>
+                   <div className="flex items-center gap-1 p-0.5 rounded-xl bg-black/50 border border-amber-500/30">
+                     {SLAVONIC_LANGUAGE_STAGES.map((st) => (
+                       <button
+                         key={st.id}
+                         type="button"
+                         onClick={() => {
+                           playSound('select');
+                           setSlavonicLanguageStage(st.id);
+                           setSlavonicStageState(st.id);
+                           void startTraining(currentExercise.type === 'listening' ? 'listening' : 'translation', st.lessonTopic);
+                         }}
+                         className={`px-2 py-0.5 rounded-lg text-[9px] font-black transition-all cursor-pointer ${
+                           slavonicStage === st.id
+                             ? 'bg-amber-500 text-black shadow'
+                             : 'bg-transparent text-amber-200/80 hover:text-white'
+                         }`}
+                         title={`${st.titleRu} (${st.era})`}
+                       >
+                         {st.shortTitleRu}
+                       </button>
+                     ))}
+                   </div>
+                 </div>
+                 <div className="flex items-center gap-1.5 flex-wrap">
+                   <select
+                     aria-label="Выбрать шрифт OTF для урока"
+                     value={slavonicFontMode}
+                     onChange={(e) => {
+                       const next = e.target.value;
+                       if (isValidSlavonicFontMode(next)) {
+                         playSound('select');
+                         setSlavonicFontMode(next);
+                         setSlavonicFontModeState(next);
+                       }
+                     }}
+                     className="bg-black/70 text-amber-200 border border-amber-500/40 rounded-lg px-2 py-1 text-[10px] font-black outline-none cursor-pointer"
+                   >
+                     {CHURCH_SLAVONIC_FONT_INFO.categories.map((cat) => {
+                       const selectable = cat.fonts.filter((f): f is { id: SlavonicFontMode; name: string; otfFile?: string; description: string } => Boolean(f.id));
+                       if (selectable.length === 0) return null;
+                       return (
+                         <optgroup key={cat.title} label={cat.title}>
+                           {selectable.map((f) => (
+                             <option key={f.id} value={f.id}>
+                               {f.name}
+                             </option>
+                           ))}
+                         </optgroup>
+                       );
+                     })}
+                   </select>
+                   <div className="flex items-center gap-1 p-0.5 rounded-xl bg-black/50 border border-amber-500/30">
+                     <button
+                       type="button"
+                       onClick={() => {
+                         playSound('select');
+                         setSlavonicFontMode('ponomar');
+                         setSlavonicFontModeState('ponomar');
+                       }}
+                       className={`px-2 py-1 rounded-lg text-[10px] font-black transition-all cursor-pointer flex items-center gap-1 ${
+                         slavonicFontMode === 'ponomar'
+                           ? 'bg-amber-500 text-black shadow'
+                           : 'bg-transparent text-amber-200/80 hover:text-white'
+                       }`}
+                       title="Включить шрифт Ponomar-Regular.otf"
+                     >
+                       <span className="font-ponomar text-xs">А҆</span>
+                       <span>Ponomar</span>
+                     </button>
+                     <button
+                       type="button"
+                       onClick={() => {
+                         playSound('select');
+                         setSlavonicFontMode('kuhlenbach');
+                         setSlavonicFontModeState('kuhlenbach');
+                       }}
+                       className={`px-2 py-1 rounded-lg text-[10px] font-black transition-all cursor-pointer flex items-center gap-1 ${
+                         slavonicFontMode === 'kuhlenbach'
+                           ? 'bg-indigo-500 text-white shadow'
+                           : 'bg-transparent text-indigo-200/80 hover:text-white'
+                       }`}
+                       title="Переключить на Гражданский шрифт Петра 1 (Kuhlenbach)"
+                     >
+                       <span className="font-kuhlenbach text-xs">А</span>
+                       <span>Петра 1</span>
+                     </button>
+                   </div>
+                   <a
+                     href={CHURCH_SLAVONIC_FONT_INFO.toolsUrl}
+                     target="_blank"
+                     rel="noopener noreferrer"
+                     className="px-2 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/40 text-amber-200 text-[10px] font-bold"
+                     title="https://sci.ponomar.net/ru/tools.html"
+                   >
+                     Tools ↗
+                   </a>
+                   <a
+                     href={CHURCH_SLAVONIC_FONT_INFO.kuhlenbachPortalUrl}
+                     target="_blank"
+                     rel="noopener noreferrer"
+                     className="px-2 py-1 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/35 border border-indigo-400/40 text-indigo-200 text-[10px] font-bold"
+                     title="https://www.fonts.uprock.ru/fonts/kuhlenbach"
+                   >
+                     Kuhlenbach ↗
+                   </a>
+                   <span className="text-[11px] font-bold text-amber-200/80 font-mono">
+                     {CHURCH_SLAVONIC_FONT_INFO.ttsEndpointLabel}
+                   </span>
+                 </div>
+               </div>
+             )}
+
+             {isCisCourse && currentExercise.type !== 'chess' && currentExercise.type !== 'ishihara' && (
+               <div className="mb-3 flex flex-wrap items-center justify-between gap-2 bg-emerald-950/50 border border-amber-500/40 rounded-2xl px-3.5 py-2 flex-shrink-0">
+                 <div className="flex items-center gap-2 min-w-0">
+                   <span className="text-base">🎙️</span>
+                   <span className="text-xs font-bold text-amber-300 truncate">
+                     {user.language === 'ru' ? 'Курс СНГ' : 'CIS Course'} • SpeechGen API Speech ({resolveSpeechGenCisVoice(currentCourse.id, user.speechGenVoice)})
+                   </span>
+                 </div>
+                 <button
+                   type="button"
+                   onClick={() => {
+                     playSound('click');
+                     const sample = currentExercise.originalSentence || CIS_SPEECHGEN_VOICE_MAP[currentCourse.id]?.nativeSample || 'Привет!';
+                     const cisVoice = resolveSpeechGenCisVoice(currentCourse.id, user.speechGenVoice);
+                     void speakWithSpeechGenApi(sample, currentCourse.id, false, cisVoice, user.speechGenFormat || 'mp3').catch(() => {});
+                   }}
+                   className="px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/50 text-amber-200 text-[10px] font-black uppercase tracking-wider cursor-pointer shrink-0"
+                 >
+                   🔊 SpeechGen
+                 </button>
                </div>
              )}
 
@@ -14271,7 +16524,7 @@ const getTodayChallenge = () => {
                <div className="mb-3 flex flex-wrap items-center justify-between gap-2 bg-stone-900/90 border border-amber-500/40 rounded-2xl px-3.5 py-2 flex-shrink-0">
                  <div className="flex items-center gap-2 min-w-0">
                    <span className="text-base">🐉</span>
-                   <span className="font-valyrian text-sm md:text-base font-bold text-amber-300 truncate">Valyrio • Высокий валирийский шрифт</span>
+                   <span className="font-valyrian text-sm md:text-base font-bold text-amber-300 truncate">{user.language === 'ru' ? 'Valyrio • Высокий валирийский шрифт' : 'Valyrio • High Valyrian Font'}</span>
                  </div>
                  <span className="text-[11px] font-bold text-amber-200/80">
                    Cormorant Garamond / Cinzel • {user.language === 'ru' ? 'Курс язык Бета' : 'Beta Course'}
@@ -14367,7 +16620,7 @@ const getTodayChallenge = () => {
                          <button
                            type="button"
                            onClick={() => {
-                             if (typeof navigator !== 'undefined' && !navigator.onLine) {
+                             if (!isAppOnlineNow()) {
                                playSound('wrong');
                                notifyNetworkOffline();
                                setToast(OFFLINE_INTERNET_REQUIRED_MESSAGE);
@@ -14400,10 +16653,10 @@ const getTodayChallenge = () => {
                              <span className="text-2xl">{chessMode === 'pvp' ? '⚔️' : '🦉'}</span>
                              <div className="text-left">
                                  <div className="text-xs font-black text-white uppercase tracking-wider">
-                                     {chessMode === 'pvp' ? 'Играть с другим Пользователем' : chessMode === 'study' ? 'Режим урока' : chessMode === 'tutorial' ? 'Обучение' : 'Играть с DuoWindo6601'}
+                                     {chessMode === 'pvp' ? lessonUi.chessPvpTitle : chessMode === 'study' ? lessonUi.chessStudyTitle : chessMode === 'tutorial' ? lessonUi.chessTutorialTitle : lessonUi.chessBotTitle}
                                  </div>
                                  <div className="text-[10px] text-gray-400 font-bold">
-                                     {chessMode === 'pvp' ? `Против: ${chessOpponent.name} (${chessOpponent.elo} ELO)` : 'DuoWindo6601 Grandmaster (1500 ELO)'}
+                                     {chessMode === 'pvp' ? `${lessonUi.chessVsLabel} ${chessOpponent.name} (${chessOpponent.elo} ELO)` : 'DuoWindo6601 Grandmaster (1500 ELO)'}
                                  </div>
                              </div>
                          </div>
@@ -14422,7 +16675,7 @@ const getTodayChallenge = () => {
                                  title={user.language === 'ru' ? '⚡ Авто-Переводчик нотации и терминов шахмат' : '⚡ Chess Auto-Translator'}
                              >
                                  <span>⚡</span>
-                                 <span className="hidden sm:inline">Переводчик</span>
+                                 <span className="hidden sm:inline">{lessonUi.chessTranslatorBtn}</span>
                              </button>
                              <button
                                  type="button"
@@ -14455,12 +16708,12 @@ const getTodayChallenge = () => {
                                      {chessMode === 'pvp' ? chessOpponent.name : 'DuoWindo6601'}
                                  </span>
                                  <span className="text-[10px] text-gray-400 font-bold">
-                                     {chessTurn === 'w' ? 'Ход: Белые ⚪' : 'Ход: Черные ⚫'}
+                                     {chessTurn === 'w' ? lessonUi.chessWhiteTurn : lessonUi.chessBlackTurn}
                                  </span>
                              </div>
                              <p className="text-white font-bold text-xs leading-tight">
                                {chessMode === 'pvp'
-                                 ? (chessTurn === 'w' ? 'Ваш ход! Сделайте ход фигурой.' : `${chessOpponent.name} обдумывает ответный ход...`)
+                                 ? (chessTurn === 'w' ? lessonUi.chessYourTurnPrompt : `${chessOpponent.name} ${lessonUi.chessThinkingPrompt}`)
                                  : chessMode === 'study' 
                                  ? (user.language === 'ru' ? 'Режим урока (без бота). Отрабатывайте ходы!' : 'Lesson mode (no bot). Practice your moves!') 
                                  : chessMode === 'tutorial' 
@@ -14571,7 +16824,7 @@ const getTodayChallenge = () => {
                          <div className="flex items-center justify-between mb-1.5 px-1">
                              <div className="flex items-center space-x-1.5 text-xs font-bold text-gray-300 uppercase tracking-wider">
                                  <span>📜</span>
-                                 <span>История ходов</span>
+                                 <span>{lessonUi.chessMoveHistory}</span>
                              </div>
                              <div className="flex items-center space-x-2">
                                  <button
@@ -14585,14 +16838,14 @@ const getTodayChallenge = () => {
                                      <span>{user.language === "ru" ? "Анализ" : "Analyze"}</span>
                                  </button>
                                  <span className="text-[10px] text-gray-400 font-mono">
-                                     {chessHistory.length} {chessHistory.length === 1 ? 'ход' : chessHistory.length > 1 && chessHistory.length < 5 ? 'хода' : 'ходов'}
+                                     {chessHistory.length} {user.language === 'ru' ? (chessHistory.length === 1 ? 'ход' : chessHistory.length > 1 && chessHistory.length < 5 ? 'хода' : 'ходов') : lessonUi.chessMovesSuffix}
                                  </span>
                              </div>
                          </div>
                          <div className="max-h-24 overflow-y-auto pr-1 space-y-1 scrollbar-thin scrollbar-thumb-gray-700 scrollbar-track-transparent">
                              {getFormattedMoveHistory().length === 0 ? (
                                  <div className="text-[11px] text-gray-500 italic text-center py-2">
-                                     Ходов пока не сделано (e2-e4)
+                                     {lessonUi.chessNoMoves}
                                  </div>
                              ) : (
                                  <div className="grid grid-cols-2 gap-1.5">
@@ -14628,7 +16881,7 @@ const getTodayChallenge = () => {
                     canvasRef={canvasRef}
                     character={currentExercise.drawingData.character}
                     instruction={currentExercise.drawingData.instruction}
-                    onSpeak={() => speakText(currentExercise.drawingData!.character, currentCourse.id, false, user.preferredVoice, user.voiceProvider)}
+                    onSpeak={() => speakText(currentExercise.drawingData!.character, (NON_LANGUAGE_IDS.includes(currentCourse.id) || isBetaNonLanguageCourse(currentCourse.id)) ? (user.language || 'ru') : currentCourse.id, false, user.preferredVoice, user.voiceProvider)}
                     showTrace={showTrace}
                     setShowTrace={setShowTrace}
                  />
@@ -14653,7 +16906,7 @@ const getTodayChallenge = () => {
                     
                     {currentExercise.readingData.mode === 'write' ? (
                         <div className="w-full max-w-2xl">
-                            <p className={`text-base md:text-lg leading-relaxed whitespace-pre-line mb-4 text-gray-200 ${isKlingonCourse && showKlingonFont ? 'font-klingon not-italic text-white' : isHighValyrianCourse ? 'font-valyrian not-italic text-xl text-white' : ''}`} dir="auto">{currentExercise.readingData.text}</p>
+                            <p className={`text-base md:text-lg leading-relaxed whitespace-pre-line mb-4 text-gray-200 ${isKlingonCourse && showKlingonFont ? 'font-klingon not-italic text-white' : isHighValyrianCourse ? 'font-valyrian not-italic text-xl text-white' : isSlavonicCourse ? 'font-slavonic not-italic text-xl text-white' : ''}`} dir="auto">{currentExercise.readingData.text}</p>
                             {isKlingonCourse && showKlingonPIqaD && (
                               <p className="font-piqad text-base text-purple-300 whitespace-pre-line mb-3" dir="auto">{tlhToPIqaD(currentExercise.readingData.text)}</p>
                             )}
@@ -14662,13 +16915,13 @@ const getTodayChallenge = () => {
                                 value={readingInput}
                                 onChange={(e) => setReadingInput(e.target.value)}
                                 className="w-full h-52 bg-duo-card border-2 border-gray-700 rounded-2xl p-4 text-white focus:border-duo-blue focus:outline-none resize-y placeholder-gray-600 font-bold"
-                                placeholder="Write your detailed answer here..."
+                                placeholder={lessonUi.writeAnswerPlaceholder}
                                 disabled={feedback.status !== 'idle'}
                                 dir="auto"
                             />
                         </div>
                     ) : (
-                        <div className={`w-full max-w-2xl text-lg md:text-xl leading-relaxed text-left whitespace-pre-line font-bold text-gray-200 ${isKlingonCourse && showKlingonFont ? 'font-klingon text-white' : isHighValyrianCourse ? 'font-valyrian text-2xl text-white' : ''}`} dir="auto">
+                        <div className={`w-full max-w-2xl text-lg md:text-xl leading-relaxed text-left whitespace-pre-line font-bold text-gray-200 ${isKlingonCourse && showKlingonFont ? 'font-klingon text-white' : isHighValyrianCourse ? 'font-valyrian text-2xl text-white' : isSlavonicCourse ? 'font-slavonic text-2xl text-white' : ''}`} dir="auto">
                             {currentExercise.readingData.text.split("___").map((part, i, arr) => (
                                 <React.Fragment key={i}>
                                     <span>{part}</span>
@@ -14700,7 +16953,7 @@ const getTodayChallenge = () => {
                                             setSelectedWordIds([...selectedWordIds, token.id]);
                                         }
                                     }}
-                                    className={`p-3 px-6 rounded-xl border-b-4 font-bold text-lg transition-all ${showKlingonFont && isKlingonTextOrToken(token.text) ? 'font-klingon' : isHighValyrianTextOrToken(token.text) ? 'font-valyrian text-xl' : ''} ${selectedWordIds.includes(token.id) ? 'opacity-0 pointer-events-none scale-90' : 'bg-duo-card border-gray-700 hover:border-duo-blue hover:text-duo-blue active:translate-y-1 active:border-b-0'}`}
+                                    className={`p-3 px-6 rounded-xl border-b-4 font-bold text-lg transition-all ${showKlingonFont && isKlingonTextOrToken(token.text) ? 'font-klingon' : isHighValyrianTextOrToken(token.text) ? 'font-valyrian text-xl' : isSlavonicTextOrToken(token.text) ? 'font-slavonic text-xl' : ''} ${selectedWordIds.includes(token.id) ? 'opacity-0 pointer-events-none scale-90' : 'bg-duo-card border-gray-700 hover:border-duo-blue hover:text-duo-blue active:translate-y-1 active:border-b-0'}`}
                                     dir="auto"
                                 >
                                     <span>{token.text}</span>
@@ -14721,20 +16974,20 @@ const getTodayChallenge = () => {
              currentExercise.type === 'illusion' && currentExercise.illusionData ? (
                  <div className="flex-1 flex flex-col items-center justify-center min-h-0">
                     <h2 className="text-2xl md:text-3xl font-black mb-2 md:mb-3 text-center tracking-tight bg-gradient-to-r from-indigo-300 via-purple-300 to-pink-300 bg-clip-text text-transparent">
-                      {user.language === 'ru' ? 'Звуковая Иллюзия: Что реально, а что нет?' : 'Sound Illusion: What is real and what is not?'}
+                      {lessonUi.soundIllusion}
                     </h2>
                     <p className="text-sm md:text-base text-gray-300 font-bold mb-6 md:mb-10 text-center">
-                      {user.language === 'ru' ? 'Какое слово было произнесено?' : 'Which word was spoken?'}
+                      {lessonUi.soundIllusionSub}
                     </p>
-                    <button onClick={() => speakText(currentExercise.illusionData!.soundText, currentCourse.id, false, user.preferredVoice, user.voiceProvider)} className="w-32 h-32 md:w-48 md:h-48 rounded-[2rem] md:rounded-[3rem] bg-indigo-600 border-b-8 border-indigo-800 shadow-2xl flex items-center justify-center mb-10 md:mb-16 hover:brightness-110 active:translate-y-2 active:border-b-0 transition-all group"><VolumeIcon className="w-16 h-16 md:w-24 md:h-24 text-white group-hover:scale-110 transition-transform" /></button>
+                    <button onClick={() => speakText(currentExercise.illusionData!.soundText, (NON_LANGUAGE_IDS.includes(currentCourse.id) || isBetaNonLanguageCourse(currentCourse.id)) ? (user.language || 'ru') : currentCourse.id, false, user.preferredVoice, user.voiceProvider)} className="w-32 h-32 md:w-48 md:h-48 rounded-[2rem] md:rounded-[3rem] bg-indigo-600 border-b-8 border-indigo-800 shadow-2xl flex items-center justify-center mb-10 md:mb-16 hover:brightness-110 active:translate-y-2 active:border-b-0 transition-all group"><VolumeIcon className="w-16 h-16 md:w-24 md:h-24 text-white group-hover:scale-110 transition-transform" /></button>
                     <div className="grid grid-cols-2 gap-4 md:gap-6 w-full max-w-lg px-4">
-                        <button disabled={feedback.status !== 'idle'} onClick={() => checkIllusionAnswer('A')} className={`bg-duo-card border-2 border-b-4 border-gray-700 p-4 md:p-8 rounded-3xl font-bold text-xl md:text-2xl hover:bg-gray-700 active:border-b-0 active:translate-y-1 transition-all ${isKlingonCourse && showKlingonFont ? 'font-klingon' : isHighValyrianCourse ? 'font-valyrian text-2xl md:text-3xl' : ''}`}>
+                        <button disabled={feedback.status !== 'idle'} onClick={() => checkIllusionAnswer('A')} className={`bg-duo-card border-2 border-b-4 border-gray-700 p-4 md:p-8 rounded-3xl font-bold text-xl md:text-2xl hover:bg-gray-700 active:border-b-0 active:translate-y-1 transition-all ${isKlingonCourse && showKlingonFont ? 'font-klingon' : isHighValyrianCourse ? 'font-valyrian text-2xl md:text-3xl' : isSlavonicCourse ? 'font-slavonic text-2xl md:text-3xl' : ''}`}>
                           <span>{currentExercise.illusionData.optionA}</span>
                           {isKlingonCourse && showKlingonPIqaD && (
                             <span className="font-piqad text-sm text-purple-300 block mt-1">{tlhToPIqaD(currentExercise.illusionData.optionA)}</span>
                           )}
                         </button>
-                        <button disabled={feedback.status !== 'idle'} onClick={() => checkIllusionAnswer('B')} className={`bg-duo-card border-2 border-b-4 border-gray-700 p-4 md:p-8 rounded-3xl font-bold text-xl md:text-2xl hover:bg-gray-700 active:border-b-0 active:translate-y-1 transition-all ${isKlingonCourse && showKlingonFont ? 'font-klingon' : isHighValyrianCourse ? 'font-valyrian text-2xl md:text-3xl' : ''}`}>
+                        <button disabled={feedback.status !== 'idle'} onClick={() => checkIllusionAnswer('B')} className={`bg-duo-card border-2 border-b-4 border-gray-700 p-4 md:p-8 rounded-3xl font-bold text-xl md:text-2xl hover:bg-gray-700 active:border-b-0 active:translate-y-1 transition-all ${isKlingonCourse && showKlingonFont ? 'font-klingon' : isHighValyrianCourse ? 'font-valyrian text-2xl md:text-3xl' : isSlavonicCourse ? 'font-slavonic text-2xl md:text-3xl' : ''}`}>
                           <span>{currentExercise.illusionData.optionB}</span>
                           {isKlingonCourse && showKlingonPIqaD && (
                             <span className="font-piqad text-sm text-purple-300 block mt-1">{tlhToPIqaD(currentExercise.illusionData.optionB)}</span>
@@ -14752,8 +17005,8 @@ const getTodayChallenge = () => {
                                    <VideoIcon className="w-5 h-5 text-white animate-pulse" />
                                </div>
                                <div>
-                                   <h4 className="text-white text-xs md:text-sm font-black">Переключиться на видеозвонок?</h4>
-                                   <p className="text-[11px] text-purple-200">Живой разговор с AI партнером DuoWindo6601</p>
+                                   <h4 className="text-white text-xs md:text-sm font-black">{lessonUi.switchVideoCall}</h4>
+                                   <p className="text-[11px] text-purple-200">{lessonUi.liveAiPartnerSub}</p>
                                </div>
                            </div>
                            <div className="flex items-center space-x-2">
@@ -14767,14 +17020,14 @@ const getTodayChallenge = () => {
                                        }}
                                        className="px-3 py-2 bg-gray-800 hover:bg-gray-700 text-gray-200 font-bold text-xs uppercase tracking-wider rounded-xl transition-all border border-gray-600 cursor-pointer"
                                    >
-                                       <span>К уроку</span>
+                                       <span>{lessonUi.backToLesson}</span>
                                    </button>
                                )}
                                <button 
-                                   onClick={() => startVideoCall(currentCourse.localName || "Ролевой диалог", true)}
+                                   onClick={() => startVideoCall((user.language === 'ru' ? currentCourse.localName : getLocalizedCourseName(currentCourse)) || "Roleplay", true)}
                                    className="px-3.5 py-2 bg-purple-600 hover:bg-purple-500 text-white font-black text-xs uppercase tracking-wider rounded-xl transition-all shadow-md flex items-center space-x-1 cursor-pointer"
                                >
-                                   <span>Начать звонок</span>
+                                   <span>{lessonUi.startCall}</span>
                                </button>
                            </div>
                        </div>
@@ -14799,7 +17052,7 @@ const getTodayChallenge = () => {
                                <div key={`${i}-${msg.role}`} className={`flex ${isUser ? 'justify-end' : 'justify-start'} animate-in slide-in-from-bottom-2`}>
                                    {!isUser && (
                                      <div 
-                                       onClick={() => speakText(msg.text, currentCourse.id, false, user.preferredVoice, user.voiceProvider)} 
+                                       onClick={() => speakText(msg.text, (NON_LANGUAGE_IDS.includes(currentCourse.id) || isBetaNonLanguageCourse(currentCourse.id)) ? (user.language || 'ru') : currentCourse.id, false, user.preferredVoice, user.voiceProvider)} 
                                        className="w-8 h-8 md:w-10 md:h-10 rounded-full bg-duo-blue flex-shrink-0 mr-3 flex items-center justify-center cursor-pointer hover:scale-110 transition-transform"
                                      >
                                        <VolumeIcon className="w-4 h-4 md:w-5 md:h-5 text-white" />
@@ -14807,7 +17060,7 @@ const getTodayChallenge = () => {
                                    )}
                                    <div className="max-w-[85%] flex flex-col">
                                      <div 
-                                       className={`p-3 md:p-4 rounded-2xl text-sm md:text-lg font-bold whitespace-pre-line ${isAr ? 'font-arabic text-right' : isKlingonCourse && isKlingonTextOrToken(textFormatted) ? 'font-klingon' : isHighValyrianCourse ? 'font-valyrian text-base md:text-xl' : ''} ${isUser ? 'bg-duo-blue text-white rounded-br-none' : 'bg-gray-800 text-white rounded-bl-none border-2 border-gray-700'}`}
+                                       className={`p-3 md:p-4 rounded-2xl text-sm md:text-lg font-bold whitespace-pre-line ${isAr ? 'font-arabic text-right' : isKlingonCourse && isKlingonTextOrToken(textFormatted) ? 'font-klingon' : isHighValyrianCourse ? 'font-valyrian text-base md:text-xl' : isSlavonicCourse ? 'font-slavonic text-base md:text-xl' : ''} ${isUser ? 'bg-duo-blue text-white rounded-br-none' : 'bg-gray-800 text-white rounded-bl-none border-2 border-gray-700'}`}
                                        dir="auto"
                                      >
                                        {shouldAnimateModel ? (
@@ -14852,7 +17105,7 @@ const getTodayChallenge = () => {
                                    </div>
                                    {isUser && (
                                      <div 
-                                       onClick={() => speakText(msg.text, currentCourse.id, false, user.preferredVoice, user.voiceProvider)} 
+                                       onClick={() => speakText(msg.text, (NON_LANGUAGE_IDS.includes(currentCourse.id) || isBetaNonLanguageCourse(currentCourse.id)) ? (user.language || 'ru') : currentCourse.id, false, user.preferredVoice, user.voiceProvider)} 
                                        className="w-8 h-8 md:w-10 md:h-10 rounded-full bg-purple-600 flex-shrink-0 ml-3 flex items-center justify-center cursor-pointer hover:scale-110 transition-transform"
                                      >
                                        <VolumeIcon className="w-4 h-4 md:w-5 md:h-5 text-white" />
@@ -14891,7 +17144,7 @@ const getTodayChallenge = () => {
                               type="button"
                               onClick={toggleRecording} 
                               className={`w-11 h-11 md:w-13 md:h-13 rounded-2xl flex-shrink-0 flex items-center justify-center transition-all shadow-lg border-2 ${isRecording ? 'bg-red-500 border-red-400 scale-105 animate-pulse' : 'bg-gray-800 border-gray-700 hover:bg-gray-700 text-duo-blue'}`}
-                              title={isRecording ? "Слушаю..." : "Голосовой ввод"}
+                              title={isRecording ? lessonUi.listeningStatus : lessonUi.voiceInputTitle}
                             >
                               <MicIcon className="w-5 h-5 md:w-6 md:h-6 text-white" />
                             </button>
@@ -14932,21 +17185,21 @@ const getTodayChallenge = () => {
                  >
                    <h2 className="text-2xl md:text-3xl font-black mb-6 md:mb-10 text-center sm:text-left tracking-tight px-2">
                      {currentExercise.type === 'listening' || (isKlingonCourse && currentExercise.type === 'speech')
-                       ? (user.language === 'ru' ? 'Аудио: Что вы услышали?' : 'Audio: What did you hear?') 
-                       : currentExercise.type === 'speech' ? t('speakForDuo') : t('readPractice')}
+                       ? lessonUi.whatHeard 
+                       : currentExercise.type === 'speech' ? lessonUi.speakForDuo : lessonUi.readPractice}
                    </h2>
                    <div className="flex flex-col md:flex-row items-center space-y-6 md:space-y-0 md:space-x-12 mb-8 md:mb-12">
                      <div className="relative flex flex-col items-center flex-shrink-0">
                         <Mascot emotion={feedback.status === 'wrong' ? 'confused' : (feedback.status === 'correct' ? 'dance' : 'neutral')} className="w-32 h-32 md:w-48 md:h-48" variant={currentCourse.mascotVariant} />
-                        {currentExercise.type === 'speech' && !isKlingonCourse && <button onClick={() => speakText(currentExercise.originalSentence, currentCourse.id, false, user.preferredVoice, user.voiceProvider)} className="md:hidden mt-4 bg-duo-card border-2 border-gray-700 p-3 px-4 rounded-2xl shadow-xl flex items-center space-x-2 active:scale-95 transition-transform"><VolumeIcon className="w-6 h-6 text-duo-blue" /><span className="font-bold text-lg">{currentExercise.originalSentence}</span></button>}
-                        {currentExercise.type === 'speech' && !isKlingonCourse && <button onClick={() => speakText(currentExercise.originalSentence, currentCourse.id, false, user.preferredVoice, user.voiceProvider)} className="hidden md:flex absolute -top-4 -right-48 w-max max-w-xs bg-duo-card border-2 border-gray-700 p-4 rounded-2xl shadow-2xl animate-in zoom-in items-center space-x-3 hover:bg-gray-800 transition-colors active:scale-95"><VolumeIcon className="w-6 h-6 text-duo-blue" /><span className="font-bold text-lg border-b-2 border-dashed border-gray-500">{currentExercise.originalSentence}</span></button>}
+                        {currentExercise.type === 'speech' && !isKlingonCourse && <button onClick={() => speakText(currentExercise.originalSentence, (NON_LANGUAGE_IDS.includes(currentCourse.id) || isBetaNonLanguageCourse(currentCourse.id)) ? (user.language || 'ru') : currentCourse.id, false, user.preferredVoice, user.voiceProvider)} className="md:hidden mt-4 bg-duo-card border-2 border-gray-700 p-3 px-4 rounded-2xl shadow-xl flex items-center space-x-2 active:scale-95 transition-transform"><VolumeIcon className="w-6 h-6 text-duo-blue" /><span className="font-bold text-lg">{currentExercise.originalSentence}</span></button>}
+                        {currentExercise.type === 'speech' && !isKlingonCourse && <button onClick={() => speakText(currentExercise.originalSentence, (NON_LANGUAGE_IDS.includes(currentCourse.id) || isBetaNonLanguageCourse(currentCourse.id)) ? (user.language || 'ru') : currentCourse.id, false, user.preferredVoice, user.voiceProvider)} className="hidden md:flex absolute -top-4 -right-48 w-max max-w-xs bg-duo-card border-2 border-gray-700 p-4 rounded-2xl shadow-2xl animate-in zoom-in items-center space-x-3 hover:bg-gray-800 transition-colors active:scale-95"><VolumeIcon className="w-6 h-6 text-duo-blue" /><span className="font-bold text-lg border-b-2 border-dashed border-gray-500">{currentExercise.originalSentence}</span></button>}
                      </div>
                      <div className="flex-1 w-full px-2">
                         {currentExercise.type === 'listening' || (isKlingonCourse && currentExercise.type === 'speech') ? (
                           <div className="flex flex-col gap-3 max-w-sm mx-auto md:mx-0">
                             <div className="flex items-center space-x-0 border-2 border-gray-700 rounded-[2rem] md:rounded-[2.5rem] overflow-hidden shadow-2xl">
-                              <button onClick={() => speakText(currentExercise.originalSentence, currentCourse.id, false, user.preferredVoice, user.voiceProvider)} className="flex-1 bg-duo-card p-6 md:p-12 hover:bg-white/5 transition-colors border-r border-gray-700"><VolumeIcon className="w-12 h-12 md:w-20 md:h-20 text-duo-blue mx-auto" /></button>
-                              <button onClick={() => speakText(currentExercise.originalSentence, currentCourse.id, true, user.preferredVoice, user.voiceProvider)} className="flex-1 bg-duo-card p-6 md:p-12 hover:bg-white/5 transition-colors"><TurtleIcon className="w-8 h-8 md:w-16 md:h-16 text-duo-blue mx-auto" /></button>
+                              <button onClick={() => speakText(currentExercise.originalSentence, (NON_LANGUAGE_IDS.includes(currentCourse.id) || isBetaNonLanguageCourse(currentCourse.id)) ? (user.language || 'ru') : currentCourse.id, false, user.preferredVoice, user.voiceProvider)} className="flex-1 bg-duo-card p-6 md:p-12 hover:bg-white/5 transition-colors border-r border-gray-700"><VolumeIcon className="w-12 h-12 md:w-20 md:h-20 text-duo-blue mx-auto" /></button>
+                              <button onClick={() => speakText(currentExercise.originalSentence, (NON_LANGUAGE_IDS.includes(currentCourse.id) || isBetaNonLanguageCourse(currentCourse.id)) ? (user.language || 'ru') : currentCourse.id, true, user.preferredVoice, user.voiceProvider)} className="flex-1 bg-duo-card p-6 md:p-12 hover:bg-white/5 transition-colors"><TurtleIcon className="w-8 h-8 md:w-16 md:h-16 text-duo-blue mx-auto" /></button>
                             </div>
                             {isKlingonCourse && (
                               <div className="flex flex-wrap items-center justify-center md:justify-start gap-2">
@@ -14986,7 +17239,7 @@ const getTodayChallenge = () => {
                                 <button
                                   type="button"
                                   onClick={() => {
-                                    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+                                    if (!isAppOnlineNow()) {
                                       playSound('wrong');
                                       notifyNetworkOffline();
                                       setToast(OFFLINE_INTERNET_REQUIRED_MESSAGE);
@@ -15015,9 +17268,9 @@ const getTodayChallenge = () => {
                             )}
                           </div>
                         ) : currentExercise.type === 'speech' && !isKlingonCourse ? (
-                            <div className="w-full flex justify-center py-2"><button onClick={toggleRecording} className={`w-28 h-28 md:w-36 md:h-36 rounded-[2.5rem] md:rounded-[3rem] flex items-center justify-center transition-all shadow-2xl ${isRecording ? 'bg-red-500 scale-110 animate-pulse' : 'bg-duo-blue hover:brightness-110'}`}><MicIcon className="w-12 h-12 md:w-16 md:h-16 text-white" />{isRecording && <span className="absolute mt-20 md:mt-24 text-xs md:text-sm font-bold animate-bounce">Слушаю...</span>}</button></div>
+                            <div className="w-full flex justify-center py-2"><button onClick={toggleRecording} className={`w-28 h-28 md:w-36 md:h-36 rounded-[2.5rem] md:rounded-[3rem] flex items-center justify-center transition-all shadow-2xl ${isRecording ? 'bg-red-500 scale-110 animate-pulse' : 'bg-duo-blue hover:brightness-110'}`}><MicIcon className="w-12 h-12 md:w-16 md:h-16 text-white" />{isRecording && <span className="absolute mt-20 md:mt-24 text-xs md:text-sm font-bold animate-bounce">{lessonUi.listeningStatus}</span>}</button></div>
                         ) : (
-                          <div className={`bg-duo-card border-2 border-gray-700 rounded-[2rem] md:rounded-[2.5rem] p-6 md:p-10 pb-16 md:pb-10 text-xl md:text-2xl font-bold relative shadow-xl text-center md:text-left break-words whitespace-pre-line ${isArabicText(currentExercise.originalSentence) ? 'font-arabic text-right' : isKlingonCourse && showKlingonFont ? 'font-klingon' : isHighValyrianCourse ? 'font-valyrian text-2xl md:text-4xl' : ''}`} dir="auto">
+                          <div className={`bg-duo-card border-2 border-gray-700 rounded-[2rem] md:rounded-[2.5rem] p-6 md:p-10 pb-16 md:pb-10 text-xl md:text-2xl font-bold relative shadow-xl text-center md:text-left break-words whitespace-pre-line ${isArabicText(currentExercise.originalSentence) ? 'font-arabic text-right' : isKlingonCourse && showKlingonFont ? 'font-klingon' : isHighValyrianCourse ? 'font-valyrian text-2xl md:text-4xl' : isSlavonicCourse ? 'font-slavonic text-2xl md:text-4xl' : ''}`} dir="auto">
                             <div>{formatRTLOverride(currentExercise.originalSentence)}</div>
                             {isKlingonCourse && showKlingonPIqaD && (
                               <div className="font-piqad text-base md:text-xl text-purple-300 mt-2 tracking-wide">
@@ -15025,7 +17278,7 @@ const getTodayChallenge = () => {
                               </div>
                             )}
                             <div className="absolute top-1/2 -left-3 -translate-y-1/2 w-0 h-0 border-t-[10px] border-t-transparent border-r-[15px] border-r-gray-700 border-b-[10px] border-b-transparent hidden md:block"></div>
-                            <div className="absolute bottom-4 right-4 flex space-x-3"><button onClick={() => speakText(currentExercise.originalSentence, currentCourse.id, false, user.preferredVoice, user.voiceProvider)} className="p-2 md:p-3 bg-gray-800 rounded-2xl hover:bg-gray-700 transition-all shadow-md border-b-4 border-black/20 active:border-b-0 active:translate-y-1"><VolumeIcon className="w-5 h-5 md:w-6 md:h-6 text-duo-blue" /></button><button onClick={() => speakText(currentExercise.originalSentence, currentCourse.id, true, user.preferredVoice, user.voiceProvider)} className="p-2 md:p-3 bg-gray-800 rounded-2xl hover:bg-gray-700 transition-all shadow-md border-b-4 border-black/20 active:border-b-0 active:translate-y-1"><TurtleIcon className="w-5 h-5 md:w-6 md:h-6 text-duo-blue" /></button></div>
+                            <div className="absolute bottom-4 right-4 flex space-x-3"><button onClick={() => speakText(currentExercise.originalSentence, (NON_LANGUAGE_IDS.includes(currentCourse.id) || isBetaNonLanguageCourse(currentCourse.id)) ? (user.language || 'ru') : currentCourse.id, false, user.preferredVoice, user.voiceProvider)} className="p-2 md:p-3 bg-gray-800 rounded-2xl hover:bg-gray-700 transition-all shadow-md border-b-4 border-black/20 active:border-b-0 active:translate-y-1"><VolumeIcon className="w-5 h-5 md:w-6 md:h-6 text-duo-blue" /></button><button onClick={() => speakText(currentExercise.originalSentence, (NON_LANGUAGE_IDS.includes(currentCourse.id) || isBetaNonLanguageCourse(currentCourse.id)) ? (user.language || 'ru') : currentCourse.id, true, user.preferredVoice, user.voiceProvider)} className="p-2 md:p-3 bg-gray-800 rounded-2xl hover:bg-gray-700 transition-all shadow-md border-b-4 border-black/20 active:border-b-0 active:translate-y-1"><TurtleIcon className="w-5 h-5 md:w-6 md:h-6 text-duo-blue" /></button></div>
                           </div>
                         )}
                      </div>
@@ -15041,8 +17294,9 @@ const getTodayChallenge = () => {
                             const isKlingonTok = isKlingonTextOrToken(tokText);
                             const isTlhTok = isKlingonCourse && showKlingonFont && isKlingonTok;
                             const isHvTok = isHighValyrianTextOrToken(tokText);
+                            const isCuTok = isSlavonicTextOrToken(tokText);
                             return (
-                              <button key={id} onClick={() => { playSound('click'); setSelectedWordIds(p => p.filter(x => x !== id)); }} className={`bg-duo-card border-2 border-b-4 border-gray-700 p-2 px-4 md:p-4 md:px-8 rounded-xl md:rounded-2xl font-bold text-lg md:text-2xl hover:bg-gray-700 transition-all animate-in slide-in-from-bottom-2 ${isArTok ? 'font-arabic' : isTlhTok ? 'font-klingon' : isHvTok ? 'font-valyrian text-xl md:text-3xl' : ''}`}>
+                              <button key={id} onClick={() => { playSound('click'); setSelectedWordIds(p => p.filter(x => x !== id)); }} className={`bg-duo-card border-2 border-b-4 border-gray-700 p-2 px-4 md:p-4 md:px-8 rounded-xl md:rounded-2xl font-bold text-lg md:text-2xl hover:bg-gray-700 transition-all animate-in slide-in-from-bottom-2 ${isArTok ? 'font-arabic' : isTlhTok ? 'font-klingon' : isHvTok ? 'font-valyrian text-xl md:text-3xl' : isCuTok ? 'font-slavonic text-xl md:text-3xl' : ''}`}>
                                 <span>{formatRTLOverride(tokText)}</span>
                                 {isKlingonCourse && showKlingonPIqaD && isKlingonTok && !isPIqaDText(tokText) && (
                                   <span className="font-piqad text-[11px] text-purple-300 block leading-tight mt-0.5">{tlhToPIqaD(tokText)}</span>
@@ -15057,8 +17311,9 @@ const getTodayChallenge = () => {
                             const isKlingonTok = isKlingonTextOrToken(token.text);
                             const isTlhTok = isKlingonCourse && showKlingonFont && isKlingonTok;
                             const isHvTok = isHighValyrianTextOrToken(token.text);
+                            const isCuTok = isSlavonicTextOrToken(token.text);
                             return (
-                              <button key={token.id} disabled={selectedWordIds.includes(token.id) || feedback.status !== 'idle'} onClick={() => { playSound('click'); setSelectedWordIds(p => [...p, token.id]); }} className={`bg-duo-card border-2 border-b-4 border-gray-700 p-2 px-4 md:p-4 md:px-8 rounded-xl md:rounded-2xl font-bold text-lg md:text-2xl hover:bg-gray-700 transition-all active:scale-95 disabled:opacity-30 disabled:pointer-events-none ${isArTok ? 'font-arabic' : isTlhTok ? 'font-klingon' : isHvTok ? 'font-valyrian text-xl md:text-3xl' : ''}`}>
+                              <button key={token.id} disabled={selectedWordIds.includes(token.id) || feedback.status !== 'idle'} onClick={() => { playSound('click'); setSelectedWordIds(p => [...p, token.id]); }} className={`bg-duo-card border-2 border-b-4 border-gray-700 p-2 px-4 md:p-4 md:px-8 rounded-xl md:rounded-2xl font-bold text-lg md:text-2xl hover:bg-gray-700 transition-all active:scale-95 disabled:opacity-30 disabled:pointer-events-none ${isArTok ? 'font-arabic' : isTlhTok ? 'font-klingon' : isHvTok ? 'font-valyrian text-xl md:text-3xl' : isCuTok ? 'font-slavonic text-xl md:text-3xl' : ''}`}>
                                 <span>{formatRTLOverride(token.text)}</span>
                                 {isKlingonCourse && showKlingonPIqaD && isKlingonTok && !isPIqaDText(token.text) && (
                                   <span className="font-piqad text-[11px] text-purple-300 block leading-tight mt-0.5">{tlhToPIqaD(token.text)}</span>
@@ -15076,7 +17331,7 @@ const getTodayChallenge = () => {
               <div className="mt-auto pt-4 border-t-2 border-gray-800 flex items-center justify-between gap-4 relative z-20 flex-shrink-0">
                 {feedback.status === 'idle' ? (
                   <>
-                    <button onClick={handleSkip} disabled={loading} className="px-4 py-3 md:px-8 md:py-4 rounded-xl md:rounded-2xl font-bold text-gray-400 hover:text-white transition-colors uppercase tracking-wider text-sm md:text-base disabled:opacity-40">{t('t_skip')}</button>
+                    <button onClick={handleSkip} disabled={loading} className="px-4 py-3 md:px-8 md:py-4 rounded-xl md:rounded-2xl font-bold text-gray-400 hover:text-white transition-colors uppercase tracking-wider text-sm md:text-base disabled:opacity-40">{lessonUi.skip}</button>
                     <button 
                       disabled={loading || (selectedWordIds.length === 0 && !(currentExercise.type === 'speech' && !isKlingonCourse) && currentExercise.type !== 'drawing' && !(currentExercise.type === 'ishihara' && ishiharaInput))} 
                       onClick={() => { 
@@ -15095,10 +17350,10 @@ const getTodayChallenge = () => {
                       {loading ? (
                         <span className="flex items-center justify-center space-x-3">
                           <span className="w-5 h-5 md:w-6 md:h-6 border-3 border-white border-t-transparent rounded-full animate-spin inline-block"></span>
-                          <span>{user.language === 'ru' ? 'ПРОВЕРКА...' : 'CHECKING...'}</span>
+                          <span>{lessonUi.checking}</span>
                         </span>
                       ) : (
-                        t('check')
+                        lessonUi.check
                       )}
                     </button>
                   </>
@@ -15113,7 +17368,7 @@ const getTodayChallenge = () => {
                       <div className="flex items-center space-x-4 mb-4 md:mb-0">
                         <span className="text-3xl md:text-5xl">{feedback.status === 'correct' ? '🎉' : '❌'}</span>
                         <div>
-                          <h3 className={`font-black text-xl md:text-2xl ${feedback.status === 'correct' ? 'text-duo-green' : 'text-duo-red'}`}>{feedback.status === 'correct' ? (user.language === 'ru' ? 'Отлично!' : 'Great job!') : (user.language === 'ru' ? 'Решение:' : 'Solution:')}</h3>
+                          <h3 className={`font-black text-xl md:text-2xl ${feedback.status === 'correct' ? 'text-duo-green' : 'text-duo-red'}`}>{feedback.status === 'correct' ? lessonUi.great : lessonUi.solution}</h3>
                           <p className="text-gray-300 font-bold text-sm md:text-lg">{feedback.message}</p>
                         </div>
                       </div>
@@ -15128,10 +17383,7 @@ const getTodayChallenge = () => {
                         >
                           <SparklesIcon className="w-5 h-5 text-amber-400 animate-pulse" />
                           <span className="font-black uppercase tracking-wide text-xs md:text-sm">
-                            {feedback.status === 'correct' 
-                              ? (user.language === 'ru' ? '✨ ОБЪЯСНИТЬ МОЙ ОТВЕТ' : '✨ EXPLAIN MY ANSWER')
-                              : (user.language === 'ru' ? '✨ ОБЪЯСНИТЬ ОШИБКУ' : '✨ EXPLAIN MY MISTAKE')
-                            }
+                            {feedback.status === 'correct' ? lessonUi.explainAnswer : lessonUi.explainMistake}
                           </span>
                           {user.subscription !== 'max' && (
                             <span className="bg-gradient-to-r from-purple-600 to-indigo-600 text-white text-[10px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider shadow-sm flex items-center space-x-1 ml-1">
@@ -15152,16 +17404,32 @@ const getTodayChallenge = () => {
                             <span>{user.language === "ru" ? "АНАЛИЗИРОВАТЬ ПАРТИЮ" : "ANALYZE GAME"}</span>
                           </button>
                         )}
-                        <button onClick={() => handleContinueAfterLesson()} className={`w-full md:w-auto px-10 md:px-16 py-4 md:py-6 rounded-2xl md:rounded-3xl font-black text-white border-b-4 transition-all hover:scale-105 active:translate-y-1 ${feedback.status === 'correct' ? 'bg-duo-green border-duo-greenDark shadow-xl shadow-duo-green/20' : 'bg-duo-red border-red-800'}`}>{t('next')}</button>
+                        <button onClick={() => handleContinueAfterLesson()} className={`w-full md:w-auto px-10 md:px-16 py-4 md:py-6 rounded-2xl md:rounded-3xl font-black text-white border-b-4 transition-all hover:scale-105 active:translate-y-1 ${feedback.status === 'correct' ? 'bg-duo-green border-duo-greenDark shadow-xl shadow-duo-green/20' : 'bg-duo-red border-red-800'}`}>{lessonUi.continueBtn}</button>
                       </div>
                     </div>
 
                     {/* Post-lesson bonus practice modes */}
                     <div className="pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">
                       <span className="text-[11px] font-black uppercase tracking-wider text-gray-300">
-                        {user.language === 'ru' ? 'После окончания урока • Дополнительно:' : 'After lesson completion • Bonus practice:'}
+                        {lessonUi.bonusPractice}
                       </span>
                       <div className="flex flex-wrap items-center gap-2">
+                        {currentCourse.id === 'art' && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              playSound('click');
+                              setFeedback({ status: 'idle', message: '' });
+                              setCurrentExercise(null);
+                              setArtInitialTab('studio');
+                              setScreen(AppScreen.ALPHABET);
+                            }}
+                            className="px-3 py-2 rounded-xl bg-amber-600/30 hover:bg-amber-600/50 border border-amber-400/60 text-amber-200 font-black text-xs transition-all cursor-pointer flex items-center gap-1.5"
+                          >
+                            <span>🎨</span>
+                            <span>{lessonUi.artStudioBtn}</span>
+                          </button>
+                        )}
                         {!isSpecialNonLanguage(currentCourse.id) && (
                           <button
                             type="button"
@@ -15169,7 +17437,7 @@ const getTodayChallenge = () => {
                             className="px-3 py-2 rounded-xl bg-emerald-600/25 hover:bg-emerald-600/40 border border-emerald-500/60 text-emerald-200 font-black text-xs transition-all cursor-pointer flex items-center gap-1.5"
                           >
                             <span>📖</span>
-                            <span>{user.language === 'ru' ? 'Слово (не буква на слово)' : 'Words (Full Words)'}</span>
+                            <span>{lessonUi.wordsBtn}</span>
                           </button>
                         )}
                         <button
@@ -15178,7 +17446,7 @@ const getTodayChallenge = () => {
                           className="px-3 py-2 rounded-xl bg-purple-600/25 hover:bg-purple-600/40 border border-purple-500/60 text-purple-200 font-black text-xs transition-all cursor-pointer flex items-center gap-1.5"
                         >
                           <span>🌀</span>
-                          <span>{user.language === 'ru' ? 'Звуковая Иллюзия: ЧТО РЕАЛЬНО, А ЧТО НЕТ?' : 'Sound Illusion: Real or Not?'}</span>
+                          <span>{lessonUi.soundIllusion}</span>
                         </button>
                         <button
                           type="button"
@@ -15186,7 +17454,7 @@ const getTodayChallenge = () => {
                           className="px-3 py-2 rounded-xl bg-sky-600/25 hover:bg-sky-600/40 border border-sky-500/60 text-sky-200 font-black text-xs transition-all cursor-pointer flex items-center gap-1.5"
                         >
                           <span>🎧</span>
-                          <span>{user.language === 'ru' ? 'Аудио: ЧТО ВЫ УСЛЫШАЛИ?' : 'Audio: What Did You Hear?'}</span>
+                          <span>{lessonUi.audioHeardBtn}</span>
                         </button>
                       </div>
                     </div>
@@ -15203,17 +17471,17 @@ const getTodayChallenge = () => {
           <div className="bg-duo-card border-2 border-gray-700 rounded-3xl p-6 md:p-8 max-w-sm w-full shadow-2xl relative text-center flex flex-col items-center animate-in zoom-in-95">
             <Mascot emotion="sad" className="w-28 h-28 mb-3" variant={currentCourse.mascotVariant || 'default'} />
             <h3 className="text-2xl font-black text-white mb-2">
-              {user.language === 'ru' ? 'Уже уходите?' : 'Quit lesson?'}
+              {lessonUi.quitTitle}
             </h3>
             <p className="text-gray-300 font-bold text-sm mb-6 leading-relaxed">
-              {user.language === 'ru' ? 'Весь накопленный прогресс за этот урок будет потерян!' : 'All your progress in this session will be lost!'}
+              {lessonUi.quitDesc}
             </p>
             <div className="w-full space-y-3">
               <button 
                 onClick={() => { playSound('click'); setShowQuitModal(false); }} 
                 className="w-full py-4 bg-duo-green hover:brightness-110 text-white font-black rounded-2xl border-b-4 border-duo-greenDark active:border-b-0 active:translate-y-1 transition-all uppercase text-sm shadow-lg tracking-wider"
               >
-                {user.language === 'ru' ? 'ОСТАТЬСЯ' : 'KEEP LEARNING'}
+                {lessonUi.keepLearning}
               </button>
               <button 
                 onClick={() => { 
@@ -15227,7 +17495,7 @@ const getTodayChallenge = () => {
                 }} 
                 className="w-full py-3.5 bg-gray-800 hover:bg-gray-700 text-red-400 hover:text-red-300 font-black rounded-2xl border border-gray-700 transition-all uppercase text-xs tracking-wider"
               >
-                {user.language === 'ru' ? 'ВЫЙТИ ИЗ УРОКА' : 'END SESSION'}
+                {lessonUi.endSession}
               </button>
             </div>
           </div>
@@ -15241,7 +17509,7 @@ const getTodayChallenge = () => {
             <button
               onClick={() => { playSound('click'); setShowLessonAiPartnerModal(false); }}
               className="absolute top-4 right-4 p-2 bg-gray-800/80 hover:bg-gray-700 text-gray-400 hover:text-white rounded-xl transition-colors cursor-pointer"
-              title="Закрыть"
+              title={lessonUi.closeLabel}
             >
               <CloseIcon className="w-5 h-5" />
             </button>
@@ -15320,8 +17588,8 @@ const getTodayChallenge = () => {
                       }
                       try {
                         setLessonLoading(true);
-                        const speechLangId = NON_LANGUAGE_IDS.includes(currentCourse.id) ? (user.language === 'ru' ? 'ru' : 'en') : currentCourse.id;
-                        const activeDifficulty: 'easy' | 'hard' = user.difficultyLevel === 'easy' ? 'easy' : 'hard';
+                        const speechLangId = (NON_LANGUAGE_IDS.includes(currentCourse.id) || isBetaNonLanguageCourse(currentCourse.id)) ? (user.language || 'ru') : currentCourse.id;
+                        const activeDifficulty: 'easy' | 'medium' | 'hard' = user.difficultyLevel === 'easy' ? 'easy' : user.difficultyLevel === 'medium' ? 'medium' : 'hard';
                         const ex = await startRoleplay(currentCourse.localName, currentCourse.id, user.language, activeDifficulty);
                         setCurrentExercise(ex);
                         if (ex.roleplayData?.messages[0]) {
@@ -15329,11 +17597,11 @@ const getTodayChallenge = () => {
                         }
                       } catch (e: any) {
                         console.error("Roleplay start error:", e);
-                        const isOfflineErr = (typeof navigator !== 'undefined' && !navigator.onLine) || isNetworkDisconnectError(e) || String(e?.message || '').includes('Нет подключения к интернету');
+                        const isOfflineErr = !isAppOnlineNow() || isNetworkDisconnectError(e) || String(e?.message || '').includes('Нет подключения к интернету');
                         if (isOfflineErr) notifyNetworkOffline();
                         setToast(
                           isOfflineErr
-                            ? '📡 Нет подключения к интернету. Для работы DuoWindo6601 нужен интернет. Включите Wi-Fi или мобильные данные и попробуйте снова'
+                            ? `📡 ${OFFLINE_INTERNET_REQUIRED_MESSAGE}`
                             : (e?.message || (user.language === 'ru' ? '⚠️ Ошибка запуска Roleplay' : '⚠️ Roleplay start error'))
                         );
                       } finally {

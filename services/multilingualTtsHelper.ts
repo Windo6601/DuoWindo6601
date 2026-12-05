@@ -32,16 +32,73 @@ export function normalizeCourseLangCode(rawLang: string): string {
   if (clean === 'rf-chuvash') return 'cv';
   if (clean.startsWith('rf-')) return 'ru';
   if (clean === 'klingon') return 'tlh';
+  if (clean === 'church-slavonic' || clean === 'churchslavonic' || clean === 'chu' || clean === 'slavonic') return 'cu';
   const base = clean.split(/[-_]/)[0];
   if (base === 'nb' || base === 'nn') return 'no';
   if (base === 'mo') return 'ro';
   if (base === 'iw') return 'he';
+  if (base === 'chu') return 'cu';
   return base || 'en';
+}
+
+/**
+ * Normalizes Church Slavonic orthography (yat, fita, izhitsa, ot, omega, yus, uk,
+ * zhelo, titlo abbreviations, and Unicode combining accents/titlos) into clear
+ * Russian-Slavonic phonetics so TTS engines pronounce liturgical words accurately
+ * and never fall back to English.
+ */
+export function normalizeChurchSlavonicForTts(rawText: string): string {
+  if (!rawText) return '';
+  let normalized = rawText
+    .normalize('NFC')
+    // Strip Church Slavonic combining diacritics, titlos, pokrytie, breathing marks
+    .replace(/[\u0300-\u036F\u0483-\u0489\u2DE0-\u2DFF\uA66F-\uA67D\uA69E-\uA69F]/g, '')
+    // Ligatures and archaic letters
+    .replace(/ѿ/g, 'от').replace(/Ѿ/g, 'От')
+    .replace(/ꙋ/g, 'у').replace(/Ꙋ/g, 'У')
+    .replace(/оу/g, 'у').replace(/Оу/g, 'У').replace(/ОУ/g, 'У')
+    .replace(/ѣ/g, 'е').replace(/Ѣ/g, 'Е')
+    .replace(/і/g, 'и').replace(/І/g, 'И')
+    .replace(/ї/g, 'и').replace(/Ї/g, 'И')
+    .replace(/ѳ/g, 'ф').replace(/Ѳ/g, 'Ф')
+    .replace(/ѵ/g, 'и').replace(/Ѵ/g, 'И')
+    .replace(/ѡ/g, 'о').replace(/Ѡ/g, 'О')
+    .replace(/ѽ/g, 'о').replace(/Ѽ/g, 'О')
+    .replace(/ѻ/g, 'о').replace(/Ѻ/g, 'О')
+    .replace(/ѧ/g, 'я').replace(/Ѧ/g, 'Я')
+    .replace(/ѩ/g, 'я').replace(/Ѩ/g, 'Я')
+    .replace(/ѫ/g, 'у').replace(/Ѫ/g, 'У')
+    .replace(/ѭ/g, 'ю').replace(/Ѭ/g, 'Ю')
+    .replace(/ѕ/g, 'з').replace(/Ѕ/g, 'З')
+    .replace(/ѯ/g, 'кс').replace(/Ѯ/g, 'Кс')
+    .replace(/ѱ/g, 'пс').replace(/Ѱ/g, 'Пс')
+    .replace(/ꙗ/g, 'я').replace(/Ꙗ/g, 'Я')
+    .replace(/ѥ/g, 'е').replace(/Ѥ/g, 'Е')
+    .replace(/ъ(?=\s|$|[.,;:!?])/g, '');
+
+  // Common titlo contractions if any remain after diacritic removal
+  normalized = normalized
+    .replace(/\bбг҃а?\b/gi, (m) => (m.endsWith('а') || m.endsWith('А') ? 'Бога' : 'Бог'))
+    .replace(/\bбгъ\b/gi, 'Бог')
+    .replace(/\bгдь\b/gi, 'Господь')
+    .replace(/\bгдс?а\b/gi, 'Господа')
+    .replace(/\bгд[иі]\b/gi, 'Господи')
+    .replace(/\bіис\b/gi, 'Иисус')
+    .replace(/\bхс\b/gi, 'Христос')
+    .replace(/\bст҃?ыи?\b/gi, 'святый')
+    .replace(/\bбц[аы]\b/gi, 'Богородица')
+    .replace(/\bчлвк\b/gi, 'человек')
+    .replace(/\bцрств[оа]?\b/gi, 'царство');
+
+  return normalized.replace(/\s+/g, ' ').trim();
 }
 
 export function resolveGoogleTtsLang(rawLang: string): { tl: string; textTransform?: (s: string) => string } | null {
   const lang = normalizeCourseLangCode(rawLang);
   if (lang === 'tlh') return null;
+  if (lang === 'cu') {
+    return { tl: 'ru', textTransform: normalizeChurchSlavonicForTts };
+  }
   if (GTTS_SUPPORTED_LANGS.has(lang)) {
     return { tl: lang === 'zh' ? 'zh-CN' : lang };
   }
@@ -61,6 +118,14 @@ export function resolvePhoneticTtsTarget(
   const lang = normalizeCourseLangCode(rawLang);
   if (lang === 'tlh') return { lang: 'tlh', text };
   if (lang === 'en') return { lang: 'en', text };
+
+  // Church Slavonic ('cu') -> normalized liturgical Russian phonetics
+  if (lang === 'cu') {
+    const normalizedText = normalizeChurchSlavonicForTts(text) || text;
+    if (supportedSet.has('ru')) return { lang: 'ru', text: normalizedText };
+    if (supportedSet.has('uk')) return { lang: 'uk', text: normalizedText };
+    return { lang: 'ru', text: normalizedText };
+  }
 
   if (supportedSet.has(lang)) {
     return { lang, text };
@@ -188,3 +253,37 @@ export function resolvePhoneticTtsTarget(
 
   return { lang, text };
 }
+
+export const CIS_SPEECHGEN_LANGS = new Set([
+  'ru', 'be', 'uk', 'mo', 'lt', 'lv', 'et', 'ka', 'hy', 'az', 'kk', 'uz', 'tk', 'ky', 'tg',
+]);
+
+export const CIS_SPEECHGEN_VOICE_MAP: Record<string, { voice: string; nativeSample: string; needsPhoneticFallback?: boolean }> = {
+  ru: { voice: 'Nikolai HD', nativeSample: 'Привет! Это тестовая озвучка текста.' },
+  uk: { voice: 'Ostap', nativeSample: 'Привіт! Ласкаво просимо на урок.' },
+  kk: { voice: 'Aigul', nativeSample: 'Сәлем! Қалыңыз қалай?' },
+  uz: { voice: 'Madina', nativeSample: 'Salom! Yaxshimisiz?' },
+  az: { voice: 'Babek', nativeSample: 'Salam! Necəsiniz?' },
+  hy: { voice: 'Anahit', nativeSample: 'Բարև! Ինչպե՞ս եք:' },
+  ka: { voice: 'Giorgi', nativeSample: 'გამარჯობა! როგორ ხართ?' },
+  et: { voice: 'Anu', nativeSample: 'Tere! Kuidas läheb?' },
+  lv: { voice: 'Achernar LV', nativeSample: 'Sveiki! Kā jums klājas?' },
+  lt: { voice: 'Achernar LT', nativeSample: 'Labas! Kaip sekasi?' },
+  mo: { voice: 'Achernar RO', nativeSample: 'Salut! Ce mai faci?' },
+  be: { voice: 'Nikolai HD', nativeSample: 'Прывітанне! Як справы?', needsPhoneticFallback: true },
+  ky: { voice: 'Nikolai HD', nativeSample: 'Салам! Кандайсыз?', needsPhoneticFallback: true },
+  tg: { voice: 'Nikolai HD', nativeSample: 'Салом! Шумо чӣ хел?', needsPhoneticFallback: true },
+  tk: { voice: 'Babek', nativeSample: 'Salam! Nähili?', needsPhoneticFallback: true },
+};
+
+export function resolveSpeechGenCisVoice(rawLang: string, preferredVoice?: string): string {
+  const lang = normalizeCourseLangCode(rawLang);
+  const custom = (preferredVoice || '').trim();
+  if (custom && custom !== 'auto' && custom !== 'Nikolai' && custom !== 'Nikolai HD') {
+    return custom;
+  }
+  if (lang === 'cu') return 'Nikolai HD';
+  if (lang === 'ru') return custom === 'Nikolai' ? 'Nikolai' : 'Nikolai HD';
+  return CIS_SPEECHGEN_VOICE_MAP[lang]?.voice || (custom && custom !== 'auto' ? custom : 'Nikolai HD');
+}
+

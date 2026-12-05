@@ -645,9 +645,12 @@ const PROGRAMMING_EXERCISES: CodingExerciseSeed[] = [
 
 export const getRandomProgrammingFallbackExercise = (
   topic: string,
-  difficultyLevel: 'easy' | 'hard' = 'easy'
+  difficultyLevel: 'easy' | 'medium' | 'hard' = 'easy'
 ): Exercise => {
-  const filtered = PROGRAMMING_EXERCISES.filter(ex => ex.difficulty === difficultyLevel);
+  const filtered =
+    difficultyLevel === 'medium'
+      ? PROGRAMMING_EXERCISES
+      : PROGRAMMING_EXERCISES.filter(ex => ex.difficulty === difficultyLevel);
   const pool = filtered.length > 0 ? filtered : PROGRAMMING_EXERCISES;
   const seed = pool[Math.floor(Math.random() * pool.length)] || PROGRAMMING_EXERCISES[0];
   const bank = [...seed.bankRu].sort(() => Math.random() - 0.5);

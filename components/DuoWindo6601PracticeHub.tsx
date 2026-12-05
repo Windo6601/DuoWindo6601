@@ -19,12 +19,13 @@ import { DuoWindo6601PoemModal } from './DuoWindo6601PoemModal';
 import { DuoWindo6601RadioModal } from './DuoWindo6601RadioModal';
 import { ArabicNumeralsConverter } from './ArabicNumeralsConverter';
 import { notifyNetworkOffline, OFFLINE_INTERNET_REQUIRED_MESSAGE } from '../services/geminiService';
+import { isAppOnlineNow } from '../services/networkState';
 
 interface DuoWindo6601PracticeHubProps {
   user: UserProgress;
   setUser: React.Dispatch<React.SetStateAction<UserProgress>>;
   currentCourse: Course;
-  startTraining: (type: Exercise['type'], topicOverride?: string) => Promise<void>;
+  startTraining: (type: Exercise['type'], topicOverride?: string, difficultyOverride?: 'easy' | 'medium' | 'hard') => Promise<void>;
   startVideoCall: (topic: string) => Promise<void>;
   setScreen: (screen: AppScreen) => void;
   playSound: (sound: any) => void;
@@ -82,8 +83,42 @@ export const DuoWindo6601PracticeHub: React.FC<DuoWindo6601PracticeHubProps> = (
     }
   };
 
+  // Online-only enforcement helper
+  const ensureOnline = (): boolean => {
+    if (!isAppOnlineNow()) {
+      playSound('wrong');
+      notifyNetworkOffline();
+      setToast(OFFLINE_INTERNET_REQUIRED_MESSAGE);
+      return false;
+    }
+    return true;
+  };
+
+  // Safe difficulty setter (synced across all 4 course categories)
+  const handleSelectDifficulty = (level: 'easy' | 'medium' | 'hard') => {
+    playSound('select');
+    setUser(u => ({ ...u, difficultyLevel: level }));
+    try {
+      localStorage.setItem('duo_math_difficulty_6601', level);
+    } catch {}
+    setToast(
+      level === 'hard'
+        ? (isRu
+            ? '🔥 Выбран Сложный уровень (длинные многострочные задания, +35 XP)'
+            : '🔥 Hard level selected (long multi-line complex exercises, +35 XP)')
+        : level === 'medium'
+        ? (isRu
+            ? '⚡ Выбран Средний уровень (развёрнутые задания средней сложности, +28 XP)'
+            : '⚡ Medium level selected (structured intermediate exercises, +28 XP)')
+        : (isRu
+            ? '🌱 Выбран Лёгкий уровень (базовые фразы и задания, +20 XP)'
+            : '🌱 Easy level selected (foundational exercises, +20 XP)')
+    );
+  };
+
   // Handler: Unit Review (+20 XP) - "Тренировка"
   const handleUnitReview = () => {
+    if (!ensureOnline()) return;
     playSound('fanfare');
     const unitMsg = t('unitReviewToast') 
       ? t('unitReviewToast').replace('{unit}', String(user.currentUnit || 1))
@@ -94,6 +129,7 @@ export const DuoWindo6601PracticeHub: React.FC<DuoWindo6601PracticeHubProps> = (
 
   // Handler: Mistakes practice
   const handlePracticeSingleMistake = (targetMistake: Exercise) => {
+    if (!ensureOnline()) return;
     playSound('click');
     const safeMistake: Exercise =
       currentCourse.id === 'tlh' && targetMistake.type === 'speech'
@@ -123,6 +159,7 @@ export const DuoWindo6601PracticeHub: React.FC<DuoWindo6601PracticeHubProps> = (
   };
 
   const handlePracticeAllMistakes = () => {
+    if (!ensureOnline()) return;
     playSound('click');
     if (mistakeCount > 0) {
       const targetMistake = user.mistakes[Math.floor(Math.random() * user.mistakes.length)];
@@ -137,9 +174,12 @@ export const DuoWindo6601PracticeHub: React.FC<DuoWindo6601PracticeHubProps> = (
 
   // Handler: Words practice
   const handleWordsPractice = () => {
+    if (!ensureOnline()) return;
     playSound('click');
     setScreen(AppScreen.VOCABULARY);
   };
+
+  const activeDifficulty: 'easy' | 'medium' | 'hard' = user.difficultyLevel === 'easy' ? 'easy' : user.difficultyLevel === 'medium' ? 'medium' : 'hard';
 
   return (
     <div className="w-full max-w-4xl mx-auto pb-16 animate-in fade-in select-none">
@@ -191,6 +231,52 @@ export const DuoWindo6601PracticeHub: React.FC<DuoWindo6601PracticeHubProps> = (
             <span>⚡</span>
             <span>{t('unitReviewAction') || (isRu ? 'НАЧАТЬ ТРЕНИРОВКУ: +20 ОЧКОВ' : 'START PRACTICE: +20 XP')}</span>
           </button>
+
+          {/* Difficulty Toggle: Easy vs Medium vs Hard across all courses */}
+          <div className="pt-2 border-t border-white/10">
+            <div className="flex items-center justify-between text-[11px] font-black uppercase tracking-wider text-sky-200 mb-2">
+              <span>{isRu ? 'Уровень сложности (все курсы):' : 'Difficulty Level (all courses):'}</span>
+              <span>{activeDifficulty === 'hard' ? '🔥 +35 XP' : activeDifficulty === 'medium' ? '⚡ +28 XP' : '🌱 +20 XP'}</span>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              <button
+                type="button"
+                onClick={() => handleSelectDifficulty('easy')}
+                className={`py-2 px-1.5 sm:px-3 rounded-xl font-black text-[11px] sm:text-xs uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-1 ${
+                  activeDifficulty === 'easy'
+                    ? 'bg-emerald-500 text-slate-950 shadow-md border-b-2 border-emerald-700'
+                    : 'bg-gray-900/80 text-gray-300 hover:text-white border border-gray-700'
+                }`}
+              >
+                <span>🌱</span>
+                <span>{isRu ? 'Лёгкий' : 'Easy'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSelectDifficulty('medium')}
+                className={`py-2 px-1.5 sm:px-3 rounded-xl font-black text-[11px] sm:text-xs uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-1 ${
+                  activeDifficulty === 'medium'
+                    ? 'bg-amber-500 text-slate-950 shadow-md border-b-2 border-amber-700'
+                    : 'bg-gray-900/80 text-gray-300 hover:text-white border border-gray-700'
+                }`}
+              >
+                <span>⚡</span>
+                <span>{isRu ? 'Средний' : 'Medium'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSelectDifficulty('hard')}
+                className={`py-2 px-1.5 sm:px-3 rounded-xl font-black text-[11px] sm:text-xs uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-1 ${
+                  activeDifficulty === 'hard'
+                    ? 'bg-gradient-to-r from-red-600 to-amber-500 text-white shadow-md border-b-2 border-red-800'
+                    : 'bg-gray-900/80 text-gray-300 hover:text-white border border-gray-700'
+                }`}
+              >
+                <span>🔥</span>
+                <span>{isRu ? 'Сложный' : 'Hard'}</span>
+              </button>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -207,6 +293,7 @@ export const DuoWindo6601PracticeHub: React.FC<DuoWindo6601PracticeHubProps> = (
           {/* Row 1: Исправление ошибок */}
           <div
             onClick={() => {
+              if (!ensureOnline()) return;
               playSound('click');
               setIsMistakesModalOpen(true);
             }}
@@ -303,6 +390,7 @@ export const DuoWindo6601PracticeHub: React.FC<DuoWindo6601PracticeHubProps> = (
           {/* Row 5: Выучить стихотворение наизусть */}
           <div
             onClick={() => {
+              if (!ensureOnline()) return;
               playSound('click');
               setIsPoemModalOpen(true);
             }}
@@ -343,6 +431,7 @@ export const DuoWindo6601PracticeHub: React.FC<DuoWindo6601PracticeHubProps> = (
 
         <div
           onClick={() => {
+            if (!ensureOnline()) return;
             playSound('click');
             setIsStoriesModalOpen(true);
           }}
@@ -640,7 +729,7 @@ export const DuoWindo6601PracticeHub: React.FC<DuoWindo6601PracticeHubProps> = (
           {/* 7. Переводчик (Gemini AI Онлайн — Без VPN и с VPN) */}
           <button 
             type="button"
-            onClick={() => setScreen(AppScreen.TRANSLATOR)} 
+            onClick={() => { if (!ensureOnline()) return; setScreen(AppScreen.TRANSLATOR); }} 
             className="bg-gradient-to-r from-sky-700 to-indigo-800 p-8 md:p-10 rounded-[2.5rem] border-b-8 border-indigo-950 text-left hover:brightness-110 active:translate-y-2 transition-all flex items-center justify-between shadow-2xl cursor-pointer relative overflow-hidden group"
           >
             <div className="flex items-center space-x-6">
@@ -677,23 +766,20 @@ export const DuoWindo6601PracticeHub: React.FC<DuoWindo6601PracticeHubProps> = (
             </div>
           </button>
 
-          {/* 9. Нарисовать буквы (Практика письма) */}
+          {/* 9. Нарисовать буквы / Рисование и Каллиграфия */}
           <button 
             type="button"
             onClick={() => {
-              if (typeof navigator !== 'undefined' && !navigator.onLine) {
-                playSound('wrong');
-                notifyNetworkOffline();
-                setToast(OFFLINE_INTERNET_REQUIRED_MESSAGE);
+              if (!ensureOnline()) {
                 return;
               }
-              const isNonLang = currentCourse.id === 'math' || currentCourse.id === 'chess' || currentCourse.id === 'music' || currentCourse.id === 'coding' || currentCourse.id === 'art';
-              if (isNonLang) {
+              const isNonLangBlocked = ['math', 'chess', 'music', 'coding', 'logic', 'physics', 'astronomy', 'finance'].includes(currentCourse.id);
+              if (isNonLangBlocked) {
                 playSound('wrong');
                 setToast(
                   isRu 
-                    ? `🔒 Раздел «Письмо» доступен только для языковых курсов. В курсе «${currentCourse.localName || currentCourse.name}» нет алфавита или букв.`
-                    : `🔒 Writing section is only available for language courses. Course "${currentCourse.name}" has no alphabet or letters.`
+                    ? `🔒 Раздел «Письмо» не доступен для курса «${currentCourse.localName || currentCourse.name}» (без алфавита и букв).`
+                    : `🔒 Writing section is unavailable for non-language course "${currentCourse.name}".`
                 );
                 return;
               }
@@ -707,16 +793,26 @@ export const DuoWindo6601PracticeHub: React.FC<DuoWindo6601PracticeHubProps> = (
               </div>
               <div className="space-y-1">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <h3 className="text-2xl md:text-3xl font-black text-white">{t('drawing')}</h3>
-                  <span className="bg-amber-400 text-slate-950 text-[10px] md:text-xs font-black px-2.5 py-0.5 rounded-full uppercase tracking-wider flex items-center gap-1 shadow-sm">
-                    <span>🔒</span>
-                    <span>{isRu ? 'В разработке • Доступно 1 ноября 2026 г.' : 'In Development • Available Nov 1, 2026'}</span>
+                  <h3 className="text-2xl md:text-3xl font-black text-white">
+                    {currentCourse.id === 'art'
+                      ? (isRu ? 'Рисование и Каллиграфия' : 'Drawing & Calligraphy')
+                      : t('drawing')}
+                  </h3>
+                  <span className="bg-emerald-400 text-slate-950 text-[10px] md:text-xs font-black px-2.5 py-0.5 rounded-full uppercase tracking-wider flex items-center gap-1 shadow-sm">
+                    <span>{currentCourse.id === 'art' ? '🎨' : '✅'}</span>
+                    <span>
+                      {currentCourse.id === 'art'
+                        ? (isRu ? 'Творчество • Практика кистью' : 'Creativity • Brush Practice')
+                        : (isRu ? 'Открыто • 1 ноября 2026 г.' : 'Unlocked • Nov 1, 2026')}
+                    </span>
                   </span>
                 </div>
                 <p className="font-bold text-xs md:text-sm text-pink-100">
-                  {isRu 
-                    ? 'Переключение на эти языки и раздел «Письмо» откроются 1 ноября 2026 года' 
-                    : 'Switching to these languages and "Writing" section will unlock on November 1, 2026'}
+                  {currentCourse.id === 'art'
+                    ? (isRu ? 'Каллиграфические штрихи, иероглифы и авторские прописи на холсте' : 'Calligraphic strokes, brushwork & canvas practice')
+                    : (isRu 
+                      ? 'Переключение на все 23+ языков и раздел «Письмо» полностью открыты' 
+                      : 'Switching across all 23+ languages and the Writing section are fully unlocked')}
                 </p>
                 <p className="opacity-80 font-bold uppercase tracking-widest text-[11px] text-white/90">
                   {t('writePractice')} • DuoWindo6601
@@ -724,8 +820,8 @@ export const DuoWindo6601PracticeHub: React.FC<DuoWindo6601PracticeHubProps> = (
               </div>
             </div>
             <div className="bg-pink-800/80 border border-pink-400/30 px-3.5 py-2 rounded-2xl text-white font-black text-xs uppercase tracking-wider self-start sm:self-center shrink-0 flex items-center space-x-1.5 shadow-md">
-              <span>✍️</span>
-              <span>1 нояб. 2026</span>
+              <span>{currentCourse.id === 'art' ? '🎨' : '✍️'}</span>
+              <span>{currentCourse.id === 'art' ? (isRu ? 'Холст AI' : 'AI Canvas') : (isRu ? 'Открыто' : 'Open')}</span>
             </div>
           </button>
 
@@ -777,10 +873,11 @@ export const DuoWindo6601PracticeHub: React.FC<DuoWindo6601PracticeHubProps> = (
             </div>
           </button>
           {/* 11b. DuoWindo6601Radio — Подкасты на аудирование (скрыто для клингонского и неязыковых курсов) */}
-          {currentCourse.id !== 'tlh' && !['math', 'music', 'chess', 'coding', 'art'].includes(currentCourse.id) && (
+          {currentCourse.id !== 'tlh' && !['math', 'music', 'chess', 'coding', 'art', 'logic', 'physics', 'astronomy', 'finance'].includes(currentCourse.id) && (
             <button
               type="button"
               onClick={() => {
+                if (!ensureOnline()) return;
                 playSound('click');
                 setIsRadioModalOpen(true);
               }}
@@ -831,6 +928,7 @@ export const DuoWindo6601PracticeHub: React.FC<DuoWindo6601PracticeHubProps> = (
             <button 
               type="button"
               onClick={() => { 
+                if (!ensureOnline()) return;
                 if (customTopic.trim() === "") { 
                   setToast(t('t_topic_empty')); 
                 } 
@@ -882,7 +980,7 @@ export const DuoWindo6601PracticeHub: React.FC<DuoWindo6601PracticeHubProps> = (
         speakText={handleSpeak}
       />
 
-      {currentCourse.id !== 'tlh' && !['math', 'music', 'chess', 'coding', 'art'].includes(currentCourse.id) && (
+      {currentCourse.id !== 'tlh' && !['math', 'music', 'chess', 'coding', 'art', 'logic', 'physics', 'astronomy', 'finance'].includes(currentCourse.id) && (
         <DuoWindo6601RadioModal
           isOpen={isRadioModalOpen}
           onClose={() => setIsRadioModalOpen(false)}

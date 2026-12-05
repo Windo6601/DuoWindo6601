@@ -22,6 +22,9 @@ export function isAppOnlineNow(): boolean {
   if (typeof navigator !== 'undefined' && !navigator.onLine) {
     return false;
   }
+  if (typeof navigator !== 'undefined' && navigator.onLine && !sharedServerOnline) {
+    sharedServerOnline = true;
+  }
   return sharedServerOnline;
 }
 

@@ -225,7 +225,11 @@ export interface UserProgress {
   language: SupportedAppLanguage;
   country: string;
   preferredVoice?: string;
-  voiceProvider?: 'fish' | 'fish-drama-3' | 'gemini' | 'google' | 'yandex' | 'system' | 'sapi53';
+  voiceProvider?: 'fish' | 'fish-drama-3' | 'gemini' | 'google' | 'yandex' | 'system' | 'sapi53' | 'speechgen';
+  speechGenVoice?: string;
+  speechGenFormat?: 'mp3' | 'ogg' | 'opus' | 'wav' | 'flac';
+  speechGenEmail?: string;
+  speechGenToken?: string;
   notificationTime?: string;
   fishModel?: string;
   autoTranslateFeedback?: boolean;
@@ -269,7 +273,7 @@ export interface UserProgress {
   brushSize?: number;
   brushColor?: string;
   learnedPoems?: string[];
-  difficultyLevel?: 'easy' | 'hard';
+  difficultyLevel?: 'easy' | 'medium' | 'hard';
   mathGrade?: number;
   mathTopic?: 'arithmetic' | 'algebra' | 'geometry' | 'calculus';
   isBetaTester?: boolean;
@@ -282,6 +286,8 @@ export interface UserProgress {
   stripeSubscriptionId?: string;
   stripeSubscriptionStatus?: string;
   subscriptionCanceledAt?: string;
+  censorshipMode?: 'strict' | 'standard' | 'off';
+  censorBrandMentions?: boolean;
 }
 
 export interface PlacementQuestion {
@@ -321,6 +327,7 @@ export interface Course {
   themeBorder: string; 
   mascotVariant: 'default' | 'math' | 'music' | 'chess';
   isBeta?: boolean;
+  isNonLanguage?: boolean;
   betaTag?: string;
   betaVersion?: string;
   betaFeedbackCount?: number;

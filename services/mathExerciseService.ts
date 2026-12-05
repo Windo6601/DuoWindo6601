@@ -1084,11 +1084,23 @@ export const generateMathExercise = (
 
   const wordBank = [answer, ...distractors].sort(() => Math.random() - 0.5);
 
+  const topicLabels: Record<MathTopic, string> = {
+    arithmetic: 'Арифметика и вычисления',
+    algebra: 'Алгебра и уравнения',
+    geometry: 'Геометрия и пространственные задачи',
+    analysis: 'Математический анализ и функции',
+  };
+
+  const formattedQuestion =
+    difficulty === 'hard' && !question.includes('\n')
+      ? `📐 [Сложный уровень • ${grade} класс • ${topicLabels[topic]}]\nУсловие многошаговой задачи: внимательно выполните все преобразования по порядку действий.\nЗадание: ${question}`
+      : question;
+
   return {
     id: crypto.randomUUID(),
     type: 'translation',
     difficultyLevel: difficulty,
-    originalSentence: question,
+    originalSentence: formattedQuestion,
     targetTranslation: answer,
     wordBank,
     isFallback: false

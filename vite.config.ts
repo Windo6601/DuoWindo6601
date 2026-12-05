@@ -16,6 +16,7 @@ export default defineConfig(() => {
         tailwindcss(),
         react({ fastRefresh: false }),
         VitePWA({
+          selfDestroying: true,
           registerType: 'autoUpdate',
           includeAssets: [
             'favicon.png',
@@ -31,7 +32,7 @@ export default defineConfig(() => {
             id: '/',
             name: 'DuoWindo6601',
             short_name: 'DuoWindo',
-            description: 'Интерактивная платформа изучения языков и логики DuoWindo6601 с маскотом, аудио, речью, шахматами и AI-звонками.',
+            description: 'Онлайн-платформа изучения языков и логики DuoWindo6601 (работает без VPN и с VPN, без офлайн-режима).',
             theme_color: '#131F24',
             background_color: '#131F24',
             display: 'standalone',
@@ -73,47 +74,17 @@ export default defineConfig(() => {
             ]
           },
           workbox: {
-            maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
-            globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
-            navigateFallbackDenylist: [/^\/api\//],
+            globPatterns: [],
+            navigateFallbackDenylist: [/.*/],
             runtimeCaching: [
               {
-                urlPattern: /^\/api\/.*/i,
+                urlPattern: /.*/i,
                 handler: 'NetworkOnly',
-              },
-              {
-                urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
-                handler: 'CacheFirst',
-                options: {
-                  cacheName: 'google-fonts-cache',
-                  expiration: {
-                    maxEntries: 20,
-                    maxAgeSeconds: 60 * 60 * 24 * 365,
-                  },
-                  cacheableResponse: {
-                    statuses: [0, 200],
-                  },
-                },
-              },
-              {
-                urlPattern: /^https:\/\/fonts\.gstatic\.com\/.*/i,
-                handler: 'CacheFirst',
-                options: {
-                  cacheName: 'gstatic-fonts-cache',
-                  expiration: {
-                    maxEntries: 20,
-                    maxAgeSeconds: 60 * 60 * 24 * 365,
-                  },
-                  cacheableResponse: {
-                    statuses: [0, 200],
-                  },
-                },
               },
             ],
           },
           devOptions: {
-            enabled: true,
-            type: 'module',
+            enabled: false,
           },
         }),
         {
@@ -145,7 +116,7 @@ export default defineConfig(() => {
                   const envFishKey = (process.env.FISH_AUDIO_API_KEY || '').trim();
                   const fishApiKey = (envFishKey && envFishKey.startsWith('sk-fish-'))
                     ? envFishKey
-                    : 'sk-fish-gG4zvIytNwA_ZIITYYfyVi_-W1BJHbizUFxduVOmJGE';
+                    : 'sk-fish-u5Iq7Y832NDeKO1mTkjc5_thtfuYFZ8HIiSX7xfNwyo';
                   const fishRes = await fetch('https://api.fish.audio/v1/tts', {
                     method: 'POST',
                     headers: {

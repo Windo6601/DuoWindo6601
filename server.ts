@@ -18,10 +18,14 @@ import {
   getFishReferenceIdForLang,
 } from './services/fishAudioConfig.ts';
 import {
+  CIS_SPEECHGEN_LANGS,
+  CIS_SPEECHGEN_VOICE_MAP,
   GTTS_SUPPORTED_LANGS,
+  normalizeChurchSlavonicForTts,
   normalizeCourseLangCode,
   resolveGoogleTtsLang,
   resolvePhoneticTtsTarget,
+  resolveSpeechGenCisVoice,
 } from './services/multilingualTtsHelper.ts';
 import {
   cleanTextForHolUrl,
@@ -231,9 +235,11 @@ app.post('/api/tts/google', express.json(), async (req, res) => {
     return;
   }
   try {
-    const gttsTarget = GTTS_SUPPORTED_LANGS.has(normalizedLang)
-      ? { lang: normalizedLang, text }
-      : resolvePhoneticTtsTarget(text, normalizedLang, GTTS_SUPPORTED_LANGS);
+    const gttsTarget = normalizedLang === 'cu'
+      ? { lang: 'ru', text: normalizeChurchSlavonicForTts(text) || text }
+      : GTTS_SUPPORTED_LANGS.has(normalizedLang)
+        ? { lang: normalizedLang, text }
+        : resolvePhoneticTtsTarget(text, normalizedLang, GTTS_SUPPORTED_LANGS);
     const audioBuf = await fetchGoogleTranslateTtsAudio(gttsTarget.text, gttsTarget.lang);
     if (!audioBuf) {
       res.status(404).json({ error: { message: `No GTTS audio for language ${normalizedLang}` } });
@@ -247,6 +253,540 @@ app.post('/api/tts/google', express.json(), async (req, res) => {
     res.status(502).json({ error: { message: err?.message || 'Google TTS proxy failed' } });
   }
 });
+
+// Church Slavonic Text-to-Speech API (церковнославянский-api-text-to-speech)
+const churchSlavonicTtsCache = new Map<string, Buffer>();
+const handleChurchSlavonicTts = async (req: express.Request, res: express.Response) => {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', '*');
+  if (req.method === 'OPTIONS') {
+    res.status(204).end();
+    return;
+  }
+  const rawText = String(req.method === 'GET' ? (req.query?.text || '') : (req.body?.text || '')).trim();
+  const format = String(req.query?.format || req.body?.format || 'mp3').toLowerCase();
+  if (!rawText || rawText.length > 600) {
+    res.status(400).json({ ok: false, error: 'Valid Church Slavonic text is required' });
+    return;
+  }
+  const phoneticText = normalizeChurchSlavonicForTts(rawText) || rawText;
+  if (format === 'json') {
+    res.json({
+      ok: true,
+      service: 'церковнославянский-api-text-to-speech',
+      lang: 'cu',
+      originalText: rawText,
+      phoneticText,
+      audioUrl: `/api/tts/church-slavonic?text=${encodeURIComponent(rawText)}`,
+    });
+    return;
+  }
+  try {
+    const cacheKey = phoneticText.toLowerCase();
+    let audioBuf = churchSlavonicTtsCache.get(cacheKey) || null;
+    if (!audioBuf) {
+      const sgCreds = getSpeechGenCredentials();
+      if (sgCreds.configured) {
+        try {
+          audioBuf = await callSpeechGenSynthesis({
+            spokenText: phoneticText,
+            requestedVoice: 'Nikolai HD',
+            format: 'mp3',
+            speed: 1.0,
+            token: sgCreds.token,
+            email: sgCreds.email,
+          });
+        } catch {}
+      }
+      if (!audioBuf) {
+        audioBuf = await fetchGoogleTranslateTtsAudio(phoneticText, 'ru');
+      }
+      if (audioBuf) {
+        if (churchSlavonicTtsCache.size > 200) {
+          const firstKey = churchSlavonicTtsCache.keys().next().value;
+          if (firstKey) churchSlavonicTtsCache.delete(firstKey);
+        }
+        churchSlavonicTtsCache.set(cacheKey, audioBuf);
+      }
+    }
+    if (!audioBuf) {
+      res.status(404).json({ ok: false, error: 'Unable to synthesize Church Slavonic audio', phoneticText });
+      return;
+    }
+    res.setHeader('Content-Type', 'audio/mpeg');
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    res.setHeader('X-TTS-Service', 'church-slavonic-api-text-to-speech');
+    res.setHeader('X-TTS-Lang', 'cu');
+    res.send(audioBuf);
+  } catch (err: any) {
+    res.status(502).json({ ok: false, error: err?.message || 'Church Slavonic TTS failed' });
+  }
+};
+app.get('/api/tts/church-slavonic', handleChurchSlavonicTts);
+app.post('/api/tts/church-slavonic', express.json(), handleChurchSlavonicTts);
+
+// SpeechGen API Speech Proxy (https://speechgen.io/en/node/api/ • Base: https://speechgen.io/index.php?r=api • Default: Nikolai HD)
+const SPEECHGEN_BASE_API = 'https://speechgen.io/index.php?r=api';
+const SPEECHGEN_ALLOWED_FORMATS = new Set(['mp3', 'ogg', 'opus', 'wav', 'flac']);
+const SPEECHGEN_MIME_BY_FORMAT: Record<string, string> = {
+  mp3: 'audio/mpeg',
+  ogg: 'audio/ogg',
+  opus: 'audio/opus',
+  wav: 'audio/wav',
+  flac: 'audio/flac',
+};
+const SPEECHGEN_ALLOWED_SAMPLE_RATES = new Set([24000, 44100, 48000]);
+const SPEECHGEN_ALLOWED_BITRATES = new Set([128, 192, 320]);
+const speechGenAudioCache = new Map<string, { buffer: Buffer; mimeType: string; source: 'speechgen' | 'fallback-tts' }>();
+const speechGenVoicesCache = new Map<string, { expiresAt: number; voices: Array<{ voice: string; name?: string; lang?: string; sex?: string; emotion?: string[] }> }>();
+
+const SPEECHGEN_FALLBACK_VOICES: Array<{ voice: string; name: string; lang: string; sex: string }> = [
+  { voice: 'Nikolai HD', name: 'Nikolai HD', lang: 'Russian / Church Slavonic', sex: 'Male' },
+  { voice: 'Nikolai new', name: 'Nikolai new', lang: 'Russian / Church Slavonic', sex: 'Male' },
+  { voice: 'Nikolai', name: 'Nikolai', lang: 'Russian / Church Slavonic', sex: 'Male' },
+  { voice: 'Maxim', name: 'Maxim', lang: 'Russian', sex: 'Male' },
+  { voice: 'Tatyana', name: 'Tatyana', lang: 'Russian', sex: 'Female' },
+  { voice: 'Elena', name: 'Elena', lang: 'Russian', sex: 'Female' },
+  { voice: 'Matthew plus', name: 'Matthew plus', lang: 'English (US)', sex: 'Male' },
+  { voice: 'Aria', name: 'Aria', lang: 'English (US)', sex: 'Female' },
+  { voice: 'Davis', name: 'Davis', lang: 'English (US)', sex: 'Male' },
+  { voice: 'Emma', name: 'Emma', lang: 'English (US)', sex: 'Female' },
+];
+
+const getSpeechGenCredentials = (): { token: string; email: string; configured: boolean } => {
+  const token = (process.env.SPEECHGEN_TOKEN || '').trim();
+  const email = (process.env.SPEECHGEN_EMAIL || '').trim();
+  const isPlaceholder = (val: string) => {
+    const lower = val.toLowerCase();
+    return (
+      !lower ||
+      lower.startsWith('your_') ||
+      lower.includes('example.com') ||
+      lower.endsWith('_here')
+    );
+  };
+  return {
+    token,
+    email,
+    configured: !isPlaceholder(token) && !isPlaceholder(email),
+  };
+};
+
+const isSafeSpeechGenAudioUrl = (rawUrl: string): boolean => {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== 'https:') return false;
+    const host = parsed.hostname.toLowerCase();
+    return host === 'speechgen.io' || host.endsWith('.speechgen.io');
+  } catch {
+    return false;
+  }
+};
+
+interface SpeechGenSynthesisOptions {
+  spokenText: string;
+  requestedVoice: string;
+  format: string;
+  speed: number;
+  pitch?: number;
+  volume?: number;
+  sampleRate?: number;
+  bitrate?: number;
+  channels?: number;
+  style?: string;
+  token: string;
+  email: string;
+}
+
+const fetchSpeechGenAudioFile = async (fileUrl: string): Promise<Buffer | null> => {
+  if (!isSafeSpeechGenAudioUrl(fileUrl)) {
+    console.warn('[SpeechGen Proxy] Blocked untrusted audio URL host');
+    return null;
+  }
+  const fileController = new AbortController();
+  const fileTimer = setTimeout(() => fileController.abort(), 12000);
+  try {
+    const audioRes = await fetch(fileUrl, { signal: fileController.signal });
+    if (!audioRes.ok) return null;
+    const audioBuf = Buffer.from(await audioRes.arrayBuffer());
+    return audioBuf.length > 0 ? audioBuf : null;
+  } finally {
+    clearTimeout(fileTimer);
+  }
+};
+
+const callSpeechGenSynthesis = async (opts: SpeechGenSynthesisOptions): Promise<Buffer | null> => {
+  const { spokenText, requestedVoice, format, speed, pitch, volume, sampleRate, bitrate, channels, style, token, email } = opts;
+  const safeFormat = SPEECHGEN_ALLOWED_FORMATS.has(format) ? format : 'mp3';
+  const safeSpeed = Math.min(2.0, Math.max(0.1, Number.isFinite(speed) ? speed : 1.0));
+  const useLongText = spokenText.length > 2000;
+
+  const tryVoice = async (voiceName: string): Promise<{ buffer: Buffer | null; fatalAuthOrBalance?: boolean }> => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 12000);
+    try {
+      const formParams = new URLSearchParams({
+        token,
+        email,
+        voice: voiceName,
+        text: spokenText,
+        format: safeFormat,
+        speed: String(Number(safeSpeed.toFixed(2))),
+      });
+      if (typeof pitch === 'number' && Number.isFinite(pitch)) {
+        formParams.set('pitch', String(Math.round(Math.min(20, Math.max(-20, pitch)))));
+      }
+      if (typeof volume === 'number' && Number.isFinite(volume)) {
+        formParams.set('volume', String(Math.round(Math.min(200, Math.max(10, volume)))));
+      }
+      if (typeof sampleRate === 'number' && SPEECHGEN_ALLOWED_SAMPLE_RATES.has(sampleRate)) {
+        formParams.set('sample_rate', String(sampleRate));
+      }
+      if (typeof bitrate === 'number' && SPEECHGEN_ALLOWED_BITRATES.has(bitrate) && (safeFormat === 'mp3' || safeFormat === 'ogg' || safeFormat === 'opus')) {
+        formParams.set('bitrate', String(bitrate));
+      }
+      if (channels === 1 || channels === 2) {
+        formParams.set('channels', String(channels));
+      }
+      if (style && /^[a-zA-Z0-9_-]{1,32}$/.test(style)) {
+        formParams.set('style', style);
+      }
+
+      const targetEndpoint = useLongText ? `${SPEECHGEN_BASE_API}/longtext` : `${SPEECHGEN_BASE_API}/text`;
+      const apiRes = await fetch(targetEndpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+          Accept: 'application/json',
+        },
+        body: formParams.toString(),
+        signal: controller.signal,
+      });
+      if (!apiRes.ok) return { buffer: null };
+
+      const contentType = String(apiRes.headers.get('content-type') || '').toLowerCase();
+      if (contentType.includes('audio/')) {
+        const directBuf = Buffer.from(await apiRes.arrayBuffer());
+        return { buffer: directBuf.length > 0 ? directBuf : null };
+      }
+
+      const data: any = await apiRes.json().catch(() => null);
+      if (!data) return { buffer: null };
+
+      const errMsg = String(data.error || '').toLowerCase();
+      const fatalAuthOrBalance = errMsg.includes('wrong login') || errMsg.includes('not enough');
+
+      if (!useLongText) {
+        if (String(data.status) !== '1') return { buffer: null, fatalAuthOrBalance };
+        const candidateUrl = typeof data.file === 'string' ? data.file : (typeof data.file_cors === 'string' ? data.file_cors : '');
+        if (!candidateUrl) return { buffer: null };
+        return { buffer: await fetchSpeechGenAudioFile(candidateUrl) };
+      }
+
+      // Longtext flow: poll /api/result every 2s up to 10 polls until status === 1
+      if (String(data.status) === '-1') return { buffer: null, fatalAuthOrBalance };
+      if (String(data.status) === '1') {
+        const readyUrl = typeof data.file === 'string' ? data.file : (typeof data.file_cors === 'string' ? data.file_cors : '');
+        if (readyUrl) return { buffer: await fetchSpeechGenAudioFile(readyUrl) };
+      }
+      const taskId = data.id;
+      if (!taskId) return { buffer: null };
+
+      for (let attempt = 0; attempt < 10; attempt++) {
+        await new Promise((r) => setTimeout(r, 2000));
+        const pollCtrl = new AbortController();
+        const pollTimer = setTimeout(() => pollCtrl.abort(), 8000);
+        try {
+          const pollParams = new URLSearchParams({
+            token,
+            email,
+            id: String(taskId),
+          });
+          const pollRes = await fetch(`${SPEECHGEN_BASE_API}/result`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/x-www-form-urlencoded',
+              Accept: 'application/json',
+            },
+            body: pollParams.toString(),
+            signal: pollCtrl.signal,
+          });
+          if (!pollRes.ok) continue;
+          const pollData: any = await pollRes.json().catch(() => null);
+          if (!pollData) continue;
+          if (String(pollData.status) === '-1') return { buffer: null };
+          if (String(pollData.status) === '1') {
+            const candidateUrl = typeof pollData.file === 'string' ? pollData.file : (typeof pollData.file_cors === 'string' ? pollData.file_cors : '');
+            if (!candidateUrl) return { buffer: null };
+            return { buffer: await fetchSpeechGenAudioFile(candidateUrl) };
+          }
+        } finally {
+          clearTimeout(pollTimer);
+        }
+      }
+      return { buffer: null };
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+
+  const primary = await tryVoice(requestedVoice);
+  if (primary.buffer) return primary.buffer;
+  if (primary.fatalAuthOrBalance) return null;
+  if (requestedVoice === 'Nikolai HD') {
+    const nextTry = await tryVoice('Nikolai new');
+    if (nextTry.buffer) return nextTry.buffer;
+    if (nextTry.fatalAuthOrBalance) return null;
+    const legacyTry = await tryVoice('Nikolai');
+    return legacyTry.buffer;
+  }
+  return null;
+};
+
+app.get('/api/tts/speechgen/status', (_req, res) => {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  const { configured } = getSpeechGenCredentials();
+  res.json({
+    ok: true,
+    service: 'SpeechGen API Speech',
+    configured,
+    defaultVoice: 'Nikolai HD',
+    defaultFormat: 'mp3',
+    supportedFormats: Array.from(SPEECHGEN_ALLOWED_FORMATS),
+    cisLanguages: Array.from(CIS_SPEECHGEN_LANGS),
+    cisVoiceMap: CIS_SPEECHGEN_VOICE_MAP,
+    docsUrl: 'https://speechgen.io/en/node/api/',
+    homepageUrl: 'https://speechgen.io/',
+    baseUrl: SPEECHGEN_BASE_API,
+  });
+});
+
+app.get('/api/tts/speechgen/voices', async (req, res) => {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  const rawLangs = String(req.query?.langs || '').trim();
+  const safeLangs = rawLangs && /^[a-zA-Z,-]{1,64}$/.test(rawLangs) ? rawLangs : '';
+  const cacheKey = safeLangs || 'all';
+  const cached = speechGenVoicesCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) {
+    res.json({ ok: true, source: 'cache', voices: cached.voices });
+    return;
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 7000);
+  try {
+    const url = safeLangs
+      ? `${SPEECHGEN_BASE_API}/voices&langs=${encodeURIComponent(safeLangs)}`
+      : `${SPEECHGEN_BASE_API}/voices`;
+    const upstream = await fetch(url, {
+      headers: { Accept: 'application/json' },
+      signal: controller.signal,
+    });
+    if (upstream.ok) {
+      const json: any = await upstream.json().catch(() => null);
+      let list: Array<{ voice: string; name?: string; lang?: string; sex?: string; emotion?: string[] }> = [];
+      if (Array.isArray(json)) {
+        list = json
+          .filter((item: any) => item && typeof (item.voice || item.name) === 'string')
+          .map((item: any) => ({
+            voice: String(item.voice || item.name),
+            name: String(item.name || item.voice),
+            lang: typeof item.lang === 'string' ? item.lang : undefined,
+            sex: typeof item.sex === 'string' ? item.sex : undefined,
+            emotion: Array.isArray(item.emotion) ? item.emotion.map(String) : undefined,
+          }));
+      } else if (json && typeof json === 'object') {
+        for (const [key, val] of Object.entries(json)) {
+          if (Array.isArray(val)) {
+            for (const item of val as any[]) {
+              if (item && typeof (item.voice || item.name) === 'string') {
+                list.push({
+                  voice: String(item.voice || item.name),
+                  name: String(item.name || item.voice),
+                  lang: typeof item.lang === 'string' ? item.lang : key,
+                  sex: typeof item.sex === 'string' ? item.sex : undefined,
+                  emotion: Array.isArray(item.emotion) ? item.emotion.map(String) : undefined,
+                });
+              }
+            }
+          }
+        }
+      }
+      if (list.length > 0) {
+        if (!list.some((v) => v.voice === 'Nikolai HD')) {
+          list.unshift(SPEECHGEN_FALLBACK_VOICES[0]);
+        }
+        speechGenVoicesCache.set(cacheKey, {
+          expiresAt: Date.now() + 3600_000,
+          voices: list,
+        });
+        res.json({ ok: true, source: 'speechgen', voices: list });
+        return;
+      }
+    }
+  } catch (err) {
+    console.warn('[SpeechGen Voices] Upstream fetch failed, serving fallback catalog:', err);
+  } finally {
+    clearTimeout(timer);
+  }
+
+  res.json({ ok: true, source: 'fallback', voices: SPEECHGEN_FALLBACK_VOICES });
+});
+
+const handleSpeechGenTts = async (req: express.Request, res: express.Response) => {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', '*');
+  if (req.method === 'OPTIONS') {
+    res.status(204).end();
+    return;
+  }
+
+  const rawText = String(req.method === 'GET' ? (req.query?.text || '') : (req.body?.text || '')).trim();
+  const rawLang = String(req.method === 'GET' ? (req.query?.lang || 'cu') : (req.body?.lang || 'cu')).trim();
+  const rawVoiceInput = String(req.method === 'GET' ? (req.query?.voice || '') : (req.body?.voice || '')).trim();
+  const rawFormat = String(req.query?.format || req.body?.format || 'mp3').trim().toLowerCase();
+  const speedNum = Number(req.method === 'GET' ? (req.query?.speed || 1) : (req.body?.speed || 1));
+  const speed = Number.isFinite(speedNum) ? Math.min(2.0, Math.max(0.1, speedNum)) : 1.0;
+
+  const pitchVal = req.method === 'GET' ? req.query?.pitch : req.body?.pitch;
+  const pitch = pitchVal !== undefined && Number.isFinite(Number(pitchVal)) ? Number(pitchVal) : undefined;
+  const volumeVal = req.method === 'GET' ? req.query?.volume : req.body?.volume;
+  const volume = volumeVal !== undefined && Number.isFinite(Number(volumeVal)) ? Number(volumeVal) : undefined;
+  const sampleRateVal = Number(req.method === 'GET' ? (req.query?.sample_rate || 24000) : (req.body?.sample_rate || 24000));
+  const sampleRate = SPEECHGEN_ALLOWED_SAMPLE_RATES.has(sampleRateVal) ? sampleRateVal : 24000;
+  const bitrateVal = Number(req.method === 'GET' ? (req.query?.bitrate || 192) : (req.body?.bitrate || 192));
+  const bitrate = SPEECHGEN_ALLOWED_BITRATES.has(bitrateVal) ? bitrateVal : 192;
+  const channelsVal = Number(req.method === 'GET' ? (req.query?.channels || 1) : (req.body?.channels || 1));
+  const channels = channelsVal === 2 ? 2 : 1;
+  const rawStyle = String(req.method === 'GET' ? (req.query?.style || '') : (req.body?.style || '')).trim();
+  const style = rawStyle && /^[a-zA-Z0-9_-]{1,32}$/.test(rawStyle) ? rawStyle : undefined;
+
+  if (!rawText || rawText.length > 50000) {
+    res.status(400).json({ ok: false, error: 'Text (1-50000 chars) is required' });
+    return;
+  }
+
+  const normalizedLang = normalizeCourseLangCode(rawLang || 'cu');
+  if (normalizedLang === 'tlh') {
+    res.status(400).json({ ok: false, error: 'Klingon speech is served via /api/tts/klingon or client synthesizer' });
+    return;
+  }
+
+  const sanitizedVoice = rawVoiceInput && /^[a-zA-Z0-9 _().+-]{1,64}$/.test(rawVoiceInput) ? rawVoiceInput : '';
+  const requestedVoice = resolveSpeechGenCisVoice(normalizedLang, sanitizedVoice || 'auto');
+
+  const gttsTarget = normalizedLang === 'cu'
+    ? { lang: 'ru', text: normalizeChurchSlavonicForTts(rawText) || rawText }
+    : GTTS_SUPPORTED_LANGS.has(normalizedLang)
+      ? { lang: normalizedLang, text: rawText }
+      : resolvePhoneticTtsTarget(rawText, normalizedLang, GTTS_SUPPORTED_LANGS);
+
+  // Preserve native Unicode script (Kazakh, Uzbek, Armenian, Georgian, Azerbaijani, Ukrainian, Russian, Baltic)
+  // when synthesizing through SpeechGen's native voice catalog; normalize only Church Slavonic or non-native CIS fallbacks.
+  const cisMeta = CIS_SPEECHGEN_VOICE_MAP[normalizedLang];
+  const speechGenText = normalizedLang === 'cu'
+    ? (normalizeChurchSlavonicForTts(rawText) || rawText)
+    : cisMeta?.needsPhoneticFallback
+      ? (gttsTarget.text || rawText)
+      : rawText;
+
+  const spokenText = speechGenText || rawText;
+  const fallbackText = gttsTarget.text || rawText;
+  const envCreds = getSpeechGenCredentials();
+  const rawClientToken = String(req.headers['x-speechgen-token'] || req.body?.token || req.query?.token || '').trim();
+  const rawClientEmail = String(req.headers['x-speechgen-email'] || req.body?.email || req.query?.email || '').trim();
+  const clientToken = rawClientToken && /^[a-zA-Z0-9_.-]{4,128}$/.test(rawClientToken) ? rawClientToken : '';
+  const clientEmail = rawClientEmail && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawClientEmail) ? rawClientEmail : '';
+  const token = clientToken || envCreds.token;
+  const email = clientEmail || envCreds.email;
+  const isConfigured = Boolean(token && email && !token.startsWith('your_') && !email.includes('example.com'));
+  const audioFormat = SPEECHGEN_ALLOWED_FORMATS.has(rawFormat) ? rawFormat : 'mp3';
+
+  if (rawFormat === 'json') {
+    res.json({
+      ok: true,
+      service: 'SpeechGen API Speech',
+      baseUrl: SPEECHGEN_BASE_API,
+      voice: requestedVoice,
+      isCisCourse: CIS_SPEECHGEN_LANGS.has(normalizedLang),
+      audioFormat,
+      supportedFormats: Array.from(SPEECHGEN_ALLOWED_FORMATS),
+      docsUrl: 'https://speechgen.io/en/node/api/',
+      homepageUrl: 'https://speechgen.io/',
+      configured: isConfigured,
+      lang: normalizedLang,
+      endpointMode: spokenText.length > 2000 ? 'longtext' : 'text',
+      originalText: rawText,
+      phoneticText: spokenText,
+      audioUrl: `/api/tts/speechgen?text=${encodeURIComponent(rawText)}&lang=${encodeURIComponent(normalizedLang)}&voice=${encodeURIComponent(requestedVoice)}&format=${encodeURIComponent(audioFormat)}`,
+    });
+    return;
+  }
+
+  const cacheKey = `${normalizedLang}::${requestedVoice}::${audioFormat}::${speed}::${pitch ?? ''}::${style ?? ''}::${spokenText.toLowerCase()}`;
+  const cached = speechGenAudioCache.get(cacheKey);
+  let audioBuf: Buffer | null = cached?.buffer || null;
+  let actualMimeType = cached?.mimeType || SPEECHGEN_MIME_BY_FORMAT[audioFormat] || 'audio/mpeg';
+  let sourceMode: 'speechgen' | 'fallback-tts' = cached?.source || 'speechgen';
+
+  if (!audioBuf) {
+    if (isConfigured) {
+      try {
+        audioBuf = await callSpeechGenSynthesis({
+          spokenText,
+          requestedVoice,
+          format: audioFormat,
+          speed,
+          pitch,
+          volume,
+          sampleRate,
+          bitrate,
+          channels,
+          style,
+          token,
+          email,
+        });
+      } catch (err) {
+        console.warn('[SpeechGen Proxy] Upstream synthesis failed, using fallback TTS:', err);
+      }
+    }
+    if (!audioBuf) {
+      sourceMode = 'fallback-tts';
+      actualMimeType = 'audio/mpeg';
+      const fallbackSnippet = fallbackText.length > 900 ? fallbackText.slice(0, 900) : fallbackText;
+      audioBuf = await fetchGoogleTranslateTtsAudio(fallbackSnippet, gttsTarget.lang);
+    }
+    if (audioBuf) {
+      if (speechGenAudioCache.size > 200) {
+        const firstKey = speechGenAudioCache.keys().next().value;
+        if (firstKey) speechGenAudioCache.delete(firstKey);
+      }
+      speechGenAudioCache.set(cacheKey, {
+        buffer: audioBuf,
+        mimeType: actualMimeType,
+        source: sourceMode,
+      });
+    }
+  }
+
+  if (!audioBuf) {
+    res.status(404).json({ ok: false, error: 'Unable to synthesize SpeechGen audio' });
+    return;
+  }
+
+  res.setHeader('Content-Type', actualMimeType);
+  res.setHeader('Cache-Control', 'public, max-age=86400');
+  res.setHeader('X-TTS-Provider', 'SpeechGen-API-Speech');
+  res.setHeader('X-TTS-Voice', requestedVoice);
+  res.setHeader('X-TTS-Format', sourceMode === 'fallback-tts' ? 'mp3' : audioFormat);
+  res.setHeader('X-TTS-Source', sourceMode);
+  res.setHeader('X-SpeechGen-Configured', String(isConfigured));
+  res.send(audioBuf);
+};
+app.get('/api/tts/speechgen', handleSpeechGenTts);
+app.post('/api/tts/speechgen', express.json(), handleSpeechGenTts);
 
 // Fish Audio TTS API Proxy
 app.post('/api/tts/fish', express.json(), async (req, res) => {
@@ -289,7 +829,9 @@ app.post('/api/tts/fish', express.json(), async (req, res) => {
   // through phonetic normalization + matching native Fish Audio voice (never English!).
   const routed = FISH_NATIVE_LANGS.has(normalizedLang)
     ? { lang: normalizedLang, text }
-    : resolvePhoneticTtsTarget(text, normalizedLang, FISH_NATIVE_LANGS);
+    : (normalizedLang === 'cu'
+        ? { lang: 'ru', text: normalizeChurchSlavonicForTts(text) || text }
+        : resolvePhoneticTtsTarget(text, normalizedLang, FISH_NATIVE_LANGS));
 
   const effectiveRefId = getFishReferenceIdForLang(
     routed.lang,
@@ -490,7 +1032,7 @@ app.get('/api/tts/klingon', async (req, res) => {
       let resolved: string | null | undefined = undefined;
       try {
         const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 5000);
+        const timer = setTimeout(() => controller.abort(), 8500);
         const pageRes = await fetch(holSentenceUrl, {
           headers: {
             'User-Agent': HOL_BROWSER_UA,
@@ -503,8 +1045,10 @@ app.get('/api/tts/klingon', async (req, res) => {
         if (pageRes.ok) {
           const html = await pageRes.text();
           const sourceMatch =
-            html.match(/<source[^>]+src=["'](\/media\/tts\/audio_[a-zA-Z0-9_-]+\.(?:mp3|ogg|wav))["']/i) ||
-            html.match(/(\/media\/tts\/audio_[a-zA-Z0-9_-]+\.(?:mp3|ogg|wav))/i);
+            html.match(/<source[^>]+src=["'](\/media\/tts\/audio_[a-zA-Z0-9_.-]+\.(?:mp3|ogg|wav))["']/i) ||
+            html.match(/<audio[^>]+src=["'](\/media\/tts\/audio_[a-zA-Z0-9_.-]+\.(?:mp3|ogg|wav))["']/i) ||
+            html.match(/["'](\/media\/tts\/audio_[a-zA-Z0-9_.-]+\.(?:mp3|ogg|wav))["']/i) ||
+            html.match(/(\/media\/tts\/audio_[a-zA-Z0-9_.-]+\.(?:mp3|ogg|wav))/i);
           resolved = sourceMatch ? sourceMatch[1] : null;
         }
       } catch {
@@ -530,7 +1074,7 @@ app.get('/api/tts/klingon', async (req, res) => {
       }
       try {
         const audioController = new AbortController();
-        const audioTimer = setTimeout(() => audioController.abort(), 5000);
+        const audioTimer = setTimeout(() => audioController.abort(), 8500);
         const mp3Res = await fetch(`https://hol.kag.org${mp3Path}`, {
           headers: {
             'User-Agent': HOL_BROWSER_UA,

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { translateText, OFFLINE_INTERNET_REQUIRED_MESSAGE, isNetworkDisconnectError, notifyNetworkOffline } from '../services/geminiService';
 import { VolumeIcon, CloseIcon } from './Icons';
+import { censorText } from '../services/censorshipService';
 
 interface TranslatorScreenProps {
   userLanguage: string;
@@ -49,6 +50,7 @@ export const TRANSLATION_LANGUAGES: LanguageCountryOption[] = [
   { code: 'no', flagCode: 'no', nameRu: 'Норвежский (Norsk)', nameEn: 'Norwegian (Norsk)', countryRu: 'Норвегия • Курс Бета', countryEn: 'Norway • Beta Course', isBeta: true },
   { code: 'hv', flagCode: 'gb', nameRu: 'Высокий валирийский (Valyrio)', nameEn: 'High Valyrian (Valyrio)', countryRu: 'Валирия • Шрифт Бета', countryEn: 'Valyria • Beta Font', fontClass: 'font-valyrian', isBeta: true },
   { code: 'tlh', flagCode: 'us', nameRu: 'Клингонский (tlhIngan Hol)', nameEn: 'Klingon (tlhIngan Hol)', countryRu: 'Клингон • Шрифт Бета', countryEn: 'Qo’noS • Beta Font', fontClass: 'font-klingon', isBeta: true },
+  { code: 'cu', flagCode: 'ru', nameRu: 'Церковнославянский (Словѣ́ньскїй)', nameEn: 'Church Slavonic', countryRu: 'ЦСЯ • Шрифт Ponomar Бета', countryEn: 'Church Slavonic • Ponomar Beta', fontClass: 'font-slavonic', isBeta: true },
   { code: 'yi', flagCode: 'il', nameRu: 'Идиш (ייִדיш)', nameEn: 'Yiddish (ייִדיш)', countryRu: 'Идиш • Курс Бета', countryEn: 'Yiddish • Beta Course', fontClass: 'font-hebrew', dir: 'rtl', isBeta: true },
 ];
 
@@ -216,6 +218,17 @@ export const TranslatorScreen: React.FC<TranslatorScreenProps> = ({
       return;
     }
 
+    const inputCheck = censorText(cleanText, {
+      source: 'translator',
+      lang: userLanguage,
+      recordAudit: true
+    });
+    if (inputCheck.blocked) {
+      playSound('wrong');
+      setToast(inputCheck.warningMessage);
+      return;
+    }
+
     playSound('click');
     setIsLoading(true);
 
@@ -225,9 +238,17 @@ export const TranslatorScreen: React.FC<TranslatorScreenProps> = ({
     try {
       const targetLangName = targetOpt.nameEn;
       const sourceLangName = sourceOpt.nameEn;
-      const res = await translateText(cleanText, targetLangName, sourceLangName);
+      const res = await translateText(inputCheck.cleanText, targetLangName, sourceLangName);
+      const outputCheck = censorText(res, {
+        source: 'translator',
+        lang: userLanguage,
+        recordAudit: false
+      });
 
-      setOutputText(res);
+      setOutputText(outputCheck.cleanText);
+      if (inputCheck.isFlagged || outputCheck.isFlagged) {
+        setToast(inputCheck.warningMessage || outputCheck.warningMessage);
+      }
       setTranslationSourceInfo(
         isRu
           ? '🌐 Онлайн-перевод (DuoWindo6601 Gemini AI • Без VPN и с VPN)'

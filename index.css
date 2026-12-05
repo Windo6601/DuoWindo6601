@@ -11,6 +11,7 @@
   --font-chinese: "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "ZCOOL KuaiLe", "Ma Shan Zheng", sans-serif;
   --font-japanese: "Zen Maru Gothic", "M PLUS Rounded 1c", "Noto Sans JP", "Hiragino Sans", Meiryo, sans-serif;
   --font-valyrian: "Cormorant Garamond", "Cinzel", "Noto Serif", Georgia, serif;
+  --font-slavonic: "Ponomar", "Ponomar Unicode", "Noto Serif", Georgia, serif;
 
   --color-duo-dark: #131F24;
   --color-duo-card: #202F36;
@@ -378,6 +379,32 @@ html.light body,
 .font-valyrian, [data-lang="hv"], :lang(hv), .lang-hv, [data-course-script="valyrian"], [data-course="hv"] {
   font-family: "Cormorant Garamond", "Cinzel", "Noto Serif", Georgia, serif !important;
   letter-spacing: 0.02em;
+}
+
+/* Church Slavonic font (Ponomar — sci.ponomar.net / github.com/slavonic/Ponomar) */
+@font-face {
+  font-family: 'Ponomar';
+  src: url('/fonts/ponomar/Ponomar-Regular.otf') format('opentype'),
+       url('/fonts/ponomar/Ponomar-Regular.ttf') format('truetype'),
+       url('/fonts/ponomar/PonomarUnicode.otf') format('opentype');
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Ponomar Unicode';
+  src: url('/fonts/ponomar/PonomarUnicode.otf') format('opentype'),
+       url('/fonts/ponomar/Ponomar-Regular.otf') format('opentype');
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+
+.font-slavonic, .font-ponomar, [data-lang="cu"], :lang(cu), .lang-cu, [data-course-script="slavonic"], [data-course="cu"] {
+  font-family: "Ponomar", "Ponomar Unicode", "Noto Serif", Georgia, serif !important;
+  letter-spacing: 0.015em;
+  line-height: 1.45;
 }
 
 /* ==========================================================================

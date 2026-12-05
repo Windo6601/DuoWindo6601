@@ -29,7 +29,8 @@ export const SoundIllusionLab: React.FC<SoundIllusionLabProps> = ({
   isLightMode = false,
 }) => {
   const isRu = (user.language || 'ru') !== 'en';
-  const difficultyLevel: 'easy' | 'hard' = user.difficultyLevel === 'hard' ? 'hard' : 'easy';
+  const difficultyLevel: 'easy' | 'medium' | 'hard' =
+    user.difficultyLevel === 'easy' ? 'easy' : user.difficultyLevel === 'medium' ? 'medium' : 'hard';
   const [selectedIllusionIdx, setSelectedIllusionIdx] = useState<number>(0);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [activeTab, setActiveTab] = useState<'explore' | 'quiz'>('explore');
@@ -47,7 +48,7 @@ export const SoundIllusionLab: React.FC<SoundIllusionLabProps> = ({
     return true;
   };
 
-  const handleSwitchDifficulty = (level: 'easy' | 'hard') => {
+  const handleSwitchDifficulty = (level: 'easy' | 'medium' | 'hard') => {
     if (!requireOnline()) return;
     playSound('select');
     const updatedUser: UserProgress = { ...user, difficultyLevel: level };
@@ -123,7 +124,7 @@ export const SoundIllusionLab: React.FC<SoundIllusionLabProps> = ({
     if (opt.isReal) {
       playSound('correct');
       triggerHapticFeedback('correct');
-      const xpReward = difficultyLevel === 'hard' ? 35 : 20;
+      const xpReward = difficultyLevel === 'hard' ? 35 : difficultyLevel === 'medium' ? 28 : 20;
       const updatedUser = { ...user, xp: user.xp + xpReward };
       setUser(updatedUser);
       if (onSaveProgress) onSaveProgress(updatedUser);
@@ -172,6 +173,15 @@ export const SoundIllusionLab: React.FC<SoundIllusionLabProps> = ({
                 }`}
               >
                 🌱 {isRu ? 'Лёгкий' : 'Easy'}
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSwitchDifficulty('medium')}
+                className={`px-3 py-1.5 rounded-xl text-[11px] font-black uppercase tracking-wider transition-all cursor-pointer ${
+                  difficultyLevel === 'medium' ? 'bg-amber-500 text-slate-950 shadow' : 'text-gray-400 hover:text-white'
+                }`}
+              >
+                ⚡ {isRu ? 'Средний' : 'Medium'}
               </button>
               <button
                 type="button"

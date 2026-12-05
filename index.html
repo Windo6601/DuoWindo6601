@@ -114,6 +114,145 @@
         font-style: normal;
         font-display: swap;
       }
+      /* Church Slavonic Typefaces — All OTF Fonts from fonts-churchslavonic.zip (sci.ponomar.net) */
+      @font-face {
+        font-family: 'Ponomar';
+        src: url('/fonts/ponomar/Ponomar-Regular.otf') format('opentype'),
+             url('/fonts/ponomar/Ponomar-Regular.ttf') format('truetype'),
+             url('/fonts/ponomar/PonomarUnicode.otf') format('opentype');
+        font-weight: normal;
+        font-style: normal;
+        font-display: swap;
+      }
+      @font-face {
+        font-family: 'Ponomar Unicode';
+        src: url('/fonts/ponomar/PonomarUnicode.otf') format('opentype'),
+             url('/fonts/ponomar/Ponomar-Regular.otf') format('opentype');
+        font-weight: normal;
+        font-style: normal;
+        font-display: swap;
+      }
+      @font-face {
+        font-family: 'Pochaevsk';
+        src: url('/fonts/ponomar/Pochaevsk-Regular.otf') format('opentype');
+        font-weight: normal;
+        font-style: normal;
+        font-display: swap;
+      }
+      @font-face {
+        font-family: 'Triodion';
+        src: url('/fonts/ponomar/Triodion-Regular.otf') format('opentype');
+        font-weight: normal;
+        font-style: normal;
+        font-display: swap;
+      }
+      @font-face {
+        font-family: 'Acathist';
+        src: url('/fonts/ponomar/Acathist-Regular.otf') format('opentype');
+        font-weight: normal;
+        font-style: normal;
+        font-display: swap;
+      }
+      @font-face {
+        font-family: 'Fedorovsk';
+        src: url('/fonts/ponomar/Fedorovsk-Regular.otf') format('opentype');
+        font-weight: normal;
+        font-style: normal;
+        font-display: swap;
+      }
+      @font-face {
+        font-family: 'Vilnius';
+        src: url('/fonts/ponomar/Vilnius-Regular.otf') format('opentype');
+        font-weight: normal;
+        font-style: normal;
+        font-display: swap;
+      }
+      @font-face {
+        font-family: 'Menaion';
+        src: url('/fonts/ponomar/Menaion-Regular.otf') format('opentype');
+        font-weight: normal;
+        font-style: normal;
+        font-display: swap;
+      }
+      @font-face {
+        font-family: 'Voskresensky';
+        src: url('/fonts/ponomar/Voskresensky-Regular.otf') format('opentype');
+        font-weight: normal;
+        font-style: normal;
+        font-display: swap;
+      }
+      @font-face {
+        font-family: 'Monomakh';
+        src: url('/fonts/ponomar/Monomakh-Regular.otf') format('opentype');
+        font-weight: normal;
+        font-style: normal;
+        font-display: swap;
+      }
+      @font-face {
+        font-family: 'Shafarik';
+        src: url('/fonts/ponomar/Shafarik-Regular.otf') format('opentype');
+        font-weight: normal;
+        font-style: normal;
+        font-display: swap;
+      }
+      @font-face {
+        font-family: 'Indiction';
+        src: url('/fonts/ponomar/Indiction-Regular.otf') format('opentype');
+        font-weight: normal;
+        font-style: normal;
+        font-display: swap;
+      }
+      @font-face {
+        font-family: 'Vertograd';
+        src: url('/fonts/ponomar/Vertograd-Regular.otf') format('opentype');
+        font-weight: normal;
+        font-style: normal;
+        font-display: swap;
+      }
+      @font-face {
+        font-family: 'Cathisma';
+        src: url('/fonts/ponomar/Cathisma-Regular.otf') format('opentype');
+        font-weight: normal;
+        font-style: normal;
+        font-display: swap;
+      }
+      @font-face {
+        font-family: 'Oglavie';
+        src: url('/fonts/ponomar/Oglavie-Regular.otf') format('opentype');
+        font-weight: normal;
+        font-style: normal;
+        font-display: swap;
+      }
+      @font-face {
+        font-family: 'Pomorsky';
+        src: url('/fonts/ponomar/Pomorsky-Regular.otf') format('opentype');
+        font-weight: normal;
+        font-style: normal;
+        font-display: swap;
+      }
+      @font-face {
+        font-family: 'FiraSlav';
+        src: url('/fonts/ponomar/FiraSlav-Regular.otf') format('opentype');
+        font-weight: normal;
+        font-style: normal;
+        font-display: swap;
+      }
+      @font-face {
+        font-family: 'FiraSlav';
+        src: url('/fonts/ponomar/FiraSlav-Bold.otf') format('opentype');
+        font-weight: bold;
+        font-style: normal;
+        font-display: swap;
+      }
+      /* Kuhlenbach Civil Script / Peter the Great Font (fonts.uprock.ru/fonts/kuhlenbach) */
+      @font-face {
+        font-family: 'Kuhlenbach';
+        src: url('/fonts/kuhlenbach/Kuhlenbach-VG0yZ.ttf') format('truetype'),
+             local('Kuhlenbach');
+        font-weight: normal;
+        font-style: normal;
+        font-display: swap;
+      }
 
       body {
         background-color: #131F24;
@@ -199,6 +338,85 @@
       .font-valyrian, [data-lang="hv"], :lang(hv), .lang-hv, [data-course-script="valyrian"], [data-course="hv"] {
         font-family: 'Cormorant Garamond', 'Cinzel', 'Noto Serif', Georgia, serif !important;
         letter-spacing: 0.02em;
+      }
+      /* Church Slavonic Typography (Default: Ponomar OTF) */
+      .font-slavonic, .font-ponomar, .font-otf-ponomar, [data-lang="cu"], :lang(cu), .lang-cu, [data-course-script="slavonic"], [data-course="cu"] {
+        font-family: 'Ponomar', 'Ponomar Unicode', 'Noto Serif', Georgia, serif !important;
+        letter-spacing: 0.015em;
+        line-height: 1.45;
+      }
+      /* All 16 Church Slavonic OTF Font Switcher Rules + Kuhlenbach */
+      [data-slavonic-font="pochaevsk"] .font-slavonic, [data-slavonic-font="pochaevsk"] [data-lang="cu"], [data-slavonic-font="pochaevsk"] :lang(cu), [data-slavonic-font="pochaevsk"] .lang-cu, [data-slavonic-font="pochaevsk"] [data-course-script="slavonic"], [data-slavonic-font="pochaevsk"] [data-course="cu"], .font-otf-pochaevsk {
+        font-family: 'Pochaevsk', 'Ponomar', 'Noto Serif', Georgia, serif !important;
+        letter-spacing: 0.015em; line-height: 1.45;
+      }
+      [data-slavonic-font="triodion"] .font-slavonic, [data-slavonic-font="triodion"] [data-lang="cu"], [data-slavonic-font="triodion"] :lang(cu), [data-slavonic-font="triodion"] .lang-cu, [data-slavonic-font="triodion"] [data-course-script="slavonic"], [data-slavonic-font="triodion"] [data-course="cu"], .font-otf-triodion {
+        font-family: 'Triodion', 'Ponomar', 'Noto Serif', Georgia, serif !important;
+        letter-spacing: 0.015em; line-height: 1.45;
+      }
+      [data-slavonic-font="acathist"] .font-slavonic, [data-slavonic-font="acathist"] [data-lang="cu"], [data-slavonic-font="acathist"] :lang(cu), [data-slavonic-font="acathist"] .lang-cu, [data-slavonic-font="acathist"] [data-course-script="slavonic"], [data-slavonic-font="acathist"] [data-course="cu"], .font-otf-acathist {
+        font-family: 'Acathist', 'Ponomar', 'Noto Serif', Georgia, serif !important;
+        letter-spacing: 0.015em; line-height: 1.45;
+      }
+      [data-slavonic-font="fedorovsk"] .font-slavonic, [data-slavonic-font="fedorovsk"] [data-lang="cu"], [data-slavonic-font="fedorovsk"] :lang(cu), [data-slavonic-font="fedorovsk"] .lang-cu, [data-slavonic-font="fedorovsk"] [data-course-script="slavonic"], [data-slavonic-font="fedorovsk"] [data-course="cu"], .font-otf-fedorovsk {
+        font-family: 'Fedorovsk', 'Ponomar', 'Noto Serif', Georgia, serif !important;
+        letter-spacing: 0.015em; line-height: 1.45;
+      }
+      [data-slavonic-font="vilnius"] .font-slavonic, [data-slavonic-font="vilnius"] [data-lang="cu"], [data-slavonic-font="vilnius"] :lang(cu), [data-slavonic-font="vilnius"] .lang-cu, [data-slavonic-font="vilnius"] [data-course-script="slavonic"], [data-slavonic-font="vilnius"] [data-course="cu"], .font-otf-vilnius {
+        font-family: 'Vilnius', 'Ponomar', 'Noto Serif', Georgia, serif !important;
+        letter-spacing: 0.015em; line-height: 1.45;
+      }
+      [data-slavonic-font="menaion"] .font-slavonic, [data-slavonic-font="menaion"] [data-lang="cu"], [data-slavonic-font="menaion"] :lang(cu), [data-slavonic-font="menaion"] .lang-cu, [data-slavonic-font="menaion"] [data-course-script="slavonic"], [data-slavonic-font="menaion"] [data-course="cu"], .font-otf-menaion {
+        font-family: 'Menaion', 'Ponomar', 'Noto Serif', Georgia, serif !important;
+        letter-spacing: 0.015em; line-height: 1.45;
+      }
+      [data-slavonic-font="voskresensky"] .font-slavonic, [data-slavonic-font="voskresensky"] [data-lang="cu"], [data-slavonic-font="voskresensky"] :lang(cu), [data-slavonic-font="voskresensky"] .lang-cu, [data-slavonic-font="voskresensky"] [data-course-script="slavonic"], [data-slavonic-font="voskresensky"] [data-course="cu"], .font-otf-voskresensky {
+        font-family: 'Voskresensky', 'Ponomar', 'Noto Serif', Georgia, serif !important;
+        letter-spacing: 0.015em; line-height: 1.45;
+      }
+      [data-slavonic-font="monomakh"] .font-slavonic, [data-slavonic-font="monomakh"] [data-lang="cu"], [data-slavonic-font="monomakh"] :lang(cu), [data-slavonic-font="monomakh"] .lang-cu, [data-slavonic-font="monomakh"] [data-course-script="slavonic"], [data-slavonic-font="monomakh"] [data-course="cu"], .font-otf-monomakh {
+        font-family: 'Monomakh', 'Ponomar', 'Noto Serif', Georgia, serif !important;
+        letter-spacing: 0.015em; line-height: 1.45;
+      }
+      [data-slavonic-font="shafarik"] .font-slavonic, [data-slavonic-font="shafarik"] [data-lang="cu"], [data-slavonic-font="shafarik"] :lang(cu), [data-slavonic-font="shafarik"] .lang-cu, [data-slavonic-font="shafarik"] [data-course-script="slavonic"], [data-slavonic-font="shafarik"] [data-course="cu"], .font-otf-shafarik {
+        font-family: 'Shafarik', 'Ponomar', 'Noto Serif', Georgia, serif !important;
+        letter-spacing: 0.015em; line-height: 1.45;
+      }
+      [data-slavonic-font="indiction"] .font-slavonic, [data-slavonic-font="indiction"] [data-lang="cu"], [data-slavonic-font="indiction"] :lang(cu), [data-slavonic-font="indiction"] .lang-cu, [data-slavonic-font="indiction"] [data-course-script="slavonic"], [data-slavonic-font="indiction"] [data-course="cu"], .font-otf-indiction {
+        font-family: 'Indiction', 'Ponomar', 'Noto Serif', Georgia, serif !important;
+        letter-spacing: 0.015em; line-height: 1.45;
+      }
+      [data-slavonic-font="vertograd"] .font-slavonic, [data-slavonic-font="vertograd"] [data-lang="cu"], [data-slavonic-font="vertograd"] :lang(cu), [data-slavonic-font="vertograd"] .lang-cu, [data-slavonic-font="vertograd"] [data-course-script="slavonic"], [data-slavonic-font="vertograd"] [data-course="cu"], .font-otf-vertograd {
+        font-family: 'Vertograd', 'Ponomar', 'Noto Serif', Georgia, serif !important;
+        letter-spacing: 0.015em; line-height: 1.45;
+      }
+      [data-slavonic-font="cathisma"] .font-slavonic, [data-slavonic-font="cathisma"] [data-lang="cu"], [data-slavonic-font="cathisma"] :lang(cu), [data-slavonic-font="cathisma"] .lang-cu, [data-slavonic-font="cathisma"] [data-course-script="slavonic"], [data-slavonic-font="cathisma"] [data-course="cu"], .font-otf-cathisma {
+        font-family: 'Cathisma', 'Ponomar', 'Noto Serif', Georgia, serif !important;
+        letter-spacing: 0.015em; line-height: 1.45;
+      }
+      [data-slavonic-font="oglavie"] .font-slavonic, [data-slavonic-font="oglavie"] [data-lang="cu"], [data-slavonic-font="oglavie"] :lang(cu), [data-slavonic-font="oglavie"] .lang-cu, [data-slavonic-font="oglavie"] [data-course-script="slavonic"], [data-slavonic-font="oglavie"] [data-course="cu"], .font-otf-oglavie {
+        font-family: 'Oglavie', 'Ponomar', 'Noto Serif', Georgia, serif !important;
+        letter-spacing: 0.015em; line-height: 1.45;
+      }
+      [data-slavonic-font="pomorsky"] .font-slavonic, [data-slavonic-font="pomorsky"] [data-lang="cu"], [data-slavonic-font="pomorsky"] :lang(cu), [data-slavonic-font="pomorsky"] .lang-cu, [data-slavonic-font="pomorsky"] [data-course-script="slavonic"], [data-slavonic-font="pomorsky"] [data-course="cu"], .font-otf-pomorsky {
+        font-family: 'Pomorsky', 'Ponomar', 'Noto Serif', Georgia, serif !important;
+        letter-spacing: 0.015em; line-height: 1.45;
+      }
+      [data-slavonic-font="firaslav"] .font-slavonic, [data-slavonic-font="firaslav"] [data-lang="cu"], [data-slavonic-font="firaslav"] :lang(cu), [data-slavonic-font="firaslav"] .lang-cu, [data-slavonic-font="firaslav"] [data-course-script="slavonic"], [data-slavonic-font="firaslav"] [data-course="cu"], .font-otf-firaslav {
+        font-family: 'FiraSlav', 'Ponomar', monospace !important;
+        letter-spacing: 0.01em; line-height: 1.45;
+      }
+      /* Civil Script of Peter I Switcher (Гражданский шрифт Петра 1 • Kuhlenbach) */
+      [data-slavonic-font="kuhlenbach"] .font-slavonic,
+      [data-slavonic-font="kuhlenbach"] [data-lang="cu"],
+      [data-slavonic-font="kuhlenbach"] :lang(cu),
+      [data-slavonic-font="kuhlenbach"] .lang-cu,
+      [data-slavonic-font="kuhlenbach"] [data-course-script="slavonic"],
+      [data-slavonic-font="kuhlenbach"] [data-course="cu"],
+      .font-kuhlenbach {
+        font-family: 'Kuhlenbach', 'Ponomar', 'Ponomar Unicode', 'Noto Serif', Georgia, serif !important;
+        letter-spacing: 0.02em;
+        line-height: 1.45;
       }
       /* Dual Arabic Numerals Styling: European/Western on left, Eastern Arabic on right */
       .arabic-dual-numeral {

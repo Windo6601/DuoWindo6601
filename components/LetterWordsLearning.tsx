@@ -19,6 +19,7 @@ import {
   setKlingonSpeechMode,
 } from '../services/klingonSpeechService';
 import { isRuntimeOnline, notifyNetworkOffline } from '../services/geminiService';
+import { isChurchSlavonicLocked, getChurchSlavonicDaysRemaining } from '../services/languageLockService';
 import { useOnlineStatus } from './OfflineIndicator';
 
 interface LetterWordsLearningProps {
@@ -40,6 +41,8 @@ export const LetterWordsLearning: React.FC<LetterWordsLearningProps> = ({
 }) => {
   const isRu = (user.language || 'ru') !== 'en';
   const isKlingon = currentCourse.id === 'tlh';
+  const isSlavonic = currentCourse.id === 'cu';
+  const isSlavonicLocked = isSlavonic && isChurchSlavonicLocked();
   const difficultyLevel: 'easy' | 'hard' = user.difficultyLevel === 'hard' ? 'hard' : 'easy';
   const words = useMemo(() => getCourseLetterWords(currentCourse.id), [currentCourse.id]);
   const [selectedWord, setSelectedWord] = useState<LetterWordItem | null>(null);
@@ -108,6 +111,10 @@ export const LetterWordsLearning: React.FC<LetterWordsLearningProps> = ({
 
   const startWordQuiz = (specificWord?: LetterWordItem) => {
     if (!requireOnline()) return;
+    if (isSlavonicLocked) {
+      playSound('wrong');
+      return;
+    }
     playSound('select');
     const ex = generateWordExercise(currentCourse.id, specificWord, difficultyLevel);
     setActiveQuizExercise(ex);
@@ -216,14 +223,41 @@ export const LetterWordsLearning: React.FC<LetterWordsLearningProps> = ({
           </div>
           <button
             type="button"
+            disabled={isSlavonicLocked}
             onClick={() => startWordQuiz()}
-            className="px-6 py-3.5 bg-duo-green hover:brightness-110 active:scale-95 text-white font-black text-xs uppercase tracking-wider rounded-2xl border-b-4 border-duo-greenDark shadow-lg transition-all cursor-pointer flex items-center justify-center gap-2"
+            className={`px-6 py-3.5 text-white font-black text-xs uppercase tracking-wider rounded-2xl border-b-4 shadow-lg transition-all flex items-center justify-center gap-2 ${
+              isSlavonicLocked
+                ? 'bg-gray-700 border-gray-800 text-amber-300 cursor-not-allowed opacity-90'
+                : 'bg-duo-green hover:brightness-110 active:scale-95 border-duo-greenDark cursor-pointer'
+            }`}
           >
             <SparklesIcon className="w-4 h-4 text-amber-300" />
-            <span>{isRu ? `Тренировка слов (+${difficultyLevel === 'hard' ? 40 : 25} XP)` : `Practice Words (+${difficultyLevel === 'hard' ? 40 : 25} XP)`}</span>
+            <span>
+              {isSlavonicLocked
+                ? (isRu ? '🔒 Доступно 5 декабря 2026 год' : '🔒 Unlocks Dec 5, 2026')
+                : (isRu ? `Тренировка слов (+${difficultyLevel === 'hard' ? 40 : 25} XP)` : `Practice Words (+${difficultyLevel === 'hard' ? 40 : 25} XP)`)}
+            </span>
           </button>
         </div>
       </div>
+
+      {isSlavonicLocked && (
+        <div className="p-5 rounded-3xl bg-amber-950/60 border-2 border-amber-500/60 text-amber-100 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-xl">
+          <div className="space-y-1 text-left">
+            <div className="text-xs font-black uppercase tracking-wider text-amber-300">
+              🔒 {isRu ? 'Доступ откроется 5 декабря 2026 год' : 'Available December 5, 2026'}
+            </div>
+            <p className="text-xs text-amber-100/90 font-medium">
+              {isRu
+                ? `Раздел «Письмо → Изучение слов (не только буквы)» для Бета-курса «Церковнославянский» будет доступен 5 декабря 2026 года (осталось дн.: ${getChurchSlavonicDaysRemaining()}).`
+                : `Word learning practice for Beta Church Slavonic unlocks on December 5, 2026 (${getChurchSlavonicDaysRemaining()} days left).`}
+            </p>
+          </div>
+          <span className="px-3 py-1.5 rounded-xl bg-amber-500 text-black font-black text-xs shrink-0">
+            05.12.2026 🔒
+          </span>
+        </div>
+      )}
 
       {/* Search Bar */}
       <div className="flex items-center justify-between gap-3">
@@ -278,7 +312,7 @@ export const LetterWordsLearning: React.FC<LetterWordsLearningProps> = ({
             </div>
 
             <div className="mt-3 space-y-1">
-              <h3 className={`text-lg font-black text-white group-hover:text-emerald-300 transition-colors ${isKlingon ? 'font-klingon' : ''}`}>
+              <h3 className={`text-lg font-black text-white group-hover:text-emerald-300 transition-colors ${isKlingon ? 'font-klingon' : isSlavonic ? 'font-slavonic text-xl' : ''}`}>
                 {item.word}
               </h3>
               {isKlingon && (
@@ -325,7 +359,7 @@ export const LetterWordsLearning: React.FC<LetterWordsLearningProps> = ({
                 <span className="text-[10px] uppercase font-black tracking-widest text-emerald-400">
                   {isRu ? `Слово на букву «${selectedWord.char}»` : `Word on letter "${selectedWord.char}"`}
                 </span>
-                <h3 className={`text-2xl font-black text-white ${isKlingon ? 'font-klingon' : ''}`}>
+                <h3 className={`text-2xl font-black text-white ${isKlingon ? 'font-klingon' : isSlavonic ? 'font-slavonic text-3xl' : ''}`}>
                   {selectedWord.word}
                 </h3>
                 {isKlingon && (
@@ -346,7 +380,7 @@ export const LetterWordsLearning: React.FC<LetterWordsLearningProps> = ({
                 {selectedWord.lettersBreakdown.map((ltr, idx) => (
                   <span
                     key={idx}
-                    className={`min-w-8 h-8 px-2 rounded-xl bg-gray-800 border border-gray-700 text-white font-black text-sm flex items-center justify-center shadow-sm ${isKlingon ? 'font-klingon' : ''}`}
+                    className={`min-w-8 h-8 px-2 rounded-xl bg-gray-800 border border-gray-700 text-white font-black text-sm flex items-center justify-center shadow-sm ${isKlingon ? 'font-klingon' : isSlavonic ? 'font-slavonic text-base' : ''}`}
                   >
                     {ltr}
                   </span>
@@ -437,15 +471,28 @@ export const LetterWordsLearning: React.FC<LetterWordsLearningProps> = ({
             {/* Start Practice button */}
             <button
               type="button"
+              disabled={isSlavonicLocked}
               onClick={() => {
+                if (isSlavonicLocked) {
+                  playSound('wrong');
+                  return;
+                }
                 const target = selectedWord;
                 setSelectedWord(null);
                 startWordQuiz(target);
               }}
-              className="w-full py-3.5 bg-duo-green hover:brightness-110 text-white font-black text-xs uppercase tracking-wider rounded-2xl border-b-4 border-duo-greenDark active:border-b-0 active:translate-y-1 shadow-xl transition-all cursor-pointer flex items-center justify-center gap-2"
+              className={`w-full py-3.5 text-white font-black text-xs uppercase tracking-wider rounded-2xl border-b-4 shadow-xl transition-all flex items-center justify-center gap-2 ${
+                isSlavonicLocked
+                  ? 'bg-gray-700 border-gray-800 text-amber-300 cursor-not-allowed opacity-90'
+                  : 'bg-duo-green hover:brightness-110 border-duo-greenDark active:border-b-0 active:translate-y-1 cursor-pointer'
+              }`}
             >
-              <span>✏️</span>
-              <span>{isRu ? 'Собрать это слово по буквам' : 'Assemble this word'}</span>
+              <span>{isSlavonicLocked ? '🔒' : '✏️'}</span>
+              <span>
+                {isSlavonicLocked
+                  ? (isRu ? 'Будет доступно 5 декабря 2026 год' : 'Unlocks December 5, 2026')
+                  : (isRu ? 'Собрать это слово по буквам' : 'Assemble this word')}
+              </span>
             </button>
           </div>
         </div>
@@ -497,7 +544,7 @@ export const LetterWordsLearning: React.FC<LetterWordsLearningProps> = ({
                         key={`${t.id}_${idx}`}
                         type="button"
                         onClick={() => handleRemoveTile(idx)}
-                        className={`min-w-10 h-10 px-2 rounded-xl bg-duo-green text-white font-black text-base flex items-center justify-center shadow-md cursor-pointer hover:bg-red-500 transition-colors ${isKlingon ? 'font-klingon' : ''}`}
+                        className={`min-w-10 h-10 px-2 rounded-xl bg-duo-green text-white font-black text-base flex items-center justify-center shadow-md cursor-pointer hover:bg-red-500 transition-colors ${isKlingon ? 'font-klingon' : isSlavonic ? 'font-slavonic text-lg' : ''}`}
                         title={isRu ? 'Удалить букву' : 'Remove letter'}
                       >
                         {t.letter}
@@ -516,7 +563,7 @@ export const LetterWordsLearning: React.FC<LetterWordsLearningProps> = ({
                         type="button"
                         disabled={isUsed || quizFeedback !== 'idle'}
                         onClick={() => handleTileClick(t)}
-                        className={`min-w-11 h-11 px-2.5 rounded-2xl font-black text-base flex items-center justify-center transition-all cursor-pointer border-b-4 ${isKlingon ? 'font-klingon' : ''} ${
+                        className={`min-w-11 h-11 px-2.5 rounded-2xl font-black text-base flex items-center justify-center transition-all cursor-pointer border-b-4 ${isKlingon ? 'font-klingon' : isSlavonic ? 'font-slavonic text-lg' : ''} ${
                           isUsed
                             ? 'opacity-20 bg-gray-800 text-gray-500 border-gray-900 pointer-events-none'
                             : 'bg-gray-800 hover:bg-gray-700 text-white border-gray-900 active:translate-y-1 active:border-b-0 shadow-md'
@@ -561,7 +608,7 @@ export const LetterWordsLearning: React.FC<LetterWordsLearningProps> = ({
                       }`}
                     >
                       <div>
-                        <span className={`font-black text-base block ${isKlingon && activeQuizExercise.type === 'listen_word' ? 'font-klingon' : ''}`}>
+                        <span className={`font-black text-base block ${isKlingon && activeQuizExercise.type === 'listen_word' ? 'font-klingon' : isSlavonic && activeQuizExercise.type === 'listen_word' ? 'font-slavonic text-lg' : ''}`}>
                           {opt.text}
                         </span>
                         {isKlingon && activeQuizExercise.type === 'listen_word' && (

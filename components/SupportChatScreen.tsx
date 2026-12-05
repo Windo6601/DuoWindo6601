@@ -8,6 +8,7 @@ import {
   CheckCircleIcon, 
   ArrowRightIcon
 } from './Icons';
+import { censorText } from '../services/censorshipService';
 
 interface SupportChatScreenProps {
   user: UserProgress;
@@ -77,9 +78,27 @@ export const SupportChatScreen: React.FC<SupportChatScreenProps> = ({
   }, [messages]);
 
   const handleSendMessage = (textToSend?: string) => {
-    const text = (textToSend || input).trim();
-    if (!text) return;
+    const rawText = (textToSend || input).trim();
+    if (!rawText) return;
 
+    const censored = censorText(rawText, {
+      source: 'support_chat',
+      lang: user.language || 'ru',
+      userName: user.name || user.username,
+      recordAudit: true
+    });
+
+    if (censored.blocked) {
+      playSound?.('wrong');
+      setToast?.(censored.warningMessage);
+      return;
+    }
+
+    if (censored.isFlagged) {
+      setToast?.(censored.warningMessage);
+    }
+
+    const text = censored.cleanText;
     playSound?.('click');
 
     const userMsg: SupportMessage = {

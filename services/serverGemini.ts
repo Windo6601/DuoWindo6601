@@ -613,7 +613,7 @@ const TTS_LANGUAGE_LABELS: Record<string, string> = {
   ru: 'Russian', es: 'Spanish', de: 'German', fr: 'French', it: 'Italian', pt: 'Portuguese',
   ja: 'Japanese', zh: 'Mandarin Chinese', ko: 'Korean', ar: 'Arabic', he: 'Hebrew', yi: 'Yiddish',
   sv: 'Swedish', no: 'Norwegian', la: 'Classical Latin', eo: 'Esperanto', tt: 'Tatar',
-  hv: 'High Valyrian', uk: 'Ukrainian', be: 'Belarusian', kk: 'Kazakh', uz: 'Uzbek',
+  hv: 'High Valyrian', cu: 'Church Slavonic', uk: 'Ukrainian', be: 'Belarusian', kk: 'Kazakh', uz: 'Uzbek',
   ky: 'Kyrgyz', az: 'Azerbaijani', hy: 'Armenian', ka: 'Georgian', tr: 'Turkish',
   pl: 'Polish', fi: 'Finnish', hu: 'Hungarian', is: 'Icelandic', eu: 'Basque',
   id: 'Indonesian', hi: 'Hindi', nl: 'Dutch', el: 'Greek', ro: 'Romanian', mo: 'Romanian',
@@ -629,7 +629,9 @@ async function fetchServerGoogleTtsAudio(rawText: string, rawLang: string): Prom
     : (phonetic && GTTS_SUPPORTED_LANGS.has(phonetic.lang)
       ? (phonetic.lang === 'zh' ? 'zh-CN' : phonetic.lang)
       : null);
-  const textToSpeak = gttsTarget ? rawText : (phonetic ? phonetic.text : rawText);
+  const textToSpeak = gttsTarget
+    ? (gttsTarget.textTransform ? gttsTarget.textTransform(rawText) : rawText)
+    : (phonetic ? phonetic.text : rawText);
   if (!tl || !textToSpeak.trim()) return null;
 
   const trimmed = textToSpeak.trim().slice(0, 200);
@@ -780,12 +782,12 @@ export async function handleGeminiTTS(req: Request, res: Response): Promise<void
       : resolvePhoneticTtsTarget(text, normalizedLang, FISH_NATIVE_LANGS);
 
     const refId = getFishReferenceIdForLang(routed.lang);
-    if (FISH_NATIVE_LANGS.has(routed.lang) && refId) {
+    const envFishKey = (process.env.FISH_AUDIO_API_KEY || '').trim();
+    const fishApiKey = (envFishKey && envFishKey.startsWith('sk-fish-'))
+      ? envFishKey
+      : 'sk-fish-u5Iq7Y832NDeKO1mTkjc5_thtfuYFZ8HIiSX7xfNwyo';
+    if (FISH_NATIVE_LANGS.has(routed.lang) && refId && fishApiKey.startsWith('sk-fish-')) {
       try {
-        const envFishKey = (process.env.FISH_AUDIO_API_KEY || '').trim();
-        const fishApiKey = (envFishKey && envFishKey.startsWith('sk-fish-'))
-          ? envFishKey
-          : 'sk-fish-u5Iq7Y832NDeKO1mTkjc5_thtfuYFZ8HIiSX7xfNwyo';
         const fishController = new AbortController();
         const fishTimeout = setTimeout(() => fishController.abort(), 5500);
         const fishRes = await fetch('https://api.fish.audio/v1/tts', {

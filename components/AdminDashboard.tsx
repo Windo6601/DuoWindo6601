@@ -7,6 +7,7 @@ import { AdminGeminiKeyManager } from './AdminGeminiKeyManager';
 import { AdminSecurityAudit } from './AdminSecurityAudit';
 import { AdminAccessMatrix } from './AdminAccessMatrix';
 import { AdminFishAudioManager } from './AdminFishAudioManager';
+import { CensorshipSettingsCard } from './CensorshipSettingsCard';
 import {
   getAdminApiKeyDetails,
   saveAdminApiKey,
@@ -312,7 +313,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [unlockError, setUnlockError] = useState<string>('');
 
   // Dashboard Data states
-  const [activeTab, setActiveTab] = useState<'reviews' | 'streak_recovery' | 'gemini_keys' | 'fish_audio' | 'users' | 'security_audit' | 'permissions_matrix'>('gemini_keys');
+  const [activeTab, setActiveTab] = useState<'reviews' | 'streak_recovery' | 'gemini_keys' | 'fish_audio' | 'users' | 'security_audit' | 'permissions_matrix' | 'censorship'>('gemini_keys');
   const [showSecurityAuditModal, setShowSecurityAuditModal] = useState<boolean>(false);
 
   // Live Token & Rules Audit State
@@ -1589,6 +1590,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             <span className="text-base">📊</span>
             <span>Мониторинг</span>
           </button>
+
+          <button
+            onClick={() => { playSound?.('click'); setActiveTab('censorship'); }}
+            className={`flex-1 min-w-[160px] py-3 px-4 rounded-xl font-black text-xs uppercase tracking-wider transition-all flex items-center justify-center space-x-2 ${
+              activeTab === 'censorship'
+                ? 'bg-gradient-to-r from-emerald-500 to-teal-500 text-black shadow-lg shadow-emerald-950/50 scale-[1.02]'
+                : 'text-gray-400 hover:text-white hover:bg-gray-800'
+            }`}
+          >
+            <span className="text-base">🦉</span>
+            <span>Цензура Duolingo</span>
+          </button>
         </div>
 
         {/* ========================================================================= */}
@@ -1636,6 +1649,34 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               isTokenAuditDenied={tokenAuditState.isAccessDenied}
               playSound={playSound}
               setToast={setToast}
+            />
+          </div>
+        )}
+
+        {/* ========================================================================= */}
+        {/* TAB: CENSORSHIP & MODERATION (DUOLINGO SAFETY FILTER) */}
+        {/* ========================================================================= */}
+        {activeTab === 'censorship' && (
+          <div className="space-y-4 animate-in fade-in">
+            {(!isOwnerByEmail || tokenAuditState.isAccessDenied) && (
+              <AdminActionLockBanner
+                title="Access is denied / Доступ запрещен • Цензура и стоп-слова"
+                message="Управление глобальной цензурой DuoWindo6601, добавление стоп-слов и очистка журнала доступны только подтвержденным администраторам."
+              />
+            )}
+            <CensorshipSettingsCard
+              userLanguage={user.language || 'ru'}
+              playSound={playSound}
+              setToast={setToast}
+              isAdminView={true}
+              hasInsufficientRights={!isOwnerByEmail || tokenAuditState.isAccessDenied}
+              onSyncUserField={(mode, censorBrandMentions) => {
+                onUpdateUser?.((prev) => ({
+                  ...prev,
+                  censorshipMode: mode,
+                  censorBrandMentions
+                }));
+              }}
             />
           </div>
         )}

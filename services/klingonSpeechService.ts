@@ -12,7 +12,13 @@ import { isAppOnlineNow, setAppOnlineState } from './networkState.ts';
 
 export const KLINGON_SENTENCE_PLAYER_BASE = 'https://hol.kag.org/sentence/';
 export const KLINGON_HOL_NUQNEH_URL = 'https://hol.kag.org/sentence/nuqneH';
+// Replaced legacy sentence/Hello with sentence/nuqneH per user specification
 export const KLINGON_HOL_HELLO_URL = KLINGON_HOL_NUQNEH_URL;
+export const KLINGON_GITHUB_DICT_URL = 'https://github.com/PanderMusubi/klingon';
+export const KLINGON_HUNSPELL_LATN_CMD = 'hunspell -d tlh_Latn -a /usr/share/dict/klingon-latin';
+export const KLINGON_HUNSPELL_PIQAD_CMD = 'hunspell -d tlh -a /usr/share/dict/klingon';
+export const KLINGON_NUSPELL_LATN_CMD = 'nuspell -d tlh_Latn /usr/share/dict/klingon-latin';
+export const KLINGON_NUSPELL_PIQAD_CMD = 'nuspell -d tlh /usr/share/dict/klingon';
 export const KLINGON_SAM_HOMEPAGE = 'https://discordier.github.io/sam/';
 
 export type KlingonSpeechSource = 'auto' | 'client' | 'hol';
@@ -520,9 +526,8 @@ const stopActiveAudio = () => {
   if (activeAudioEl) {
     try {
       activeAudioEl.pause();
-      activeAudioEl.src = '';
+      activeAudioEl.currentTime = 0;
     } catch {}
-    activeAudioEl = null;
   }
   if (activeAudioUrl) {
     try {
@@ -532,33 +537,104 @@ const stopActiveAudio = () => {
   }
 };
 
-const playBlobViaHtmlAudio = async (blob: Blob, playbackRate: number = 1.0): Promise<boolean> => {
-  if (typeof window === 'undefined') return false;
-  stopActiveAudio();
-  const url = URL.createObjectURL(blob);
-  activeAudioUrl = url;
-  const audio = new Audio(url);
-  audio.playbackRate = playbackRate;
-  activeAudioEl = audio;
-
+const playDirectKlingonAudioStream = (speakableTlh: string, isSlow: boolean): Promise<boolean> => {
+  if (typeof window === 'undefined') return Promise.resolve(false);
   return new Promise<boolean>((resolve) => {
-    audio.onended = () => {
-      if (activeAudioUrl === url) {
-        URL.revokeObjectURL(url);
-        activeAudioUrl = null;
+    try {
+      stopActiveAudio();
+      const streamUrl = `/api/tts/klingon?text=${encodeURIComponent(speakableTlh)}${isSlow ? '&slow=1' : ''}`;
+      const audio = new Audio();
+      activeAudioEl = audio;
+
+      let settled = false;
+      const finish = (ok: boolean) => {
+        if (!settled) {
+          settled = true;
+          resolve(ok);
+        }
+      };
+
+      const timer = setTimeout(() => {
+        finish(false);
+      }, 10000);
+
+      audio.onplay = () => {
+        clearTimeout(timer);
+        finish(true);
+      };
+
+      audio.onended = () => {
+        clearTimeout(timer);
+        finish(true);
+      };
+
+      audio.onerror = () => {
+        clearTimeout(timer);
+        finish(false);
+      };
+
+      audio.onloadedmetadata = () => {
+        if (isSlow) {
+          try { audio.playbackRate = 0.78; } catch {}
+        }
+      };
+
+      audio.src = streamUrl;
+      const playPromise = audio.play();
+      if (playPromise !== undefined) {
+        playPromise.catch(() => {
+          clearTimeout(timer);
+          finish(false);
+        });
       }
-      resolve(true);
-    };
-    audio.onerror = () => {
-      if (activeAudioUrl === url) {
-        URL.revokeObjectURL(url);
-        activeAudioUrl = null;
+    } catch {
+      resolve(false);
+    }
+  });
+};
+
+const playBlobViaHtmlAudio = (blob: Blob, playbackRate: number = 1.0): Promise<boolean> => {
+  if (typeof window === 'undefined') return Promise.resolve(false);
+  stopActiveAudio();
+  return new Promise<boolean>((resolve) => {
+    try {
+      const url = URL.createObjectURL(blob);
+      activeAudioUrl = url;
+      const audio = new Audio();
+      activeAudioEl = audio;
+
+      audio.onloadedmetadata = () => {
+        if (playbackRate !== 1.0) {
+          try { audio.playbackRate = playbackRate; } catch {}
+        }
+      };
+
+      audio.onended = () => {
+        if (activeAudioUrl === url) {
+          try { URL.revokeObjectURL(url); } catch {}
+          activeAudioUrl = null;
+        }
+        resolve(true);
+      };
+
+      audio.onerror = () => {
+        if (activeAudioUrl === url) {
+          try { URL.revokeObjectURL(url); } catch {}
+          activeAudioUrl = null;
+        }
+        resolve(false);
+      };
+
+      audio.src = url;
+      const playPromise = audio.play();
+      if (playPromise !== undefined) {
+        playPromise.catch(() => {
+          resolve(false);
+        });
       }
+    } catch {
       resolve(false);
-    };
-    audio.play().catch(() => {
-      resolve(false);
-    });
+    }
   });
 };
 
@@ -595,7 +671,7 @@ const fetchHolKlingonAudioBlob = async (
 
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 7500);
+    const timer = setTimeout(() => controller.abort(), 9000);
     const res = await fetch(`/api/tts/klingon?text=${encodeURIComponent(normalizedTlh)}${isSlow ? '&slow=1' : ''}`, {
       cache: 'no-store',
       signal: controller.signal,
@@ -711,7 +787,21 @@ export const playKlingonSpeech = async (
   const safeSlug = speakableTlh.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'klingon';
   const effectivePref = sourcePref === 'auto' ? getKlingonSpeechMode() : sourcePref;
 
+  // 1. Direct stream playback from hol.kag.org via /api/tts/klingon
   if (effectivePref !== 'client' && isAppOnlineNow()) {
+    const streamOk = await playDirectKlingonAudioStream(speakableTlh, isSlow);
+    if (streamOk) {
+      lastAudioInfo = {
+        text,
+        normalizedTlh: speakableTlh,
+        source: 'hol-mp3',
+        mimeType: 'audio/mpeg',
+        filename: `klingon_${safeSlug}${isSlow ? '_slow' : ''}_hol.mp3`,
+      };
+      return true;
+    }
+
+    // Secondary attempt: blob-based playback
     const remote = await fetchHolKlingonAudioBlob(speakableTlh, isSlow);
     if (remote) {
       const isMp3 = remote.source === 'hol-mp3' || remote.blob.type.includes('mpeg');
@@ -730,7 +820,7 @@ export const playKlingonSpeech = async (
     }
   }
 
-  // Client-Side SAM (Software Automatic Mouth) Synthesizer (online-only)
+  // 2. Client-Side SAM (Software Automatic Mouth) Synthesizer fallback
   const wavBlob = synthesizeClientKlingonWavBlob(speakableTlh, isSlow);
   lastAudioInfo = {
     text,

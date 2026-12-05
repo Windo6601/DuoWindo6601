@@ -160,30 +160,22 @@ export async function preparePwaCachesAndWorker(): Promise<void> {
 
   try {
     if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
-      const reg = await navigator.serviceWorker.getRegistration();
-      if (reg) {
-        await reg.update();
-        if (reg.waiting) {
-          reg.waiting.postMessage({ type: 'SKIP_WAITING' });
-        }
-      }
+      const regs = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(regs.map((r) => r.unregister()));
     }
   } catch {
-    // Ignore service worker update failure
+    // Ignore service worker cleanup failure
   }
 }
 
 export async function verifyServiceWorkerRegistration(): Promise<boolean> {
   try {
-    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
-      const reg = await navigator.serviceWorker.getRegistration();
-      if (reg) {
-        await reg.update();
-        return Boolean(reg.active || reg.waiting || reg.installing);
-      }
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      return false;
     }
+    const res = await fetch('/api/server-info', { cache: 'no-store' });
+    return res.ok;
   } catch {
-    // Ignore SW check error
+    return false;
   }
-  return false;
 }

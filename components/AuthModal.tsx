@@ -29,6 +29,9 @@ import {
   AVAILABLE_SWITCH_LANGUAGES 
 } from '../services/languageLockService';
 import { GoogleRecaptcha } from './GoogleRecaptcha';
+import { isAppOnlineNow } from '../services/networkState';
+import { notifyNetworkOffline, OFFLINE_INTERNET_REQUIRED_MESSAGE } from '../services/geminiService';
+import { validateSafeName } from '../services/censorshipService';
 
 export interface AuthModalProps {
   isOpen: boolean;
@@ -461,15 +464,32 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     }
   };
 
-  // Instant 1-click fallback to local account when Firebase Auth provider is disabled
+  // Instant 1-click fallback to local account when Firebase Auth provider is disabled (online only)
   const handleQuickLocalFallback = () => {
+    if (!isAppOnlineNow()) {
+      playSound('wrong');
+      notifyNetworkOffline();
+      setErrorMessage(OFFLINE_INTERNET_REQUIRED_MESSAGE);
+      setToast(OFFLINE_INTERNET_REQUIRED_MESSAGE);
+      return;
+    }
     playSound('click');
     localStorage.setItem('duo_reg_prompt_seen_6601', 'true');
 
     if (activeTab === 'register') {
       const cleanEmail = email.trim().toLowerCase() || `${username.trim() || 'user'}@duowindo.local`;
       const cleanUsername = username.trim().replace(/^@/, '').toLowerCase() || `user_${Math.floor(1000 + Math.random() * 9000)}`;
-      const cleanDisplayName = displayName.trim() || cleanUsername || (isRu ? 'Ученик' : 'Learner');
+      const rawDisplayName = displayName.trim() || cleanUsername || (isRu ? 'Ученик' : 'Learner');
+      const nameCheck = validateSafeName(rawDisplayName, user.language || 'ru');
+      const unameCheck = validateSafeName(cleanUsername, user.language || 'ru');
+      if (!nameCheck.ok || !unameCheck.ok) {
+        const msg = !nameCheck.ok ? nameCheck.reason : unameCheck.reason;
+        setErrorMessage(msg);
+        setToast(msg);
+        playSound('wrong');
+        return;
+      }
+      const cleanDisplayName = nameCheck.sanitized;
       const cleanPass = password || '123456';
 
       const newUserProgress: UserProgress = applyCountryAndCoursePreferences({
@@ -597,6 +617,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     setErrorMessage(null);
     setSuccessMessage(null);
 
+    if (!isAppOnlineNow()) {
+      playSound('wrong');
+      notifyNetworkOffline();
+      setErrorMessage(OFFLINE_INTERNET_REQUIRED_MESSAGE);
+      setToast(OFFLINE_INTERNET_REQUIRED_MESSAGE);
+      return;
+    }
+
     const cleanIdent = email.trim();
     const cleanPass = password;
 
@@ -679,8 +707,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         const code = authErr?.code || '';
         const isNotAllowed = code === 'auth/operation-not-allowed' || authErr?.message?.includes('operation-not-allowed');
 
-        // Check if there is a local offline account matching this username/email
-        const localAcc = findLocalAccount(cleanIdent);
+        // Check if there is a local synced account matching this username/email (only while online)
+        const localAcc = isAppOnlineNow() ? findLocalAccount(cleanIdent) : null;
         if (localAcc && localAcc.userProgress) {
           // If password was stored, check it
           if (localAcc.password && cleanPass && localAcc.password !== cleanPass) {
@@ -757,6 +785,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     setErrorMessage(null);
     setSuccessMessage(null);
 
+    if (!isAppOnlineNow()) {
+      playSound('wrong');
+      notifyNetworkOffline();
+      setErrorMessage(OFFLINE_INTERNET_REQUIRED_MESSAGE);
+      setToast(OFFLINE_INTERNET_REQUIRED_MESSAGE);
+      return;
+    }
+
     const cleanEmail = email.trim().toLowerCase();
     const cleanUsername = username.trim().replace(/^@/, '').toLowerCase();
     const cleanDisplayName = displayName.trim() || cleanUsername || (isRu ? 'Ученик' : 'Learner');
@@ -788,6 +824,16 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     }
     if (!/^[a-zA-Z0-9_.-]+$/.test(cleanUsername)) {
       setErrorMessage(isRu ? 'Имя пользователя может содержать только латинские буквы, цифры и _ - .' : 'Username can only contain English letters, numbers, and _ - .');
+      playSound('wrong');
+      return;
+    }
+
+    const displayCheck = validateSafeName(cleanDisplayName, user.language || 'ru');
+    const usernameCheck = validateSafeName(cleanUsername, user.language || 'ru');
+    if (!displayCheck.ok || !usernameCheck.ok) {
+      const msg = !displayCheck.ok ? displayCheck.reason : usernameCheck.reason;
+      setErrorMessage(msg);
+      setToast(msg);
       playSound('wrong');
       return;
     }
@@ -846,9 +892,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           setIsOperationNotAllowed(true);
           setNotAllowedProvider('email');
           console.warn('Firebase Auth email registration disabled in console, proceeding with full local registration.');
+        } else if (!isAppOnlineNow() || code === 'auth/network-request-failed') {
+          notifyNetworkOffline();
+          throw new Error(OFFLINE_INTERNET_REQUIRED_MESSAGE);
         } else {
-          // If auth provider disabled or network/offline, we still proceed with local profile and warn
-          console.warn('Proceeding with full local account registration fallback:', authErr.message);
+          // Only proceed when online if non-network Firebase console limitation
+          console.warn('Proceeding with online account profile sync:', authErr.message);
         }
       }
 
@@ -914,6 +963,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const handleGoogleAuth = async () => {
     setErrorMessage(null);
     setRecaptchaError(null);
+
+    if (!isAppOnlineNow()) {
+      playSound('wrong');
+      notifyNetworkOffline();
+      setErrorMessage(OFFLINE_INTERNET_REQUIRED_MESSAGE);
+      setToast(OFFLINE_INTERNET_REQUIRED_MESSAGE);
+      return;
+    }
 
     if (!recaptchaToken) {
       setRecaptchaError(isRu ? 'Пожалуйста, подтвердите капчу Google reCAPTCHA («Я не робот») перед входом через Google' : 'Please complete the Google reCAPTCHA verification before Google Sign-In');
@@ -1020,8 +1077,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         triggerConfetti();
         setToast(
           isRu 
-            ? `🌐 Вход выполнен через Google (Автономный профиль, провайдер отключен в Firebase)` 
-            : `🌐 Signed in with Google (Offline profile, auth provider disabled in Firebase)`
+            ? `🌐 Вход выполнен через Google (профиль синхронизирован локально)` 
+            : `🌐 Signed in with Google (local profile synced)`
         );
         onClose();
         return;
@@ -1256,12 +1313,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               <span className="text-xl shrink-0">💡</span>
               <div className="text-xs">
                 <p className="font-black text-amber-300 uppercase">
-                  {isRu ? 'Автономный режим аккаунта' : 'Offline Account Mode'}
+                  {isRu ? 'Резервный вход в аккаунт (Онлайн)' : 'Fallback Account Sign-In (Online)'}
                 </p>
                 <p className="text-amber-200/90 font-medium">
                   {isRu 
-                    ? 'Провайдер авторизации отключен в Firebase (auth/operation-not-allowed). Вы можете войти в локальный профиль в один клик!' 
-                    : 'Auth provider disabled in Firebase (auth/operation-not-allowed). You can sign in locally with 1 click!'}
+                    ? 'Провайдер авторизации отключен в Firebase (auth/operation-not-allowed). Вы можете войти в профиль в один клик при активном подключении к интернету!' 
+                    : 'Auth provider disabled in Firebase (auth/operation-not-allowed). You can sign in with 1 click while online!'}
                 </p>
               </div>
             </div>

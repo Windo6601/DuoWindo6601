@@ -1,5 +1,13 @@
 import { Course } from '../types';
-import { callServerGemini, MODEL_FREE } from './geminiService';
+import {
+  callServerGemini,
+  isNetworkDisconnectError,
+  MODEL_FREE,
+  MODEL_PRO,
+  notifyNetworkOffline,
+  OFFLINE_INTERNET_REQUIRED_MESSAGE,
+} from './geminiService';
+import { isAppOnlineNow } from './networkState';
 import { normalizeCourseLangCode } from './multilingualTtsHelper';
 
 export interface DuoRadioCue {
@@ -984,7 +992,7 @@ export function getCuratedRadioEpisodes(
   ];
 }
 
-export const NON_LANGUAGE_COURSE_IDS = new Set(['math', 'music', 'chess', 'coding', 'art']);
+export const NON_LANGUAGE_COURSE_IDS = new Set(['math', 'music', 'chess', 'coding', 'art', 'logic', 'physics', 'astronomy', 'finance']);
 export const RADIO_UNAVAILABLE_LANGUAGE_IDS = new Set(['tlh']);
 
 export const FALLBACK_RADIO_COURSES: Course[] = [
@@ -1021,7 +1029,8 @@ export const FALLBACK_RADIO_COURSES: Course[] = [
   { id: 'no', name: 'Norwegian', localName: 'Норвежский (Norsk)', flagCode: 'no', themeColor: 'bg-red-600', themeBorder: 'border-red-800', mascotVariant: 'default', isBeta: true },
   { id: 'tt', name: 'Tatar', localName: 'Татарский (Татар теле)', flagCode: 'ru', themeColor: 'bg-teal-600', themeBorder: 'border-teal-800', mascotVariant: 'default', isBeta: true },
   { id: 'hv', name: 'High Valyrian', localName: 'Высокий валирийский (Valyrio)', flagCode: 'gb', themeColor: 'bg-purple-700', themeBorder: 'border-purple-900', mascotVariant: 'default', isBeta: true },
-  { id: 'yi', name: 'Yiddish', localName: 'Идиш (ייִдиш)', flagCode: 'il', themeColor: 'bg-indigo-600', themeBorder: 'border-indigo-800', mascotVariant: 'default', isBeta: true },
+  { id: 'cu', name: 'Church Slavonic', localName: 'Церковнославянский (Словѣ́ньскїй)', flagCode: 'ru', themeColor: 'bg-amber-700', themeBorder: 'border-amber-900', mascotVariant: 'default', isBeta: true },
+  { id: 'yi', name: 'Yiddish', localName: 'Идиш (ייִדיш)', flagCode: 'il', themeColor: 'bg-indigo-600', themeBorder: 'border-indigo-800', mascotVariant: 'default', isBeta: true },
   { id: 'tab', name: 'Tabasaran', localName: 'Табасаранский (Табасаран)', flagCode: 'ru', themeColor: 'bg-purple-600', themeBorder: 'border-purple-800', mascotVariant: 'default' },
   { id: 'cv', name: 'Chuvash', localName: 'Чувашский (Чӑвашла)', flagCode: 'ru', themeColor: 'bg-amber-600', themeBorder: 'border-amber-800', mascotVariant: 'default' },
   { id: 'hu', name: 'Hungarian', localName: 'Венгерский (Magyar)', flagCode: 'hu', themeColor: 'bg-red-500', themeBorder: 'border-red-700', mascotVariant: 'default' },
@@ -1035,7 +1044,11 @@ export const FALLBACK_RADIO_COURSES: Course[] = [
   { id: 'music', name: 'Music', localName: 'Музыка (Курс не является языком • Ноты и ритм)', flagCode: 'music', themeColor: 'bg-pink-500', themeBorder: 'border-pink-700', mascotVariant: 'music' },
   { id: 'chess', name: 'Chess', localName: 'Шахматы (Курс не является языком • Навык/Игра)', flagCode: 'chess', themeColor: 'bg-slate-600', themeBorder: 'border-slate-800', mascotVariant: 'chess' },
   { id: 'coding', name: 'Programming', localName: 'Программирование (Курс не является языком • Навык/Игра)', flagCode: 'coding', themeColor: 'bg-indigo-600', themeBorder: 'border-indigo-800', mascotVariant: 'default' },
-  { id: 'art', name: 'Art', localName: 'Рисование и Каллиграфия (Курс не является языком • Творчество)', flagCode: 'art', themeColor: 'bg-amber-600', themeBorder: 'border-amber-800', mascotVariant: 'default' }
+  { id: 'art', name: 'Art', localName: 'Рисование и Каллиграфия (Курс не является языком • Творчество)', flagCode: 'art', themeColor: 'bg-amber-600', themeBorder: 'border-amber-800', mascotVariant: 'default' },
+  { id: 'logic', name: 'Logic & Puzzles', localName: 'Логика и Головоломки (Бета Не Язык)', flagCode: 'logic', themeColor: 'bg-violet-600', themeBorder: 'border-violet-800', mascotVariant: 'default', isBeta: true },
+  { id: 'physics', name: 'Physics', localName: 'Физика и Опыты (Бета Не Язык)', flagCode: 'physics', themeColor: 'bg-cyan-600', themeBorder: 'border-cyan-800', mascotVariant: 'default', isBeta: true },
+  { id: 'astronomy', name: 'Astronomy', localName: 'Астрономия и Космос (Бета Не Язык)', flagCode: 'astronomy', themeColor: 'bg-slate-700', themeBorder: 'border-slate-900', mascotVariant: 'default', isBeta: true },
+  { id: 'finance', name: 'Financial Literacy', localName: 'Финансовая грамотность (Бета Не Язык)', flagCode: 'finance', themeColor: 'bg-emerald-700', themeBorder: 'border-emerald-900', mascotVariant: 'default', isBeta: true }
 ];
 
 export interface RadioCourseAvailabilityLists {
@@ -1109,7 +1122,7 @@ export function buildEpisodeFromCustomText(
   course: Course,
   customText: string,
   userLanguage: string = 'ru',
-  difficultyLevel: 'easy' | 'hard' = 'easy',
+  difficultyLevel: 'easy' | 'medium' | 'hard' = 'easy',
   langSection: number = 1,
   isAiBadge: boolean = false
 ): DuoRadioEpisode {
@@ -1117,7 +1130,7 @@ export function buildEpisodeFromCustomText(
   const owlSpeaker = isRuHost ? 'Сова DuoWindo6601' : 'Owl DuoWindo6601';
   const guestSpeaker = isRuHost ? 'Гость эфира' : 'Radio Guest';
   const courseLabel = course.localName || course.name;
-  const levelLabel = difficultyLevel === 'hard' ? 'B1-B2' : `A${Math.min(2, Math.max(1, Math.ceil(langSection / 2)))}`;
+  const levelLabel = difficultyLevel === 'hard' ? 'B2-C1' : difficultyLevel === 'medium' ? 'B1' : `A${Math.min(2, Math.max(1, Math.ceil(langSection / 2)))}`;
   const hostIsTargetLang =
     (course.id === 'ru' && isRuHost) || (course.id === 'en' && !isRuHost);
   const nowId = Date.now();
@@ -1266,7 +1279,7 @@ export function buildEpisodeFromCustomText(
 export function buildLocalDynamicRadioEpisode(
   course: Course,
   userLanguage: string = 'ru',
-  difficultyLevel: 'easy' | 'hard' = 'easy',
+  difficultyLevel: 'easy' | 'medium' | 'hard' = 'easy',
   langSection: number = 1,
   customEpisodeText?: string
 ): DuoRadioEpisode {
@@ -1279,7 +1292,7 @@ export function buildLocalDynamicRadioEpisode(
   const owlSpeaker = isRuHost ? 'Сова DuoWindo6601' : 'Owl DuoWindo6601';
   const guestSpeaker = isRuHost ? 'Гость эфира' : 'Radio Guest';
   const courseLabel = course.localName || course.name;
-  const levelLabel = difficultyLevel === 'hard' ? 'B1-B2' : `A${Math.min(2, Math.max(1, Math.ceil(langSection / 2)))}`;
+  const levelLabel = difficultyLevel === 'hard' ? 'B2-C1' : difficultyLevel === 'medium' ? 'B1' : `A${Math.min(2, Math.max(1, Math.ceil(langSection / 2)))}`;
   const hostIsTargetLang =
     (course.id === 'ru' && isRuHost) || (course.id === 'en' && !isRuHost);
   const nowId = Date.now();
@@ -1595,14 +1608,25 @@ export function buildLocalDynamicRadioEpisode(
 export async function generateDuoRadioEpisodeAI(
   course: Course,
   userLanguage: string = 'ru',
-  difficultyLevel: 'easy' | 'hard' = 'hard',
+  difficultyLevel: 'easy' | 'medium' | 'hard' = 'hard',
   langSection: number = 1,
   customEpisodeText?: string
 ): Promise<DuoRadioEpisode> {
+  if (!isAppOnlineNow()) {
+    notifyNetworkOffline();
+    throw new Error(OFFLINE_INTERNET_REQUIRED_MESSAGE);
+  }
   const isRu = userLanguage !== 'en';
+  const hostLangMap: Record<string, string> = {
+    ru: 'Russian', en: 'English', de: 'German', fr: 'French', es: 'Spanish',
+    ja: 'Japanese', zh: 'Chinese', ar: 'Arabic', pt: 'Portuguese', it: 'Italian',
+    tr: 'Turkish', ko: 'Korean', hi: 'Hindi', pl: 'Polish', id: 'Indonesian',
+    bn: 'Bengali', th: 'Thai', vi: 'Vietnamese', kk: 'Kazakh', uz: 'Uzbek',
+    hy: 'Armenian', ka: 'Georgian', az: 'Azerbaijani'
+  };
   const targetLangName = course.name || course.localName || 'English';
-  const hostLangName = isRu ? 'Russian' : 'English';
-  const levelLabel = difficultyLevel === 'hard' ? 'B2-C1' : `A${Math.min(2, Math.max(1, Math.ceil(langSection / 2)))}`;
+  const hostLangName = hostLangMap[userLanguage] || 'Russian';
+  const levelLabel = difficultyLevel === 'hard' ? 'B2-C1' : difficultyLevel === 'medium' ? 'B1' : `A${Math.min(2, Math.max(1, Math.ceil(langSection / 2)))}`;
   const owlSpeaker = isRu ? 'Сова DuoWindo6601' : 'Owl DuoWindo6601';
   const trimmedCustom = (customEpisodeText || '').trim();
 
@@ -1612,7 +1636,9 @@ export async function generateDuoRadioEpisodeAI(
 
   const complexityRule = difficultyLevel === 'hard'
     ? `Make every target-language cue (Cue 1, Cue 2, Cue 4) rich, long, and complex: 3-4 detailed multi-clause sentences with advanced vocabulary, idioms, and natural connectors (do NOT output short 1-line phrases).`
-    : `Make every target-language cue clear, natural, and well-structured: 2-3 complete sentences.`;
+    : difficultyLevel === 'medium'
+    ? `Make every target-language cue (Cue 1, Cue 2, Cue 4) structured intermediate B1: 2-3 natural sentences with conjunctions and practical detail.`
+    : `Make every target-language cue clear, friendly A1-A2 level: 1-2 simple everyday sentences.`;
 
   const prompt = `Create an engaging listening podcast episode called "DuoWindo6601Radio".
 CRITICAL RULE: Do NOT use any third-party trademarked characters.
@@ -1672,7 +1698,7 @@ Return ONLY valid JSON with this exact schema:
 
   try {
     const res = await callServerGemini({
-      model: MODEL_FREE,
+      model: difficultyLevel === 'hard' ? MODEL_PRO : MODEL_FREE,
       prompt,
       config: { responseMimeType: 'application/json', temperature: 0.75 }
     });
@@ -1680,7 +1706,7 @@ Return ONLY valid JSON with this exact schema:
     const parsed = (res?.data && typeof res.data === 'object' ? res.data : undefined) || extractJsonObject(rawText);
 
     if (!parsed || !Array.isArray(parsed.cues) || parsed.cues.length < 3) {
-      return buildLocalDynamicRadioEpisode(course, userLanguage, difficultyLevel, langSection, trimmedCustom);
+      throw new Error('Некорректный формат ответа подкаста от Gemini AI');
     }
 
     const validCues = parsed.cues
@@ -1697,7 +1723,7 @@ Return ONLY valid JSON with this exact schema:
       }));
 
     if (validCues.length < 3) {
-      return buildLocalDynamicRadioEpisode(course, userLanguage, difficultyLevel, langSection, trimmedCustom);
+      throw new Error('Недостаточно реплик в ответе подкаста Gemini AI');
     }
 
     const rawQuestions = Array.isArray(parsed.questions) ? parsed.questions : [];
@@ -1750,7 +1776,10 @@ Return ONLY valid JSON with this exact schema:
       questions: safeQuestions
     };
   } catch (err) {
-    console.warn('DuoRadio AI generation using guaranteed local episode fallback:', err);
-    return buildLocalDynamicRadioEpisode(course, userLanguage, difficultyLevel, langSection, trimmedCustom);
+    if (isNetworkDisconnectError(err) || !isAppOnlineNow()) {
+      notifyNetworkOffline();
+      throw new Error(OFFLINE_INTERNET_REQUIRED_MESSAGE);
+    }
+    throw err instanceof Error ? err : new Error('Ошибка генерации онлайн-выпуска подкаста');
   }
 }

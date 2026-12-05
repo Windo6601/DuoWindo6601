@@ -400,7 +400,12 @@ export const CourseSelectAccordionScreen: React.FC<CourseSelectAccordionScreenPr
                       </div>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                         {NON_LANGUAGE_COURSES.map(item => {
-                          const courseObj = nonLanguageToCourse(item);
+                          const courseObj: Course = {
+                            ...nonLanguageToCourse(item),
+                            isBeta: Boolean(item.isBeta),
+                            isNonLanguage: true,
+                            betaVersion: item.betaVersion,
+                          };
                           const isSelected = selectedCourseCandidate?.id === item.id;
                           return (
                             <div
@@ -417,17 +422,31 @@ export const CourseSelectAccordionScreen: React.FC<CourseSelectAccordionScreenPr
                                   {item.symbol}
                                 </div>
                                 <div className="min-w-0">
-                                  <div className="flex items-center space-x-2">
+                                  <div className="flex items-center flex-wrap gap-1.5">
                                     <h4 className="font-black text-sm text-white truncate">
                                       {userLanguage === 'ru' ? item.localNameRu : item.localNameEn}
                                     </h4>
-                                    <span className="text-[9px] font-black uppercase px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                                    <span className={`text-[9px] font-black uppercase px-1.5 py-0.2 rounded border ${
+                                      item.isBeta
+                                        ? 'bg-purple-500/20 text-purple-200 border-purple-400/40'
+                                        : 'bg-amber-500/20 text-amber-300 border-amber-500/30'
+                                    }`}>
                                       {userLanguage === 'ru' ? item.tagRu : item.tagEn}
                                     </span>
                                   </div>
                                   <p className="text-[11px] text-gray-400 font-medium line-clamp-2 mt-0.5">
                                     {userLanguage === 'ru' ? item.descriptionRu : item.descriptionEn}
                                   </p>
+                                  {item.isBeta && (
+                                    <div className="mt-1 flex flex-wrap gap-1 text-[9px] font-black">
+                                      <span className="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-200 border border-rose-500/40">
+                                        {userLanguage === 'ru' ? '🚫 Письмо не доступ' : '🚫 Letters unavailable'}
+                                      </span>
+                                      <span className="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-200 border border-amber-500/40">
+                                        {userLanguage === 'ru' ? (item.unlockDateRu || '🔒 5 декабря 2026 год') : (item.unlockDateEn || '🔒 Dec 5, 2026')}
+                                      </span>
+                                    </div>
+                                  )}
                                 </div>
                               </div>
                               <div className={`w-6 h-6 rounded-full border-2 flex items-center justify-center shrink-0 ml-2 mt-1 ${

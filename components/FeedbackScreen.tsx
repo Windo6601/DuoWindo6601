@@ -26,6 +26,7 @@ import {
   translateTextOfflineFallback,
   translateFeedbackBatchWithAI
 } from '../services/feedbackTranslatorService';
+import { censorText, getCensorshipSettings } from '../services/censorshipService';
 
 interface FeedbackScreenProps {
   user: UserProgress;
@@ -99,8 +100,20 @@ export const DEFAULT_FEEDBACK_COURSES = [
   { id: 'chess', name: 'Шахматы (Предмет / Игра, не язык)', localName: 'Предметы & Игры (Предмет / Игра)', flagEmoji: '♟️' },
   { id: 'math', name: 'Математика', localName: 'Предметы & Игры', flagEmoji: '🔢' },
   { id: 'music', name: 'Музыка', localName: 'Предметы & Игры', flagEmoji: '🎵' },
-  { id: 'pwa', name: 'Приложение DuoWindo6601 PWA', localName: 'ПК & Мобильный (Автономно)', flagEmoji: '📱' },
+  { id: 'art', name: 'Рисование и Каллиграфия (Курс не является языком • Творчество)', localName: 'Предметы & Игры', flagEmoji: '🎨' },
+  { id: 'coding', name: 'Программирование', localName: 'Предметы & Игры', flagEmoji: '💻' },
+  { id: 'logic', name: 'Логика и Головоломки', localName: 'Бета Не Язык', flagEmoji: '🧠' },
+  { id: 'physics', name: 'Физика и Опыты', localName: 'Бета Не Язык', flagEmoji: '⚛️' },
+  { id: 'astronomy', name: 'Астрономия и Космос', localName: 'Бета Не Язык', flagEmoji: '🔭' },
+  { id: 'finance', name: 'Финансовая грамотность', localName: 'Бета Не Язык', flagEmoji: '💹' },
+  { id: 'pwa', name: 'Приложение DuoWindo6601 PWA', localName: 'ПК & Мобильный (Онлайн)', flagEmoji: '📱' },
 ];
+
+const LOCALE_BY_LANG: Record<string, string> = {
+  ru: 'ru-RU', en: 'en-US', de: 'de-DE', fr: 'fr-FR', es: 'es-ES', ja: 'ja-JP', zh: 'zh-CN', ar: 'ar-SA',
+  pt: 'pt-BR', it: 'it-IT', tr: 'tr-TR', ko: 'ko-KR', hi: 'hi-IN', pl: 'pl-PL', id: 'id-ID',
+  bn: 'bn-BD', th: 'th-TH', vi: 'vi-VN', kk: 'kk-KZ', uz: 'uz-UZ', hy: 'hy-AM', ka: 'ka-GE', az: 'az-AZ'
+};
 
 const CATEGORIES: Record<string, Record<string, string>> = {
   'locked_languages': {
@@ -111,7 +124,22 @@ const CATEGORIES: Record<string, Record<string, string>> = {
     es: '🔒 Idiomas bloqueados (15 idiomas)',
     ja: '🔒 ロックされた言語（15言語）',
     zh: '🔒 已锁定语言（15种世界与独联体语言）',
-    ar: '🔒 اللغات المقفلة (15 لغة)'
+    ar: '🔒 اللغات المقفلة (15 لغة)',
+    pt: '🌍 Idiomas Mundiais e CEI (15 idiomas)',
+    it: '🌍 Lingue del mondo e CSI (15 lingue)',
+    tr: '🌍 Dünya ve BDT Dilleri (15 dil)',
+    ko: '🌍 세계 및 CIS 언어 (15개 언어)',
+    hi: '🌍 विश्व और CIS भाषाएँ (15 भाषाएँ)',
+    pl: '🌍 Języki świata i WNP (15 języków)',
+    id: '🌍 Bahasa Dunia & CIS (15 bahasa)',
+    bn: '🌍 বিশ্ব ও সিআইএস ভাষা (১৫টি ভাষা)',
+    th: '🌍 ภาษาโลกและ CIS (15 ภาษา)',
+    vi: '🌍 Ngôn ngữ thế giới & SNG (15 ngôn ngữ)',
+    kk: '🌍 Әлем және ТМД тілдері (15 тіл)',
+    uz: '🌍 Jahon va MDH tillari (15 til)',
+    hy: '🌍 Աշխարհի և ԱՊՀ լեզուներ (15 լեզու)',
+    ka: '🌍 მსოფლიო და დსთ-ს ენები (15 ენა)',
+    az: '🌍 Dünya və MDB dilləri (15 dil)'
   },
   'available_languages': {
     ru: '✨ Доступны для переключения (8 языков)',
@@ -121,7 +149,22 @@ const CATEGORIES: Record<string, Record<string, string>> = {
     es: '✨ Disponibles para cambiar (8 idiomas)',
     ja: '✨ 切り替え可能言語（8言語）',
     zh: '✨ 可切换语言（8种）',
-    ar: '✨ اللغات المتاحة للتبديل (8 لغات)'
+    ar: '✨ اللغات المتاحة للتبديل (8 لغات)',
+    pt: '✨ Disponíveis para alternar (23+ idiomas)',
+    it: '✨ Disponibili per il cambio (23+ lingue)',
+    tr: '✨ Geçiş için kullanılabilir (23+ dil)',
+    ko: '✨ 전환 가능한 언어 (23+개)',
+    hi: '✨ स्विच करने के लिए उपलब्ध (23+ भाषाएँ)',
+    pl: '✨ Dostępne do przełączenia (23+ języków)',
+    id: '✨ Tersedia untuk beralih (23+ bahasa)',
+    bn: '✨ সুইচ করার জন্য উপলব্ধ (২৩+ ভাষা)',
+    th: '✨ พร้อมใช้งานสำหรับสลับภาษา (23+ ภาษา)',
+    vi: '✨ Khả dụng để chuyển đổi (23+ ngôn ngữ)',
+    kk: '✨ Ауыстыруға қолжетімді (23+ тіл)',
+    uz: '✨ Almashtirish uchun mavjud (23+ til)',
+    hy: '✨ Հասանելի է անցման համար (23+ լեզու)',
+    ka: '✨ ხელმისაწვდომია გადასართავად (23+ ენა)',
+    az: '✨ Dəyişdirmək üçün əlçatandır (23+ dil)'
   },
   'pwa_app': {
     ru: '📱 DuoWindo6601 Progressive Web App (PWA)',
@@ -131,7 +174,22 @@ const CATEGORIES: Record<string, Record<string, string>> = {
     es: '📱 DuoWindo6601 Progressive Web App (PWA)',
     ja: '📱 DuoWindo6601 プログレッシブウェブアプリ (PWA)',
     zh: '📱 DuoWindo6601 渐进式Web应用 (PWA)',
-    ar: '📱 DuoWindo6601 تطبيق الويب التقدمي (PWA)'
+    ar: '📱 DuoWindo6601 تطبيق الويب التقدمي (PWA)',
+    pt: '📱 Aplicativo Web Progressivo DuoWindo6601 (PWA)',
+    it: '📱 App Web Progressiva DuoWindo6601 (PWA)',
+    tr: '📱 DuoWindo6601 Progresif Web Uygulaması (PWA)',
+    ko: '📱 DuoWindo6601 프로그레시브 웹 앱 (PWA)',
+    hi: '📱 DuoWindo6601 प्रोग्रेसिव वेब ऐप (PWA)',
+    pl: '📱 Aplikacja PWA DuoWindo6601',
+    id: '📱 Aplikasi Web Progresif DuoWindo6601 (PWA)',
+    bn: '📱 DuoWindo6601 প্রগ্রেসিভ ওয়েব অ্যাপ (PWA)',
+    th: '📱 เว็บแอป DuoWindo6601 (PWA)',
+    vi: '📱 Ứng dụng Web DuoWindo6601 (PWA)',
+    kk: '📱 DuoWindo6601 Progressive Web App (PWA)',
+    uz: '📱 DuoWindo6601 PWA veb-ilovasi',
+    hy: '📱 DuoWindo6601 PWA հավելված',
+    ka: '📱 DuoWindo6601 ვებ-აპლიკაცია (PWA)',
+    az: '📱 DuoWindo6601 PWA Tətbiqi'
   },
   'general': {
     ru: '🌟 Общие впечатления',
@@ -141,7 +199,22 @@ const CATEGORIES: Record<string, Record<string, string>> = {
     es: '🌟 Impresiones generales',
     ja: '🌟 全体的な感想',
     zh: '🌟 整体评价',
-    ar: '🌟 انطباعات عامة'
+    ar: '🌟 انطباعات عامة',
+    pt: '🌟 Impressões Gerais',
+    it: '🌟 Impressioni Generali',
+    tr: '🌟 Genel İzlenimler',
+    ko: '🌟 전체 소감',
+    hi: '🌟 सामान्य प्रभाव',
+    pl: '🌟 Ogólne wrażenia',
+    id: '🌟 Kesan Umum',
+    bn: '🌟 সাধারণ অভিজ্ঞতা',
+    th: '🌟 ความประทับใจทั่วไป',
+    vi: '🌟 Cảm nhận chung',
+    kk: '🌟 Жалпы әсерлер',
+    uz: '🌟 Umumiy taassurotlar',
+    hy: '🌟 Ընդհանուր տպավորություններ',
+    ka: '🌟 ზოგადი შთაბეჭდილებები',
+    az: '🌟 Ümumi təəssüratlar'
   },
   'cis_languages': {
     ru: '🏛️ Языки СНГ (казахский, узбекский, армянский и др.)',
@@ -151,7 +224,22 @@ const CATEGORIES: Record<string, Record<string, string>> = {
     es: '🏛️ Idiomas de la CEI (kazajo, uzbeko, armenio, etc.)',
     ja: '🏛️ CIS諸国の言語（カザフ語、ウズベク語、アルメニア語など）',
     zh: '🏛️ 独联体国家语言（哈萨克语、乌兹别克语、亚美尼亚语等）',
-    ar: '🏛️ لغات رابطة الدول المستقلة (الكازاخستانية، الأوزبكية، الأرمنية، إلخ)'
+    ar: '🏛️ لغات رابطة الدول المستقلة (الكازاخستانية، الأوزبكية، الأرمنية، إلخ)',
+    pt: '🏛️ Idiomas da CEI (cazaque, uzbeque, armênio, etc.)',
+    it: '🏛️ Lingue della CSI (kazako, uzbeco, armeno, ecc.)',
+    tr: '🏛️ BDT Dilleri (Kazakça, Özbekçe, Ermenice vb.)',
+    ko: '🏛️ CIS 언어 (카자흐어, 우즈베크어, 아르메니아어 등)',
+    hi: '🏛️ CIS भाषाएँ (कज़ाख़, उज़्बेक, अर्मेनियाई आदि)',
+    pl: '🏛️ Języki WNP (kazachski, uzbecki, ormiański itd.)',
+    id: '🏛️ Bahasa CIS (Kazakh, Uzbek, Armenia, dll.)',
+    bn: '🏛️ সিআইএস ভাষা (কাজাখ, উজবেক, আর্মেনীয় ইত্যাদি)',
+    th: '🏛️ ภาษา CIS (คาซัค, อุซเบก, อาร์เมเนีย ฯลฯ)',
+    vi: '🏛️ Ngôn ngữ SNG (Kazakh, Uzbek, Armenia, v.v.)',
+    kk: '🏛️ ТМД тілдері (қазақ, өзбек, армян және т.б.)',
+    uz: '🏛️ MDH tillari (qozoq, oʻzbek, arman va b.)',
+    hy: '🏛️ ԱՊՀ լեզուներ (ղազախերեն, ուզբեկերեն, հայերեն և այլն)',
+    ka: '🏛️ დსთ-ს ენები (ყაზახური, უზბეკური, სომხური და სხვ.)',
+    az: '🏛️ MDB dilləri (qazax, özbək, erməni və s.)'
   },
   'world_languages': {
     ru: '🌍 Мировые языки (английский, испанский, китайский и др.)',
@@ -161,17 +249,47 @@ const CATEGORIES: Record<string, Record<string, string>> = {
     es: '🌍 Idiomas del mundo (inglés, español, chino, etc.)',
     ja: '🌍 世界の言語（英語、スペイン語、中国語など）',
     zh: '🌍 世界主流语言（英语、西班牙语、汉语等）',
-    ar: '🌍 اللغات العالمية (الإنجليزية، الإسبانية، الصينية، إلخ)'
+    ar: '🌍 اللغات العالمية (الإنجليزية، الإسبانية، الصينية، إلخ)',
+    pt: '🌍 Idiomas do Mundo (inglês, espanhol, chinês, etc.)',
+    it: '🌍 Lingue del mondo (inglese, spagnolo, cinese, ecc.)',
+    tr: '🌍 Dünya Dilleri (İngilizce, İspanyolca, Çince vb.)',
+    ko: '🌍 세계 언어 (영어, 스페인어, 중국어 등)',
+    hi: '🌍 विश्व भाषाएँ (अंग्रेज़ी, स्पेनिश, चीनी आदि)',
+    pl: '🌍 Języki świata (angielski, hiszpański, chiński itd.)',
+    id: '🌍 Bahasa Dunia (Inggris, Spanyol, Tionghoa, dll.)',
+    bn: '🌍 বিশ্ব ভাষা (ইংরেজি, স্প্যানিশ, চীনা ইত্যাদি)',
+    th: '🌍 ภาษาโลก (อังกฤษ, สเปน, จีน ฯลฯ)',
+    vi: '🌍 Ngôn ngữ thế giới (Anh, Tây Ban Nha, Trung, v.v.)',
+    kk: '🌍 Әлем тілдері (ағылшын, испан, қытай және т.б.)',
+    uz: '🌍 Jahon tillari (ingliz, ispan, xitoy va b.)',
+    hy: '🌍 Աշխարհի լեզուներ (անգլերեն, իսպաներեն, չինարեն և այլն)',
+    ka: '🌍 მსოფლიო ენები (ინგლისური, ესპანური, ჩინური და სხვ.)',
+    az: '🌍 Dünya dilləri (ingilis, ispan, çin və s.)'
   },
   'subjects_games': {
-    ru: '🧩 Предметы & Игры (шахматы, математика, логика)',
-    en: '🧩 Subjects & Games (Chess, Math, Logic)',
-    de: '🧩 Fächer & Spiele (Schach, Mathematik, Logik)',
-    fr: '🧩 Matières & Jeux (Échecs, Maths, Logique)',
-    es: '🧩 Asignaturas y Juegos (Ajedrez, Matemáticas, Lógica)',
-    ja: '🧩 教科＆ゲーム（チェス、数学、論理）',
-    zh: '🧩 学科与益智游戏（国际象棋、数学、逻辑）',
-    ar: '🧩 المواد والألعاب (الشطرنج، الرياضيات، المنطق)'
+    ru: '🧩 Предметы & Игры (шахматы, математика, рисование, логика)',
+    en: '🧩 Subjects & Games (Chess, Math, Art, Logic)',
+    de: '🧩 Fächer & Spiele (Schach, Mathematik, Zeichnen, Logik)',
+    fr: '🧩 Matières & Jeux (Échecs, Maths, Dessin, Logique)',
+    es: '🧩 Asignaturas y Juegos (Ajedrez, Matemáticas, Dibujo, Lógica)',
+    ja: '🧩 教科＆ゲーム（チェス、数学、絵画、論理）',
+    zh: '🧩 学科与益智游戏（国际象棋、数学、绘画、逻辑）',
+    ar: '🧩 المواد والألعاب (الشطرنج، الرياضيات، الرسم، المنطق)',
+    pt: '🧩 Disciplinas e Jogos (Xadrez, Matemática, Desenho, Lógica)',
+    it: '🧩 Materie & Giochi (Scacchi, Matematica, Disegno, Logica)',
+    tr: '🧩 Dersler ve Oyunlar (Satranç, Matematik, Çizim, Mantık)',
+    ko: '🧩 과목 및 게임 (체스, 수학, 드로잉, 논리)',
+    hi: '🧩 विषय और खेल (शतरंज, गणित, चित्रकला, तर्क)',
+    pl: '🧩 Przedmioty i Gry (Szachy, Matematyka, Rysunek, Logika)',
+    id: '🧩 Pelajaran & Gim (Catur, Matematika, Menggambar, Logika)',
+    bn: '🧩 বিষয় ও খেলা (দাবা, গণিত, চিত্রকলা, যুক্তি)',
+    th: '🧩 วิชาและเกม (หมากรุก, คณิตศาสตร์, วาดภาพ, ตรรกะ)',
+    vi: '🧩 Môn học & Trò chơi (Cờ vua, Toán, Vẽ, Logic)',
+    kk: '🧩 Пәндер мен Ойындар (шахмат, математика, сурет, логика)',
+    uz: '🧩 Fanlar va Oʻyinlar (shaxmat, matematika, rasm, mantiq)',
+    hy: '🧩 Առարկաներ և Խաղեր (շախմատ, մաթեմատիկա, նկարչություն)',
+    ka: '🧩 საგნები და თამაშები (ჭადრაკი, მათემატიკა, ხატვა)',
+    az: '🧩 Fənlər və Oyunlar (şahmat, riyaziyyat, rəsm, məntiq)'
   },
   'trainer_writing': {
     ru: '📚 Тренажер и графическое письмо',
@@ -181,7 +299,22 @@ const CATEGORIES: Record<string, Record<string, string>> = {
     es: '📚 Entrenador y escritura gráfica',
     ja: '📚 練習トレーナー＆文字練習',
     zh: '📚 练习器与手写训练',
-    ar: '📚 المدرب والكتابة اليدوية'
+    ar: '📚 المدرب والكتابة اليدوية',
+    pt: '📚 Treinador e Caligrafia',
+    it: '📚 Allenatore e Calligrafia',
+    tr: '📚 Alıştırma ve El Yazısı',
+    ko: '📚 필기 및 연습 트레이너',
+    hi: '📚 अभ्यास प्रशिक्षक और हस्तलेखन',
+    pl: '📚 Trener pisania i kaligrafii',
+    id: '📚 Pelatih Menulis & Kaligrafi',
+    bn: '📚 লেখা ও হাতের লেখার প্রশিক্ষক',
+    th: '📚 แบบฝึกหัดและคัดลายมือ',
+    vi: '📚 Luyện tập & Tập viết',
+    kk: '📚 Жаттықтырушы және жазу',
+    uz: '📚 Mashq va yozuv treneri',
+    hy: '📚 Վարժիչ և գրավոր պարապմունք',
+    ka: '📚 ტრენაჟორი და კალიგრაფია',
+    az: '📚 Məşqçi və əlyazma'
   },
   'new_feature': {
     ru: '✨ Новая функция',
@@ -191,7 +324,22 @@ const CATEGORIES: Record<string, Record<string, string>> = {
     es: '✨ Nueva función',
     ja: '✨ 新機能',
     zh: '✨ 新功能',
-    ar: '✨ ميزة جديدة'
+    ar: '✨ ميزة جديدة',
+    pt: '✨ Novo Recurso',
+    it: '✨ Nuova Funzionalità',
+    tr: '✨ Yeni Özellik',
+    ko: '✨ 새로운 기능',
+    hi: '✨ नई सुविधा',
+    pl: '✨ Nowa funkcja',
+    id: '✨ Fitur Baru',
+    bn: '✨ নতুন বৈশিষ্ট্য',
+    th: '✨ ฟีเจอร์ใหม่',
+    vi: '✨ Tính năng mới',
+    kk: '✨ Жаңа мүмкіндік',
+    uz: '✨ Yangi funksiya',
+    hy: '✨ Նոր հնարավորություն',
+    ka: '✨ ახალი ფუნქცია',
+    az: '✨ Yeni funksiya'
   },
   'bug_fix': {
     ru: '🐛 Ошибка / Доработка',
@@ -201,7 +349,22 @@ const CATEGORIES: Record<string, Record<string, string>> = {
     es: '🐛 Error / Mejora',
     ja: '🐛 バグ / 改善提案',
     zh: '🐛 错误反馈 / 待改进',
-    ar: '🐛 خطأ / تحسين'
+    ar: '🐛 خطأ / تحسين',
+    pt: '🐛 Erro / Melhoria',
+    it: '🐛 Bug / Miglioramento',
+    tr: '🐛 Hata / İyileştirme',
+    ko: '🐛 버그 / 개선 제안',
+    hi: '🐛 बग / सुधार',
+    pl: '🐛 Błąd / Ulepszenie',
+    id: '🐛 Bug / Perbaikan',
+    bn: '🐛 বাগ / উন্নতি',
+    th: '🐛 ข้อผิดพลาด / การปรับปรุง',
+    vi: '🐛 Lỗi / Cải tiến',
+    kk: '🐛 Қате / Жақсарту',
+    uz: '🐛 Xato / Takomillashtirish',
+    hy: '🐛 Սխալ / Բարելավում',
+    ka: '🐛 შეცდომა / გაუმჯობեսება',
+    az: '🐛 Xəta / Təkmilləşdirmə'
   },
   'idea': {
     ru: '💡 Идея для улучшения',
@@ -211,7 +374,22 @@ const CATEGORIES: Record<string, Record<string, string>> = {
     es: '💡 Idea de mejora',
     ja: '💡 改善のアイデア',
     zh: '💡 优化建议',
-    ar: '💡 فكرة للتحسين'
+    ar: '💡 فكرة للتحسين',
+    pt: '💡 Ideia de Melhoria',
+    it: '💡 Idea di Miglioramento',
+    tr: '💡 Geliştirme Fikri',
+    ko: '💡 개선 아이디어',
+    hi: '💡 सुधार का विचार',
+    pl: '💡 Pomysł na ulepszenie',
+    id: '💡 Ide Peningkatan',
+    bn: '💡 উন্নতির ধারণা',
+    th: '💡 แนวคิดการพัฒนา',
+    vi: '💡 Ý tưởng cải tiến',
+    kk: '💡 Жақсарту идеясы',
+    uz: '💡 Takomillashtirish gʻoyasi',
+    hy: '💡 Բարելավման գաղափար',
+    ka: '💡 გაუმჯობեսების იდეა',
+    az: '💡 Təkmilləşdirmə ideyası'
   }
 };
 
@@ -592,7 +770,7 @@ const INITIAL_REVIEWS: FeedbackItem[] = [
     category: '📱 DuoWindo6601 Progressive Web App (PWA)',
     courseId: 'pwa',
     courseName: 'DuoWindo6601 PWA',
-    comment: 'Установил приложение DuoWindo6601 как Progressive Web App (PWA) на компьютер в браузере и на Android! Запускается моментально в отдельном окне без адресной строки, иконка маскота 100042597.svg на рабочем столе выглядит потрясающе. Полностью работает офлайн: уроки, озвучка и прогресс кэшируются через Service Worker без сбоев. Огромное спасибо!',
+    comment: 'Установил приложение DuoWindo6601 как Web App на компьютер в браузере и на Android! Запускается моментально в отдельном окне без адресной строки, иконка маскота 100042597.svg на рабочем столе выглядит потрясающе. Работает стабильно онлайн без VPN и с VPN: уроки, озвучка и прогресс сохраняются без сбоев. Огромное спасибо!',
     likes: 27,
     likedBy: [],
     replies: [
@@ -1248,6 +1426,19 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({
       return;
     }
 
+    const rawComment = comment.trim();
+    const censorshipCheck = censorText(rawComment, {
+      source: 'review',
+      lang: currentLang,
+      userName: user.name || user.username,
+      recordAudit: true
+    });
+    if (censorshipCheck.blocked) {
+      playSound('wrong');
+      setToast(censorshipCheck.warningMessage);
+      return;
+    }
+
     playSound('click');
     setSubmitting(true);
 
@@ -1256,16 +1447,20 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({
     const catObj = CATEGORIES[selectedCategoryKey] || CATEGORIES['general'];
     const catName = catObj[currentLang] || catObj['ru'];
 
+    const authorDisplayName = isAdminAuthor
+      ? 'Администратор DuoWindo6601'
+      : censorText(user.name || 'Пользователь', { source: 'profile', lang: currentLang, recordAudit: false }).cleanText;
+
     const newFeedback: Omit<FeedbackItem, 'id'> = {
       userId: isAdminAuthor ? 'admin-duowindo6601' : (user.username || user.name || 'user-' + Date.now()),
-      userName: isAdminAuthor ? 'Администратор DuoWindo6601' : (user.name || 'Пользователь'),
+      userName: authorDisplayName,
       userAvatar: isAdminAuthor ? '👑' : (user.avatarIcon || '👤'),
       userColor: isAdminAuthor ? '#f59e0b' : (user.avatarColor || '#1cb0f6'),
       rating,
       category: catName,
       courseId: selectedCourseId,
       courseName: selectedCourseObj ? selectedCourseObj.name : 'Общий отзыв',
-      comment: comment.trim(),
+      comment: censorshipCheck.cleanText,
       likes: 0,
       likedBy: [],
       replies: [],
@@ -1278,7 +1473,11 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({
       const createdItem: FeedbackItem = { id: docRef.id, ...newFeedback };
       setReviews((prev) => [createdItem, ...prev]);
       playSound('fanfare');
-      setToast('Спасибо! Ваш отзыв успешно опубликован 🎉');
+      setToast(
+        censorshipCheck.isFlagged
+          ? censorshipCheck.warningMessage
+          : 'Спасибо! Ваш отзыв успешно опубликован 🎉'
+      );
       setComment('');
       setShowForm(false);
     } catch (err) {
@@ -1329,9 +1528,21 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({
 
   // Submit comment/reply under a review
   const handleAddReply = async (review: FeedbackItem) => {
-    const replyText = replyInputs[review.id]?.trim();
-    if (!replyText) {
+    const rawReply = replyInputs[review.id]?.trim();
+    if (!rawReply) {
       setToast('Введите текст комментария');
+      return;
+    }
+
+    const replyCheck = censorText(rawReply, {
+      source: 'reply',
+      lang: currentLang,
+      userName: user.name || user.username,
+      recordAudit: true
+    });
+    if (replyCheck.blocked) {
+      playSound('wrong');
+      setToast(replyCheck.warningMessage);
       return;
     }
 
@@ -1341,11 +1552,13 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({
     const newReply: FeedbackReply = {
       id: 'rep-' + Date.now(),
       userId: isReplyAsAdmin ? 'admin-duowindo6601' : (user.username || user.name || 'user-' + Date.now()),
-      userName: isReplyAsAdmin ? 'Администратор DuoWindo6601' : (user.name || 'Пользователь'),
+      userName: isReplyAsAdmin
+        ? 'Администратор DuoWindo6601'
+        : censorText(user.name || 'Пользователь', { source: 'profile', lang: currentLang, recordAudit: false }).cleanText,
       userAvatar: isReplyAsAdmin ? '👑' : (user.avatarIcon || '👤'),
       userColor: isReplyAsAdmin ? '#f59e0b' : (user.avatarColor || '#1cb0f6'),
       isAdmin: isReplyAsAdmin,
-      comment: replyText,
+      comment: replyCheck.cleanText,
       createdAt: new Date().toISOString()
     };
 
@@ -1810,7 +2023,7 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({
                 {t ? t('translator_title') || 'Переводчик отзывов и комментариев' : 'Переводчик отзывов и комментариев'}
               </h3>
               <p className="text-xs text-gray-300">
-                Переводите любые отзывы и официальные ответы администрации DuoWindo6601 на любой из 8 поддерживаемых языков.
+                Переводите любые отзывы и официальные ответы администрации DuoWindo6601 на любой из 23+ поддерживаемых языков.
               </p>
             </div>
           </div>
@@ -2195,7 +2408,7 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
               {[
                 { title: '🎧 Не играет звук / аудио', subject: 'Ошибка воспроизведения звука', desc: 'У меня не воспроизводится озвучка слов или уроков на моем устройстве.' },
-                { title: '🌐 Ошибка 404 / Офлайн режим', subject: 'Вопрос по запуску в офлайн/404', desc: 'Возникает ошибка при открытии страницы или офлайн режиме.' },
+                { title: '🌐 Ошибка подключения к интернету', subject: 'Вопрос по сетевому соединению', desc: 'Появляется сообщение «Нет подключения к интернету» при работе с VPN или без VPN.' },
                 { title: '🔑 Вход и сохранение прогресса', subject: 'Проблема со входом / аккаунтом', desc: 'Вопрос по регистрации, авторизации или сохранению алмазов и очков опыта.' },
                 { title: '📚 Вопрос по урокам и алфавитам', subject: 'Вопрос по материалам курса', desc: 'Нашел неточность или хочу предложить улучшение для алфавита или курса.' },
                 { title: '💻 Совместимость с Windows / Браузером', subject: 'Вопрос по совместимости с браузером', desc: 'Вопрос по работе приложения на Windows и в моем браузере.' },
@@ -2681,10 +2894,10 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({
                 </div>
                 <div>
                   <h3 className="font-black text-sm md:text-base text-emerald-300 uppercase tracking-wide flex items-center gap-1.5 flex-wrap">
-                    <span>Отзывы: Языки мира, стран СНГ и раздел «Письмо» — Открыты с 1 ноября 2026 г.</span>
+                    <span>Отзывы: Все 23+ языков мира, стран СНГ и раздел «Письмо» — Открыты</span>
                   </h3>
                   <p className="text-[11px] text-gray-300 leading-snug">
-                    15 языков и раздел «Письмо» официально открыты • Доступны для мгновенного переключения интерфейса
+                    15 языков СНГ и мира + раздел «Письмо» открыты с 1 ноября 2026 г. • Мгновенное переключение 23+ языков
                   </p>
                 </div>
               </div>
@@ -2708,7 +2921,6 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({
                   className="px-3.5 py-1.5 bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-black font-black rounded-xl text-xs uppercase tracking-wider shadow transition-all active:scale-95 flex items-center gap-1"
                 >
                   <span>✍️ Отзыв</span>
-                  <span>🔒</span>
                 </button>
               </div>
             </div>
@@ -2721,7 +2933,7 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({
                   playSound('click');
                   setSelectedLanguageTab('locked');
                   setFilterCategory('locked_languages');
-                  setToast('Показаны отзывы: 🔒 Заблокированные языки мира');
+                  setToast('Показаны отзывы: 🌍 15 языков мира и СНГ');
                 }}
                 className={`py-2 px-3 rounded-2xl text-xs font-black uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 border ${
                   selectedLanguageTab === 'locked' && filterCategory === 'locked_languages'
@@ -2729,7 +2941,7 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({
                     : 'bg-amber-950/40 text-amber-300 border-amber-500/30 hover:bg-amber-900/50'
                 }`}
               >
-                <span>🔒 Заблокированные языки (15)</span>
+                <span>🌍 Языки мира и СНГ (15)</span>
               </button>
 
               <button
@@ -2738,7 +2950,7 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({
                   playSound('click');
                   setSelectedLanguageTab('available');
                   setFilterCategory('available_languages');
-                  setToast('Показаны отзывы: ✨ Доступны для переключения');
+                  setToast('Показаны отзывы: ✨ Доступны для переключения (23+)');
                 }}
                 className={`py-2 px-3 rounded-2xl text-xs font-black uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 border ${
                   selectedLanguageTab === 'available' && filterCategory === 'available_languages'
@@ -2746,7 +2958,7 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({
                     : 'bg-emerald-950/40 text-emerald-300 border-emerald-500/30 hover:bg-emerald-900/50'
                 }`}
               >
-                <span>✨ Доступны для переключения (8)</span>
+                <span>✨ Все доступные языки (23+)</span>
               </button>
             </div>
 
@@ -2809,11 +3021,11 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({
                           { name: 'Тайский', native: 'ไทย', flag: '🇹🇭' },
                           { name: 'Вьетнамский', native: 'Tiếng Việt', flag: '🇻🇳' }
                         ].map((w, idx) => (
-                          <div key={idx} className="p-1.5 rounded-lg bg-gray-900/80 border border-gray-700/60 flex flex-col items-center justify-center text-center">
+                          <div key={idx} className="p-1.5 rounded-lg bg-gray-900/80 border border-emerald-500/30 flex flex-col items-center justify-center text-center">
                             <span className="text-base">{w.flag}</span>
                             <span className="font-bold text-[10px] text-white truncate w-full">{w.name}</span>
-                            <span className="text-[9px] text-amber-300 truncate w-full">{w.native}</span>
-                            <span className="text-[9px] text-amber-400 mt-0.5">🔒</span>
+                            <span className="text-[9px] text-emerald-300 truncate w-full">{w.native}</span>
+                            <span className="text-[9px] text-emerald-400 mt-0.5">✓</span>
                           </div>
                         ))}
                       </div>
@@ -2822,14 +3034,19 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({
                 ) : (
                   <div>
                     <div className="text-[11px] font-black uppercase tracking-wider text-emerald-300 mb-2 pb-1 border-b border-emerald-500/20">
-                      ✨ Сейчас доступны для переключения интерфейса (8 языков):
+                      ✨ Сейчас доступны для переключения интерфейса (23+ языков):
                     </div>
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
                       {AVAILABLE_SWITCH_LANGUAGES.map((item) => (
-                        <div key={item.code} className="p-2.5 rounded-xl bg-gray-900/90 border border-emerald-500/30 flex items-center justify-between">
-                          <span className="font-bold text-white text-xs">{item.label}</span>
-                          <span className="text-[10px] bg-emerald-500/20 text-emerald-300 px-1.5 py-0.5 rounded font-bold">АКТИВЕН</span>
-                        </div>
+                        <button
+                          key={item.code}
+                          type="button"
+                          onClick={() => handleSwitchLanguage(item.code)}
+                          className="p-2.5 rounded-xl bg-gray-900/90 hover:bg-gray-800 border border-emerald-500/30 flex items-center justify-between text-left transition-colors"
+                        >
+                          <span className="font-bold text-white text-xs truncate">{item.label}</span>
+                          <span className="text-[10px] bg-emerald-500/20 text-emerald-300 px-1.5 py-0.5 rounded font-bold shrink-0">АКТИВЕН</span>
+                        </button>
                       ))}
                     </div>
                   </div>
@@ -2985,6 +3202,11 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({
               <div>
                 <div className="text-xs font-black text-purple-200 uppercase tracking-wide flex items-center gap-2 flex-wrap">
                   <span>Авто-Переводчик отзывов и имен DuoWindo6601</span>
+                  {getCensorshipSettings().mode !== 'off' && (
+                    <span className="text-[10px] font-black bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded border border-emerald-500/40">
+                      🦉 Цензура Duolingo: {getCensorshipSettings().mode === 'strict' ? 'Строгий' : 'Стандарт'}
+                    </span>
+                  )}
                   {isBatchTranslating && (
                     <span className="text-[10px] font-bold bg-purple-500/30 text-purple-200 px-2 py-0.5 rounded animate-pulse">
                       🔄 Переводим...
@@ -3078,18 +3300,32 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({
               {filteredReviews.map((rev) => {
                 const myUid = user.username || user.name || 'my-user';
                 const isLikedByMe = rev.likedBy?.includes(myUid);
-                const dateStr = new Date(rev.createdAt).toLocaleDateString('ru-RU', {
-                  day: 'numeric',
-                  month: 'long',
-                  year: 'numeric'
-                });
+                const dateStr = new Date(rev.createdAt).toLocaleDateString(
+                  autoTranslate ? (LOCALE_BY_LANG[translatorTargetLang] || translatorTargetLang) : (LOCALE_BY_LANG[currentLang] || 'ru-RU'),
+                  {
+                    day: 'numeric',
+                    month: 'long',
+                    year: 'numeric'
+                  }
+                );
 
                 const isExpanded = expandedComments[rev.id] || false;
                 const repliesList = rev.replies || [];
                 const translationKey = `${rev.id}_${translatorTargetLang}`;
                 const isTranslated = Boolean(translatedTexts[translationKey]);
                 const isTranslating = Boolean(translatingMap[translationKey]);
-                const displayText = isTranslated ? translatedTexts[translationKey] : rev.comment;
+                const rawDisplayText = isTranslated
+                  ? translatedTexts[translationKey]
+                  : autoTranslate
+                  ? translateTextToTarget(rev.comment, translatorTargetLang, aiTextCache)
+                  : rev.comment;
+                const displayText = censorText(rawDisplayText, { source: 'review', lang: translatorTargetLang, recordAudit: false }).cleanText;
+                const safeAuthorName = censorText(
+                  (isTranslated || autoTranslate)
+                    ? getTranslatedAuthorName(rev.userName, translatorTargetLang, rev.userId === 'admin-duowindo6601', aiNameCache)
+                    : rev.userName,
+                  { source: 'profile', lang: translatorTargetLang, recordAudit: false }
+                ).cleanText;
 
                 return (
                   <div
@@ -3118,7 +3354,7 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({
                         </div>
                         <div>
                           <div className="font-bold text-white text-sm flex items-center gap-1.5 flex-wrap" dir="auto">
-                            <bdi dir="auto">{(isTranslated || autoTranslate) ? getTranslatedAuthorName(rev.userName, translatorTargetLang, rev.userId === 'admin-duowindo6601', aiNameCache) : rev.userName}</bdi>
+                            <bdi dir="auto">{safeAuthorName}</bdi>
                             {rev.userId === 'admin-duowindo6601' && (
                               <span className="text-[10px] font-black bg-amber-500 text-gray-950 px-2 py-0.5 rounded-full uppercase tracking-wider">
                                 👑 {(isTranslated || autoTranslate) ? getTranslatedAuthorName('Администратор DuoWindo6601', translatorTargetLang, true, aiNameCache) : 'Админ'}
@@ -3275,17 +3511,31 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({
                         {repliesList.length > 0 ? (
                           <div className="space-y-3 mb-4">
                             {repliesList.map((reply) => {
-                              const replyDate = new Date(reply.createdAt).toLocaleDateString('ru-RU', {
-                                day: 'numeric',
-                                month: 'short',
-                                hour: '2-digit',
-                                minute: '2-digit'
-                              });
+                              const replyDate = new Date(reply.createdAt).toLocaleDateString(
+                                autoTranslate ? (LOCALE_BY_LANG[translatorTargetLang] || translatorTargetLang) : (LOCALE_BY_LANG[currentLang] || 'ru-RU'),
+                                {
+                                  day: 'numeric',
+                                  month: 'short',
+                                  hour: '2-digit',
+                                  minute: '2-digit'
+                                }
+                              );
 
                               const repTransKey = `${reply.id}_${translatorTargetLang}`;
                               const isRepTranslated = Boolean(translatedTexts[repTransKey]);
                               const isRepTranslating = Boolean(translatingMap[repTransKey]);
-                              const displayRepText = isRepTranslated ? translatedTexts[repTransKey] : reply.comment;
+                              const rawDisplayRepText = isRepTranslated
+                                ? translatedTexts[repTransKey]
+                                : autoTranslate
+                                ? translateTextToTarget(reply.comment, translatorTargetLang, aiTextCache)
+                                : reply.comment;
+                              const displayRepText = censorText(rawDisplayRepText, { source: 'reply', lang: translatorTargetLang, recordAudit: false }).cleanText;
+                              const safeReplyAuthorName = censorText(
+                                (isRepTranslated || autoTranslate)
+                                  ? getTranslatedAuthorName(reply.userName, translatorTargetLang, reply.isAdmin, aiNameCache)
+                                  : reply.userName,
+                                { source: 'profile', lang: translatorTargetLang, recordAudit: false }
+                              ).cleanText;
 
                               return (
                                 <div
@@ -3305,7 +3555,7 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({
                                         {reply.userAvatar || '👤'}
                                       </div>
                                       <span className="font-bold text-white flex items-center gap-1" dir="auto">
-                                        <bdi dir="auto">{(isRepTranslated || autoTranslate) ? getTranslatedAuthorName(reply.userName, translatorTargetLang, reply.isAdmin, aiNameCache) : reply.userName}</bdi>
+                                        <bdi dir="auto">{safeReplyAuthorName}</bdi>
                                         {reply.isAdmin && (
                                           <span className="bg-amber-500 text-gray-950 font-black text-[9px] px-1.5 py-0.2 rounded uppercase">
                                             {t ? t('official_admin_reply') || 'Официальный ответ' : 'Официальный ответ'}
@@ -3321,7 +3571,7 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({
                                         className="text-[10px] text-purple-300 hover:underline flex items-center gap-0.5"
                                       >
                                         <span>🌐</span>
-                                        <span>{isRepTranslating ? '...' : isRepTranslated ? 'Оригинал' : 'Перевести'}</span>
+                                        <span>{isRepTranslating ? '...' : isRepTranslated ? (t ? t('show_original') || 'Оригинал' : 'Оригинал') : (t ? t('translate_btn') || 'Перевести' : 'Перевести')}</span>
                                       </button>
                                       <span className="text-[10px] text-gray-500">{replyDate}</span>
                                       {(isAdminMode || reply.userId === user.username) && (

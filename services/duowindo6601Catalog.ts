@@ -564,6 +564,10 @@ export interface NonLanguageCourse {
   learners: string;
   tagRu: string;
   tagEn: string;
+  isBeta?: boolean;
+  betaVersion?: string;
+  unlockDateRu?: string;
+  unlockDateEn?: string;
 }
 
 export const NON_LANGUAGE_COURSES: NonLanguageCourse[] = [
@@ -646,6 +650,86 @@ export const NON_LANGUAGE_COURSES: NonLanguageCourse[] = [
     learners: '3.5M',
     tagRu: 'Не язык',
     tagEn: 'Not a language'
+  },
+  {
+    id: 'logic',
+    name: 'Logic & Puzzles',
+    localNameRu: 'Логика и Головоломки (Бета Не Язык)',
+    localNameEn: 'Logic & Puzzles (Beta Non-Language)',
+    descriptionRu: 'Курс-Бета Не Язык • Раздел «Письмо» не доступен • Будет доступен 5 декабря 2026 год',
+    descriptionEn: 'Beta Non-Language • Letters section unavailable • Unlocks December 5, 2026',
+    icon: '🧠',
+    symbol: '∴',
+    themeColor: 'bg-violet-600',
+    themeBorder: 'border-violet-800',
+    mascotVariant: 'default',
+    learners: 'Бета',
+    tagRu: 'Бета Не Язык',
+    tagEn: 'Beta Non-Lang',
+    isBeta: true,
+    betaVersion: 'v0.6.0 Beta',
+    unlockDateRu: '🔒 5 декабря 2026 год • Письмо не доступно',
+    unlockDateEn: '🔒 Dec 5, 2026 • Letters unavailable'
+  },
+  {
+    id: 'physics',
+    name: 'Physics',
+    localNameRu: 'Физика и Опыты (Бета Не Язык)',
+    localNameEn: 'Physics (Beta Non-Language)',
+    descriptionRu: 'Курс-Бета Не Язык • Раздел «Письмо» не доступен • Будет доступен 5 декабря 2026 год',
+    descriptionEn: 'Beta Non-Language • Letters section unavailable • Unlocks December 5, 2026',
+    icon: '⚛️',
+    symbol: '⚛',
+    themeColor: 'bg-cyan-600',
+    themeBorder: 'border-cyan-800',
+    mascotVariant: 'default',
+    learners: 'Бета',
+    tagRu: 'Бета Не Язык',
+    tagEn: 'Beta Non-Lang',
+    isBeta: true,
+    betaVersion: 'v0.5.5 Beta',
+    unlockDateRu: '🔒 5 декабря 2026 год • Письмо не доступно',
+    unlockDateEn: '🔒 Dec 5, 2026 • Letters unavailable'
+  },
+  {
+    id: 'astronomy',
+    name: 'Astronomy',
+    localNameRu: 'Астрономия и Космос (Бета Не Язык)',
+    localNameEn: 'Astronomy (Beta Non-Language)',
+    descriptionRu: 'Курс-Бета Не Язык • Раздел «Письмо» не доступен • Будет доступен 5 декабря 2026 год',
+    descriptionEn: 'Beta Non-Language • Letters section unavailable • Unlocks December 5, 2026',
+    icon: '🔭',
+    symbol: '🪐',
+    themeColor: 'bg-slate-700',
+    themeBorder: 'border-slate-900',
+    mascotVariant: 'default',
+    learners: 'Бета',
+    tagRu: 'Бета Не Язык',
+    tagEn: 'Beta Non-Lang',
+    isBeta: true,
+    betaVersion: 'v0.5.0 Beta',
+    unlockDateRu: '🔒 5 декабря 2026 год • Письмо не доступно',
+    unlockDateEn: '🔒 Dec 5, 2026 • Letters unavailable'
+  },
+  {
+    id: 'finance',
+    name: 'Financial Literacy',
+    localNameRu: 'Финансовая грамотность (Бета Не Язык)',
+    localNameEn: 'Financial Literacy (Beta Non-Language)',
+    descriptionRu: 'Курс-Бета Не Язык • Раздел «Письмо» не доступен • Будет доступен 5 декабря 2026 год',
+    descriptionEn: 'Beta Non-Language • Letters section unavailable • Unlocks December 5, 2026',
+    icon: '💹',
+    symbol: '₽',
+    themeColor: 'bg-emerald-700',
+    themeBorder: 'border-emerald-900',
+    mascotVariant: 'default',
+    learners: 'Бета',
+    tagRu: 'Бета Не Язык',
+    tagEn: 'Beta Non-Lang',
+    isBeta: true,
+    betaVersion: 'v0.6.2 Beta',
+    unlockDateRu: '🔒 5 декабря 2026 год • Письмо не доступно',
+    unlockDateEn: '🔒 Dec 5, 2026 • Letters unavailable'
   }
 ];
 

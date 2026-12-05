@@ -82,6 +82,7 @@ export const ADMIN_FISH_CONFIG_STORAGE = 'duowindo_admin_fish_config';
 export const FISH_VOICE_BY_LANG: Record<string, string> = {
   en: DEFAULT_FISH_REFERENCE_ID,
   ru: '2a1036d645634680b3cc69aeeb60375b',
+  cu: '2a1036d645634680b3cc69aeeb60375b',
   es: '8d2c17a9b26d4d83888ea67a1ee565b2',
   de: '90042f762dbf49baa2e7776d011eee6b',
   fr: '5567200c7d8341738f0892bbacd3be3c',
@@ -110,6 +111,13 @@ export const FISH_VOICE_BY_LANG: Record<string, string> = {
   th: 'a0fe0d1bea8b455abed879f84daae3e0',
 };
 
+export const RUSSIAN_FISH_VOICES = [
+  '2a1036d645634680b3cc69aeeb60375b', // Professional Russian Narrator 1
+  '3fef666f5cf44077bd00172095cd417b', // Professional Slavic Narrator 2 (uk/ru)
+  '4f63d293e42d4ec9adf3d9ab1ad2652c', // Professional Slavic Narrator 3 (pl/ru)
+  '9b95ea0fa97e4ebfa3de5e00e9a5e868', // Professional Slavic Narrator 4 (cs/ru)
+];
+
 export const FISH_NATIVE_LANGS = new Set(Object.keys(FISH_VOICE_BY_LANG));
 
 export function getFishReferenceIdForLang(
@@ -119,10 +127,18 @@ export function getFishReferenceIdForLang(
 ): string | undefined {
   const baseLang = (lang || '').trim().toLowerCase().split(/[-_]/)[0];
   if (explicitRef && explicitRef.trim()) {
-    if (baseLang && baseLang !== 'en' && explicitRef.trim() === DEFAULT_FISH_REFERENCE_ID) {
+    if (baseLang && baseLang !== 'en' && (explicitRef.trim() === DEFAULT_FISH_REFERENCE_ID || explicitRef.trim() === FISH_VOICE_BY_LANG['ru'])) {
+      if (baseLang === 'ru' || baseLang === 'cu') {
+        const idx = Math.floor(Math.random() * RUSSIAN_FISH_VOICES.length);
+        return RUSSIAN_FISH_VOICES[idx];
+      }
       return FISH_VOICE_BY_LANG[baseLang];
     }
     return explicitRef.trim();
+  }
+  if (baseLang === 'ru' || baseLang === 'cu') {
+    const idx = Math.floor(Math.random() * RUSSIAN_FISH_VOICES.length);
+    return RUSSIAN_FISH_VOICES[idx];
   }
   if (baseLang === 'en') {
     return configuredDefaultRef?.trim() || DEFAULT_FISH_REFERENCE_ID;
@@ -142,7 +158,7 @@ export interface AdminFishConfig {
 }
 
 export const DEFAULT_ADMIN_FISH_CONFIG: AdminFishConfig = {
-  customApiKey: '',
+  customApiKey: 'sk-fish-u5Iq7Y832NDeKO1mTkjc5_thtfuYFZ8HIiSX7xfNwyo',
   defaultReferenceId: DEFAULT_FISH_REFERENCE_ID,
   adminDevBypassPaidGate: true,
   enabledModels: {

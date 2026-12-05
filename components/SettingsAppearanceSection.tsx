@@ -5,6 +5,7 @@ import { NotificationManager } from './NotificationManager';
 import { LanguageLockModal } from './LanguageLockModal';
 import { getLanguageLockedToastMessage } from '../services/languageLockService';
 import { canUserAccessFishModel } from '../services/fishAudioConfig';
+import { speakWithSpeechGenApi } from '../services/geminiService';
 import { 
   getDomainSimMode, 
   setDomainSimMode, 
@@ -41,6 +42,128 @@ export const SettingsAppearanceSection: React.FC<SettingsAppearanceSectionProps>
   const [simMode, setSimModeState] = useState<DomainSimMode>(() => getDomainSimMode());
   const [copiedDomain, setCopiedDomain] = useState<boolean>(false);
   const [continuedRisk, setContinuedRisk] = useState<boolean>(() => isRunAppContinuedRiskAccepted());
+  const [speechGenVoices, setSpeechGenVoices] = useState<Array<{ voice: string; lang?: string; sex?: string }>>([
+    { voice: 'auto', lang: 'Auto: Nikolai HD + CIS Native Voices', sex: 'Auto' },
+    { voice: 'Nikolai HD', lang: '⭐ Russian / Church Slavonic (Рекомендуемый)', sex: 'Male' },
+    { voice: 'Nikolai', lang: 'Russian / Church Slavonic', sex: 'Male' },
+    { voice: 'Aigul', lang: 'Kazakh (CIS)', sex: 'Female' },
+    { voice: 'Madina', lang: 'Uzbek (CIS)', sex: 'Female' },
+    { voice: 'Anahit', lang: 'Armenian (CIS)', sex: 'Female' },
+    { voice: 'Giorgi', lang: 'Georgian (CIS)', sex: 'Male' },
+    { voice: 'Babek', lang: 'Azerbaijani (CIS)', sex: 'Male' },
+    { voice: 'Ostap', lang: 'Ukrainian (CIS)', sex: 'Male' },
+    { voice: 'Maxim', lang: 'Russian', sex: 'Male' },
+    { voice: 'Tatyana', lang: 'Russian', sex: 'Female' },
+    { voice: 'Matthew plus', lang: 'English (US)', sex: 'Male' },
+    { voice: 'Aria', lang: 'English (US)', sex: 'Female' },
+  ]);
+  const [loadingSpeechGenVoices, setLoadingSpeechGenVoices] = useState<boolean>(false);
+  const [speechGenEmailInput, setSpeechGenEmailInput] = useState<string>(() => {
+    return user.speechGenEmail || (typeof window !== 'undefined' ? (localStorage.getItem('speechgen_email') || '') : '');
+  });
+  const [speechGenTokenInput, setSpeechGenTokenInput] = useState<string>(() => {
+    return user.speechGenToken || (typeof window !== 'undefined' ? (localStorage.getItem('speechgen_token') || '') : '');
+  });
+  const [showSpeechGenToken, setShowSpeechGenToken] = useState<boolean>(false);
+  const [speechGenTesting, setSpeechGenTesting] = useState<boolean>(false);
+
+  const handleSaveSpeechGenCredentials = (emailVal?: string, tokenVal?: string) => {
+    playSound('click');
+    const finalEmail = (emailVal !== undefined ? emailVal : speechGenEmailInput).trim();
+    const finalToken = (tokenVal !== undefined ? tokenVal : speechGenTokenInput).trim();
+
+    setUser(prev => {
+      const updated: UserProgress = {
+        ...prev,
+        speechGenEmail: finalEmail,
+        speechGenToken: finalToken,
+        voiceProvider: 'speechgen',
+        speechGenVoice: prev.speechGenVoice || 'Nikolai HD',
+      };
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(updated)); } catch {}
+      return updated;
+    });
+
+    try {
+      if (finalEmail) localStorage.setItem('speechgen_email', finalEmail);
+      else localStorage.removeItem('speechgen_email');
+
+      if (finalToken) localStorage.setItem('speechgen_token', finalToken);
+      else localStorage.removeItem('speechgen_token');
+    } catch {}
+
+    setToast(
+      isRu
+        ? (finalToken ? '🔑 Данные SpeechGen API (Email и Токен) успешно сохранены!' : 'ℹ️ Настройки SpeechGen API очищены')
+        : (finalToken ? '🔑 SpeechGen API credentials (Email & Token) saved!' : 'ℹ️ SpeechGen credentials cleared')
+    );
+  };
+
+  const handleClearSpeechGenCredentials = () => {
+    playSound('click');
+    setSpeechGenEmailInput('');
+    setSpeechGenTokenInput('');
+    handleSaveSpeechGenCredentials('', '');
+  };
+
+  const handleSelectSpeechGenVoice = (voiceName: string) => {
+    playSound('select');
+    setUser(prev => {
+      const updated: UserProgress = {
+        ...prev,
+        voiceProvider: 'speechgen',
+        speechGenVoice: voiceName,
+        preferredVoice: voiceName,
+      };
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(updated)); } catch {}
+      return updated;
+    });
+    setToast(isRu ? `🎙️ Выбран голос SpeechGen: ${voiceName}` : `🎙️ SpeechGen voice selected: ${voiceName}`);
+  };
+
+  const handleTestSpeechGen = async () => {
+    if (speechGenTesting) return;
+    playSound('click');
+    setSpeechGenTesting(true);
+    const testVoice = user.speechGenVoice || 'Nikolai HD';
+    const testFmt = user.speechGenFormat || 'mp3';
+    const activeCourseId = (typeof window !== 'undefined' ? localStorage.getItem('duo_course_id_6601') : null) || 'cu';
+    const isCu = activeCourseId === 'cu';
+    const testPhrase = isCu
+      ? 'А҆́зъ Бꙋ́ки Вѣ́ди Глаго́ль Добро̀ Е҆́сть'
+      : (isRu ? 'Привет! Это тестовая озвучка текста через SpeechGen API.' : 'Hello! This is a test voice synthesis via SpeechGen API.');
+    const testLang = isCu ? 'cu' : (isRu ? 'ru' : 'en');
+    try {
+      await speakWithSpeechGenApi(testPhrase, testLang, false, testVoice, testFmt, {
+        email: speechGenEmailInput.trim(),
+        token: speechGenTokenInput.trim(),
+      });
+      setToast(isRu ? `🔊 Воспроизведение SpeechGen (${testVoice})` : `🔊 Playing SpeechGen (${testVoice})`);
+    } catch (e: any) {
+      setToast(isRu ? `⚠️ Ошибка: ${e?.message || 'сбой сети'}` : `⚠️ Audio error: ${e?.message || 'network failure'}`);
+    } finally {
+      setSpeechGenTesting(false);
+    }
+  };
+
+  const handleLoadSpeechGenVoices = async () => {
+    if (loadingSpeechGenVoices) return;
+    setLoadingSpeechGenVoices(true);
+    try {
+      const res = await fetch('/api/tts/speechgen/voices');
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data?.voices) && data.voices.length > 0) {
+          setSpeechGenVoices(data.voices.slice(0, 120));
+          setToast(isRu ? `🎙️ Загружено голосов SpeechGen: ${data.voices.length}` : `🎙️ Loaded ${data.voices.length} SpeechGen voices`);
+        }
+      }
+    } catch {
+      setToast(isRu ? '⚠️ Используется базовый список голосов SpeechGen' : '⚠️ Using default SpeechGen voice list');
+    } finally {
+      setLoadingSpeechGenVoices(false);
+    }
+  };
 
   const currentSize: TextSizeType = user.textSize || 'normal';
   const currentFont: AppFontFamily = user.fontFamily || 'din';
@@ -729,7 +852,7 @@ export const SettingsAppearanceSection: React.FC<SettingsAppearanceSectionProps>
                   {isRu ? 'Озвучка и AI-Движок речи (TTS)' : 'Voice Provider & AI Speech (TTS)'}
                 </h3>
                 <span className="bg-cyan-500/30 text-cyan-300 text-[10px] font-black px-2 py-0.5 rounded-md border border-cyan-500/50 uppercase">
-                  Fish Audio + Gemini AI
+                  Fish Audio + Gemini AI + SpeechGen
                 </span>
               </div>
               <p className="text-xs text-gray-300 font-medium mt-1">
@@ -745,6 +868,7 @@ export const SettingsAppearanceSection: React.FC<SettingsAppearanceSectionProps>
                   user.fishModel === 's2-pro' ? 'S2 Pro' :
                   'S2.1 Pro Free'
                 })`
+              : user.voiceProvider === 'speechgen' ? 'SpeechGen API (Nikolai HD) 🎙️'
               : user.voiceProvider === 'google' ? 'Google'
               : user.voiceProvider === 'yandex' ? 'Yandex'
               : user.voiceProvider === 'system' ? 'System'
@@ -753,7 +877,7 @@ export const SettingsAppearanceSection: React.FC<SettingsAppearanceSectionProps>
           </span>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5">
           {/* Fish Audio (Default Free: S2.1 Pro Free) */}
           <button
             type="button"
@@ -927,6 +1051,288 @@ export const SettingsAppearanceSection: React.FC<SettingsAppearanceSectionProps>
               <span className="text-[10px] text-blue-200 block font-medium">+ Windows AI Speech</span>
             </div>
           </button>
+
+          {/* SpeechGen API Speech (Nikolai HD) */}
+          <button
+            type="button"
+            onClick={() => {
+              playSound('select');
+              setUser(prev => {
+                const updated: UserProgress = {
+                  ...prev,
+                  voiceProvider: 'speechgen',
+                  preferredVoice: 'Nikolai HD',
+                };
+                try { localStorage.setItem(STORAGE_KEY, JSON.stringify(updated)); } catch {}
+                return updated;
+              });
+              setToast(isRu ? '🎙️ Голосовой провайдер: SpeechGen API Speech (Nikolai HD)' : '🎙️ Voice Provider: SpeechGen API Speech (Nikolai HD)');
+            }}
+            className={`p-3.5 rounded-2xl border-2 text-left transition-all flex flex-col justify-between cursor-pointer active:scale-95 ${
+              user.voiceProvider === 'speechgen'
+                ? 'bg-amber-600/90 border-amber-400 text-white shadow-lg ring-2 ring-amber-400/50'
+                : 'bg-black/40 hover:bg-black/60 border-gray-700 text-gray-200'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-1">
+              <span className="text-xl">🎙️</span>
+              <span className="text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-950 text-amber-300 border border-amber-500/40">
+                Nikolai HD
+              </span>
+            </div>
+            <div className="mt-2">
+              <span className="font-extrabold text-xs block text-white">SpeechGen API</span>
+              <span className="text-[10px] text-amber-200 block font-medium">Speech • Nikolai HD</span>
+            </div>
+          </button>
+        </div>
+
+        {/* SpeechGen API Speech Details, Voice Picker, Credentials & Test Bar */}
+        <div className="mt-4 pt-4 border-t border-gray-700/70">
+          <div className="p-4 rounded-2xl bg-amber-950/25 border border-amber-500/40 space-y-4">
+            {/* Top row: Title, badge, links and test button */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="space-y-1">
+                <div className="flex items-center flex-wrap gap-2">
+                  <span className="text-lg">🎙️</span>
+                  <span className="text-sm font-black uppercase tracking-wider text-amber-300">
+                    SpeechGen API Speech • {user.speechGenVoice || 'Nikolai HD'}
+                  </span>
+                  <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-200 border border-amber-500/40 font-bold">
+                    {isRu ? 'Церковнославянский & Русский • Nikolai HD' : 'Church Slavonic & Russian • Nikolai HD'}
+                  </span>
+                  <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-black/50 text-amber-300 border border-amber-500/30">
+                    /text • /longtext • /voices
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                  <a
+                    href="https://speechgen.io/en/node/api/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-sky-300 hover:underline font-bold"
+                  >
+                    ↗ speechgen.io/en/node/api/
+                  </a>
+                  <span className="text-gray-500">•</span>
+                  <a
+                    href="https://speechgen.io/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-sky-300 hover:underline font-bold"
+                  >
+                    ↗ speechgen.io/
+                  </a>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={handleTestSpeechGen}
+                disabled={speechGenTesting}
+                className="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-black text-xs uppercase tracking-wider shadow cursor-pointer shrink-0 active:scale-95 transition-all disabled:opacity-50"
+              >
+                {speechGenTesting ? (isRu ? '⏳ Озвучивание...' : '⏳ Speaking...') : `🔊 ${isRu ? `Тест (${user.speechGenVoice || 'Nikolai HD'})` : `Test (${user.speechGenVoice || 'Nikolai HD'})`}`}
+              </button>
+            </div>
+
+            {/* Credential Inputs Section: Email & API Token */}
+            <div className="p-3.5 rounded-xl bg-black/40 border border-amber-500/30 space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="text-sm">🔑</span>
+                  <span className="text-xs font-bold uppercase tracking-wider text-amber-200">
+                    {isRu ? 'Ключи доступа SpeechGen API' : 'SpeechGen API Access Credentials'}
+                  </span>
+                </div>
+                <div>
+                  {(speechGenEmailInput.trim() && speechGenTokenInput.trim()) ? (
+                    <span className="text-[10px] px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-bold inline-flex items-center gap-1">
+                      <span>🟢</span> {isRu ? 'Личный токен активен (/text direct API)' : 'Personal token active (/text direct API)'}
+                    </span>
+                  ) : (
+                    <span className="text-[10px] px-2 py-0.5 rounded bg-amber-500/10 text-amber-300 border border-amber-500/30 font-semibold inline-flex items-center gap-1">
+                      <span>⚪</span> {isRu ? 'Серверный ключ / Резервный синтез' : 'Server proxy / Fallback mode'}
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="text-[11px] font-bold text-gray-300 block mb-1">
+                    {isRu ? 'Email в SpeechGen:' : 'SpeechGen Email:'}
+                  </label>
+                  <input
+                    type="email"
+                    value={speechGenEmailInput}
+                    onChange={(e) => setSpeechGenEmailInput(e.target.value)}
+                    placeholder="your_email@example.com"
+                    className="w-full bg-black/60 border border-amber-500/30 focus:border-amber-400 rounded-lg px-3 py-1.5 text-xs text-white placeholder-gray-500 focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] font-bold text-gray-300 block mb-1">
+                    {isRu ? 'API Token в SpeechGen:' : 'SpeechGen API Token:'}
+                  </label>
+                  <div className="relative">
+                    <input
+                      type={showSpeechGenToken ? 'text' : 'password'}
+                      value={speechGenTokenInput}
+                      onChange={(e) => setSpeechGenTokenInput(e.target.value)}
+                      placeholder="your_secret_api_token"
+                      className="w-full bg-black/60 border border-amber-500/30 focus:border-amber-400 rounded-lg px-3 py-1.5 pr-8 text-xs text-white placeholder-gray-500 focus:outline-none font-mono"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowSpeechGenToken(!showSpeechGenToken)}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-gray-400 hover:text-white cursor-pointer"
+                      title={showSpeechGenToken ? (isRu ? 'Скрыть токен' : 'Hide token') : (isRu ? 'Показать токен' : 'Show token')}
+                    >
+                      {showSpeechGenToken ? '🙈' : '👁️'}
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between flex-wrap gap-2 pt-1">
+                <span className="text-[10px] text-gray-400">
+                  {isRu
+                    ? 'Данные сохраняются в локальном хранилище браузера (state / localStorage) и отправляются в /text API.'
+                    : 'Credentials stored locally in browser state & localStorage for direct /text API synthesis.'}
+                </span>
+                <div className="flex items-center gap-2">
+                  {(speechGenEmailInput || speechGenTokenInput) && (
+                    <button
+                      type="button"
+                      onClick={handleClearSpeechGenCredentials}
+                      className="px-2.5 py-1 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-300 text-[11px] font-bold cursor-pointer transition-all"
+                    >
+                      🗑️ {isRu ? 'Очистить' : 'Clear'}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => handleSaveSpeechGenCredentials()}
+                    className="px-3.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold cursor-pointer shadow transition-all active:scale-95"
+                  >
+                    💾 {isRu ? 'Сохранить Email и Токен' : 'Save Email & Token'}
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Quick voice preset chips: Nikolai HD highlighted */}
+            <div className="space-y-1.5">
+              <label className="text-[11px] font-bold text-amber-200 block">
+                {isRu ? 'Быстрый выбор голоса (Курс Церковнославянский, Русский & СНГ):' : 'Quick Voice Selection (Church Slavonic, Russian & CIS):'}
+              </label>
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  { voice: 'Nikolai HD', label: '⭐ Nikolai HD', noteRu: 'ЦСЯ & Русский (Рекомендуемый)', noteEn: 'Church Slavonic & Russian (Recommended)' },
+                  { voice: 'Nikolai', label: 'Nikolai', noteRu: 'ЦСЯ & RU', noteEn: 'Church Slavonic & RU' },
+                  { voice: 'Aigul', label: 'Aigul', noteRu: 'Казахский (KZ)', noteEn: 'Kazakh (KZ)' },
+                  { voice: 'Madina', label: 'Madina', noteRu: 'Узбекский (UZ)', noteEn: 'Uzbek (UZ)' },
+                  { voice: 'Anahit', label: 'Anahit', noteRu: 'Армянский (AM)', noteEn: 'Armenian (AM)' },
+                  { voice: 'Giorgi', label: 'Giorgi', noteRu: 'Грузинский (GE)', noteEn: 'Georgian (GE)' },
+                  { voice: 'Babek', label: 'Babek', noteRu: 'Азербайджанский (AZ)', noteEn: 'Azerbaijani (AZ)' },
+                  { voice: 'Ostap', label: 'Ostap', noteRu: 'Украинский (UA)', noteEn: 'Ukrainian (UA)' },
+                  { voice: 'Maxim', label: 'Maxim', noteRu: 'Русский (RU)', noteEn: 'Russian (RU)' },
+                  { voice: 'Tatyana', label: 'Tatyana', noteRu: 'Русский (RU)', noteEn: 'Russian (RU)' },
+                ].map((chip) => {
+                  const isSelected = (user.speechGenVoice || 'Nikolai HD') === chip.voice;
+                  return (
+                    <button
+                      key={chip.voice}
+                      type="button"
+                      onClick={() => handleSelectSpeechGenVoice(chip.voice)}
+                      className={`px-2.5 py-1 rounded-lg text-[10px] font-bold border transition-all cursor-pointer flex items-center gap-1.5 ${
+                        isSelected
+                          ? 'bg-amber-500 text-black border-amber-300 shadow font-black'
+                          : chip.voice === 'Nikolai HD'
+                            ? 'bg-amber-950/60 hover:bg-amber-900/70 border-amber-500/60 text-amber-200'
+                            : 'bg-black/40 hover:bg-black/60 border-gray-700 text-gray-300'
+                      }`}
+                    >
+                      <span>{chip.label}</span>
+                      <span className={`text-[9px] ${isSelected ? 'text-black/80 font-bold' : 'text-amber-300/80'}`}>
+                        {isRu ? chip.noteRu : chip.noteEn}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Voice Dropdown and Audio Format Selectors */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 border-t border-amber-500/20">
+              <div className="flex items-center gap-2">
+                <label className="text-[11px] font-bold text-amber-200 shrink-0">
+                  {isRu ? 'Все голоса:' : 'All voices:'}
+                </label>
+                <select
+                  value={user.speechGenVoice || 'Nikolai HD'}
+                  onChange={(e) => {
+                    const nextVoice = e.target.value || 'Nikolai HD';
+                    handleSelectSpeechGenVoice(nextVoice);
+                  }}
+                  className="flex-1 min-w-0 bg-black/50 border border-amber-500/40 rounded-lg px-2.5 py-1.5 text-xs text-white font-semibold focus:outline-none focus:border-amber-400"
+                >
+                  {!speechGenVoices.some(v => v.voice === (user.speechGenVoice || 'Nikolai HD')) && (
+                    <option value={user.speechGenVoice || 'Nikolai HD'}>{user.speechGenVoice || 'Nikolai HD'}</option>
+                  )}
+                  {speechGenVoices.map(v => (
+                    <option key={v.voice} value={v.voice}>
+                      {v.voice === 'Nikolai HD' ? `⭐ Nikolai HD (Церковнославянский & Русский • Рекомендуемый)` : `${v.voice}${v.lang ? ` (${v.lang})` : ''}`}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  onClick={handleLoadSpeechGenVoices}
+                  disabled={loadingSpeechGenVoices}
+                  className="px-2.5 py-1.5 rounded-lg bg-amber-900/60 hover:bg-amber-800/70 border border-amber-500/40 text-amber-200 text-[10px] font-bold shrink-0 cursor-pointer disabled:opacity-50"
+                  title={isRu ? 'Загрузить список голосов из SpeechGen API (/voices)' : 'Fetch live voices from SpeechGen API (/voices)'}
+                >
+                  {loadingSpeechGenVoices ? '...' : '🔄 /voices'}
+                </button>
+              </div>
+
+              <div className="flex items-center justify-between sm:justify-end gap-2">
+                <span className="text-[11px] font-bold text-amber-200 shrink-0">
+                  {isRu ? 'Формат:' : 'Format:'}
+                </span>
+                <div className="flex items-center gap-1 flex-wrap">
+                  {(['mp3', 'ogg', 'opus', 'wav', 'flac'] as const).map(fmt => {
+                    const active = (user.speechGenFormat || 'mp3') === fmt;
+                    return (
+                      <button
+                        key={fmt}
+                        type="button"
+                        onClick={() => {
+                          playSound('select');
+                          setUser(prev => {
+                            const updated: UserProgress = {
+                              ...prev,
+                              speechGenFormat: fmt,
+                            };
+                            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(updated)); } catch {}
+                            return updated;
+                          });
+                        }}
+                        className={`px-2 py-1 rounded-md text-[10px] font-black uppercase border cursor-pointer transition-all ${
+                          active
+                            ? 'bg-amber-500 text-black border-amber-300'
+                            : 'bg-black/40 text-amber-200 border-amber-500/30 hover:bg-amber-950/50'
+                        }`}
+                      >
+                        {fmt}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
 
         {/* Fish Audio Model Selector (S2.1 Pro Free Бесплатно vs Drama 3 / S2.1 Pro / S2 Pro Платно) */}

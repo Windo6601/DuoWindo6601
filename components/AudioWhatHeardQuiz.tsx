@@ -17,6 +17,7 @@ import {
   setKlingonSpeechMode,
 } from '../services/klingonSpeechService';
 import { isRuntimeOnline, notifyNetworkOffline } from '../services/geminiService';
+import { isChurchSlavonicLocked, getChurchSlavonicDaysRemaining } from '../services/languageLockService';
 import { useOnlineStatus } from './OfflineIndicator';
 
 interface AudioWhatHeardQuizProps {
@@ -81,6 +82,9 @@ export const AudioWhatHeardQuiz: React.FC<AudioWhatHeardQuizProps> = ({
   const currentExercise = exercises[safeIdx];
   const isOnline = useOnlineStatus();
   const isKlingonAudio = (currentExercise?.courseId || currentCourse.id) === 'tlh';
+  const isSlavonicCourse = currentCourse.id === 'cu';
+  const isSlavonicAudio = (currentExercise?.courseId || currentCourse.id) === 'cu';
+  const isSlavonicLocked = isSlavonicCourse && isChurchSlavonicLocked();
   const [klingonSpeechMode, setKlingonSpeechModeState] = useState<KlingonSpeechSource>(() => getKlingonSpeechMode());
   useEffect(() => {
     setKlingonSpeechModeState(getKlingonSpeechMode());
@@ -141,6 +145,10 @@ export const AudioWhatHeardQuiz: React.FC<AudioWhatHeardQuizProps> = ({
   };
 
   const handleSelectOption = (choice: 'A' | 'B' | 'C') => {
+    if (isSlavonicLocked) {
+      playSound('wrong');
+      return;
+    }
     if (feedbackStatus !== 'idle') return;
     if (!requireOnline()) return;
     setSelectedChoice(choice);
@@ -164,6 +172,10 @@ export const AudioWhatHeardQuiz: React.FC<AudioWhatHeardQuizProps> = ({
   };
 
   const handleNextExercise = () => {
+    if (isSlavonicLocked) {
+      playSound('wrong');
+      return;
+    }
     if (exercises.length === 0) return;
     if (!requireOnline()) return;
     playSound('select');
@@ -251,8 +263,26 @@ export const AudioWhatHeardQuiz: React.FC<AudioWhatHeardQuizProps> = ({
         </div>
       </div>
 
+      {isSlavonicLocked && (
+        <div className="p-6 rounded-3xl bg-amber-950/60 border-2 border-amber-500/70 text-amber-100 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-xl text-left">
+          <div className="space-y-1">
+            <div className="text-xs font-black uppercase tracking-wider text-amber-300">
+              🔒 {isRu ? 'Аудио: ЧТО ВЫ УСЛЫШАЛИ? — Доступ 5 декабря 2026 год' : 'Audio: What Did You Hear? — Available December 5, 2026'}
+            </div>
+            <p className="text-xs sm:text-sm text-amber-100/90 font-medium">
+              {isRu
+                ? `Аудио-тренажёр «ЧТО ВЫ УСЛЫШАЛИ?» для Бета-курса «Церковнославянский» откроется 5 декабря 2026 года (осталось дн.: ${getChurchSlavonicDaysRemaining()}).`
+                : `Audio listening quiz for Beta Church Slavonic unlocks on December 5, 2026 (${getChurchSlavonicDaysRemaining()} days left).`}
+            </p>
+          </div>
+          <span className="px-3.5 py-2 rounded-xl bg-amber-500 text-black font-black text-xs shrink-0">
+            05.12.2026 🔒
+          </span>
+        </div>
+      )}
+
       {/* Main Quiz Box */}
-      <div className={`border-2 rounded-3xl p-6 sm:p-8 shadow-xl text-left space-y-6 ${
+      <div className={`border-2 rounded-3xl p-6 sm:p-8 shadow-xl text-left space-y-6 ${isSlavonicLocked ? 'opacity-65 pointer-events-none select-none' : ''} ${
         isLightMode ? 'bg-white border-sky-200 text-slate-900' : 'bg-[#182329] border-gray-800 text-white'
       }`}>
 
@@ -418,7 +448,7 @@ export const AudioWhatHeardQuiz: React.FC<AudioWhatHeardQuizProps> = ({
                 }`}
               >
                 <div>
-                  <span className={`text-xl font-black block ${isKlingonAudio ? 'font-klingon' : ''}`}>
+                  <span className={`text-xl font-black block ${isKlingonAudio ? 'font-klingon' : isSlavonicAudio ? 'font-slavonic text-2xl' : ''}`}>
                     {item.data.text}
                   </span>
                   {isKlingonAudio && (
@@ -456,7 +486,7 @@ export const AudioWhatHeardQuiz: React.FC<AudioWhatHeardQuizProps> = ({
                   </span>
                   <span className="text-xs opacity-90">
                     {isRu ? 'Звучало слово: ' : 'Target sound was: '}
-                    <strong className={isKlingonAudio ? 'font-klingon' : ''}>{currentExercise.soundText}</strong>
+                    <strong className={isKlingonAudio ? 'font-klingon' : isSlavonicAudio ? 'font-slavonic text-base' : ''}>{currentExercise.soundText}</strong>
                     {isKlingonAudio && (
                       <span className="font-piqad text-xs text-purple-300 ml-2">({tlhToPIqaD(currentExercise.soundText)})</span>
                     )}
@@ -487,7 +517,7 @@ export const AudioWhatHeardQuiz: React.FC<AudioWhatHeardQuizProps> = ({
                     className="py-2.5 px-3 bg-gray-800 hover:bg-gray-700 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-2 cursor-pointer transition-colors"
                   >
                     <VolumeIcon className="w-4 h-4 text-sky-400" />
-                    <span className={isKlingonAudio ? 'font-klingon' : ''}>{item.data.text}</span>
+                    <span className={isKlingonAudio ? 'font-klingon' : isSlavonicAudio ? 'font-slavonic text-sm' : ''}>{item.data.text}</span>
                   </button>
                 ))}
               </div>

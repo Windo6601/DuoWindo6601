@@ -216,7 +216,7 @@ export const DuoWindo6601RadioModal: React.FC<DuoWindo6601RadioModalProps> = ({
     playSound('fanfare');
     setIsEpisodeComplete(true);
 
-    const xpEarned = user.difficultyLevel === 'hard' ? 35 : 30;
+    const xpEarned = user.difficultyLevel === 'hard' ? 35 : user.difficultyLevel === 'medium' ? 30 : 25;
     setUser((u) => ({
       ...u,
       xp: u.xp + xpEarned,
@@ -302,10 +302,11 @@ export const DuoWindo6601RadioModal: React.FC<DuoWindo6601RadioModalProps> = ({
     playSound('click');
     setIsGeneratingAi(true);
     try {
+      const radioDiff: 'easy' | 'medium' | 'hard' = user.difficultyLevel === 'easy' ? 'easy' : user.difficultyLevel === 'medium' ? 'medium' : 'hard';
       const generated = await generateDuoRadioEpisodeAI(
         currentCourse,
         user.language,
-        user.difficultyLevel === 'hard' ? 'hard' : 'easy',
+        radioDiff,
         langSection,
         customEpisodeText.trim() || undefined
       );
@@ -332,11 +333,12 @@ export const DuoWindo6601RadioModal: React.FC<DuoWindo6601RadioModalProps> = ({
       );
       return;
     }
+    const radioDiff: 'easy' | 'medium' | 'hard' = user.difficultyLevel === 'easy' ? 'easy' : user.difficultyLevel === 'medium' ? 'medium' : 'hard';
     const created = buildEpisodeFromCustomText(
       currentCourse,
       text,
       user.language,
-      user.difficultyLevel === 'hard' ? 'hard' : 'easy',
+      radioDiff,
       langSection,
       false
     );
@@ -357,7 +359,7 @@ export const DuoWindo6601RadioModal: React.FC<DuoWindo6601RadioModalProps> = ({
     onClose();
   };
 
-  const blockedCourses = new Set(['tlh', 'math', 'music', 'chess', 'coding', 'art']);
+  const blockedCourses = new Set(['tlh', 'math', 'music', 'chess', 'coding', 'art', 'logic', 'physics', 'astronomy', 'finance']);
   if (!isOpen || blockedCourses.has(currentCourse.id)) return null;
 
   const modalShell = isLightMode

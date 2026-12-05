@@ -17,7 +17,12 @@ import {
   getCisLockedLanguages, 
   AVAILABLE_SWITCH_LANGUAGES,
   isLanguageSwitchLocked,
-  getBetaWritingRestrictedCoursesList
+  isChurchSlavonicLocked,
+  CHURCH_SLAVONIC_FONT_INFO,
+  getBetaWritingRestrictedCoursesList,
+  BETA_NON_LANGUAGE_COURSES,
+  isBetaNonLanguageLocked,
+  getBetaNonLanguageDaysRemaining,
 } from '../services/languageLockService';
 import { SPEAKER_LANGUAGES, getCoursesForSpeaker, getLocalizedCatalogTitle } from '../services/duowindo6601Catalog';
 
@@ -40,14 +45,15 @@ interface BetaModalProps {
 }
 
 const DEFAULT_BETA_COURSES: Course[] = [
-  { id: 'eo', name: 'Esperanto', localName: 'Эсперанто (Esperanto)', flagCode: 'eu', themeColor: 'bg-emerald-600', themeBorder: 'border-emerald-800', mascotVariant: 'default', isBeta: true, betaTag: 'Международный', betaVersion: 'v0.9.4 Beta', betaFeedbackCount: 142, writingRestrictionNotice: 'Ограничение раздел письма и во время урока будут доступ до 1 ноября 2026 год' },
-  { id: 'la', name: 'Latin', localName: 'Латынь (Lingua Latina)', flagCode: 'it', themeColor: 'bg-amber-600', themeBorder: 'border-amber-800', mascotVariant: 'default', isBeta: true, betaTag: 'Классический', betaVersion: 'v0.8.2 Beta', betaFeedbackCount: 98, writingRestrictionNotice: 'Ограничение раздел письма и во время урока будут доступ до 1 ноября 2026 год' },
-  { id: 'sv', name: 'Swedish', localName: 'Шведский (Svenska)', flagCode: 'se', themeColor: 'bg-blue-600', themeBorder: 'border-blue-800', mascotVariant: 'default', isBeta: true, betaTag: 'Скандинавский', betaVersion: 'v0.9.1 Beta', betaFeedbackCount: 115, writingRestrictionNotice: 'Ограничение раздел письма и во время урока будут доступ до 1 ноября 2026 год' },
-  { id: 'no', name: 'Norwegian', localName: 'Норвежский (Norsk)', flagCode: 'no', themeColor: 'bg-red-600', themeBorder: 'border-red-800', mascotVariant: 'default', isBeta: true, betaTag: 'Скандинавский', betaVersion: 'v0.9.0 Beta', betaFeedbackCount: 84, writingRestrictionNotice: 'Ограничение раздел письма и во время урока будут доступ до 1 ноября 2026 год' },
-  { id: 'tt', name: 'Tatar', localName: 'Татарский (Татар теле)', flagCode: 'ru', themeColor: 'bg-teal-600', themeBorder: 'border-teal-800', mascotVariant: 'default', isBeta: true, betaTag: 'Тюркский', betaVersion: 'v0.9.5 Beta', betaFeedbackCount: 230, writingRestrictionNotice: 'Ограничение раздел письма и во время урока будут доступ до 1 ноября 2026 год' },
-  { id: 'hv', name: 'High Valyrian', localName: 'Высокий валирийский (Valyrio)', flagCode: 'gb', themeColor: 'bg-purple-700', themeBorder: 'border-purple-900', mascotVariant: 'default', isBeta: true, betaTag: 'Вымышленный', betaVersion: 'v0.8.0 Beta', betaFeedbackCount: 76, writingRestrictionNotice: 'Ограничение раздел письма и во время урока будут доступ до 1 ноября 2026 год' },
+  { id: 'cu', name: 'Church Slavonic', localName: 'Церковнославянский (Словѣ́ньскїй)', flagCode: 'ru', themeColor: 'bg-amber-700', themeBorder: 'border-amber-900', mascotVariant: 'default', isBeta: true, betaTag: 'Литургический / Классический', betaVersion: 'v0.7.0 Beta', betaFeedbackCount: 112, writingRestrictionNotice: 'Раздел Письмо (Буквы, Изучение слов, Аудио: ЧТО ВЫ УСЛЫШАЛИ?) и во время урока будут доступны 5 декабря 2026 год' },
+  { id: 'eo', name: 'Esperanto', localName: 'Эсперанто (Esperanto)', flagCode: 'eu', themeColor: 'bg-emerald-600', themeBorder: 'border-emerald-800', mascotVariant: 'default', isBeta: true, betaTag: 'Международный', betaVersion: 'v0.9.4 Beta', betaFeedbackCount: 142, writingRestrictionNotice: '✅ Раздел письма и уроки открыты с 1 ноября 2026 год' },
+  { id: 'la', name: 'Latin', localName: 'Латынь (Lingua Latina)', flagCode: 'it', themeColor: 'bg-amber-600', themeBorder: 'border-amber-800', mascotVariant: 'default', isBeta: true, betaTag: 'Классический', betaVersion: 'v0.8.2 Beta', betaFeedbackCount: 98, writingRestrictionNotice: '✅ Раздел письма и уроки открыты с 1 ноября 2026 год' },
+  { id: 'sv', name: 'Swedish', localName: 'Шведский (Svenska)', flagCode: 'se', themeColor: 'bg-blue-600', themeBorder: 'border-blue-800', mascotVariant: 'default', isBeta: true, betaTag: 'Скандинавский', betaVersion: 'v0.9.1 Beta', betaFeedbackCount: 115, writingRestrictionNotice: '✅ Раздел письма и уроки открыты с 1 ноября 2026 год' },
+  { id: 'no', name: 'Norwegian', localName: 'Норвежский (Norsk)', flagCode: 'no', themeColor: 'bg-red-600', themeBorder: 'border-red-800', mascotVariant: 'default', isBeta: true, betaTag: 'Скандинавский', betaVersion: 'v0.9.0 Beta', betaFeedbackCount: 84, writingRestrictionNotice: '✅ Раздел письма и уроки открыты с 1 ноября 2026 год' },
+  { id: 'tt', name: 'Tatar', localName: 'Татарский (Татар теле)', flagCode: 'ru', themeColor: 'bg-teal-600', themeBorder: 'border-teal-800', mascotVariant: 'default', isBeta: true, betaTag: 'Тюркский', betaVersion: 'v0.9.5 Beta', betaFeedbackCount: 230, writingRestrictionNotice: '✅ Раздел письма и уроки открыты с 1 ноября 2026 год' },
+  { id: 'hv', name: 'High Valyrian', localName: 'Высокий валирийский (Valyrio)', flagCode: 'gb', themeColor: 'bg-purple-700', themeBorder: 'border-purple-900', mascotVariant: 'default', isBeta: true, betaTag: 'Вымышленный', betaVersion: 'v0.8.0 Beta', betaFeedbackCount: 76, writingRestrictionNotice: '✅ Раздел письма и уроки открыты с 1 ноября 2026 год' },
   { id: 'tlh', name: 'Klingon', localName: 'Клингонский (tlhIngan Hol)', flagCode: 'us', themeColor: 'bg-stone-700', themeBorder: 'border-stone-900', mascotVariant: 'default', isBeta: true, betaTag: 'Вымышленный', betaVersion: 'v0.7.3 Beta', betaFeedbackCount: 63, writingRestrictionNotice: 'Ограничение: ВидеоЗвонок, Roleplays и речь во время урока отключены; доступно аудио hol.kag.org / SAM и раздел «Письмо»' },
-  { id: 'yi', name: 'Yiddish', localName: 'Идиш (ייִדיш)', flagCode: 'il', themeColor: 'bg-indigo-600', themeBorder: 'border-indigo-800', mascotVariant: 'default', isBeta: true, betaTag: 'Германский / Еврейский', betaVersion: 'v0.9.2 Beta', betaFeedbackCount: 91, writingRestrictionNotice: 'Ограничение раздел письма и во время урока будут доступ до 1 ноября 2026 год' }
+  { id: 'yi', name: 'Yiddish', localName: 'Идиш (ייִדיш)', flagCode: 'il', themeColor: 'bg-indigo-600', themeBorder: 'border-indigo-800', mascotVariant: 'default', isBeta: true, betaTag: 'Германский / Еврейский', betaVersion: 'v0.9.2 Beta', betaFeedbackCount: 91, writingRestrictionNotice: '✅ Раздел письма и уроки открыты с 1 ноября 2026 год' }
 ];
 
 export const BetaModal: React.FC<BetaModalProps> = ({
@@ -277,14 +283,14 @@ export const BetaModal: React.FC<BetaModalProps> = ({
             <div className="flex items-center space-x-2.5">
               <span className="text-2xl animate-pulse">🧪</span>
               <div>
-                <h4 className="font-din font-black text-sm sm:text-base text-white uppercase tracking-wider flex items-center gap-2">
-                  <span>Бета-тестирование языковых курсов</span>
+                <h4 className="font-din font-black text-sm sm:text-base text-white uppercase tracking-wider flex items-center gap-2 flex-wrap">
+                  <span>Бета-тестирование курсов (Языки + Бета Не Язык)</span>
                   <span className="bg-purple-500 text-white text-[9px] font-black px-2 py-0.5 rounded-full uppercase">
-                    8 курсов
+                    {betaCoursesToRender.length} языков • {BETA_NON_LANGUAGE_COURSES.length} Бета Не Язык
                   </span>
                 </h4>
                 <p className="text-[11px] text-purple-200/80 font-medium">
-                  Выберите курс для проверки уроков, словаря и генерации упражнений (+50 XP тестеру)
+                  Выберите курс для проверки уроков, словаря и новых предметов (+50 XP тестеру)
                 </p>
               </div>
             </div>
@@ -367,6 +373,13 @@ export const BetaModal: React.FC<BetaModalProps> = ({
                 <option value="tlh">Клингонский (tlhIngan Hol) — v0.7.3 Beta (Шрифт Klingon Font)</option>
                 <option value="yi">Идиш (ייִдиш) — v0.9.2 Beta</option>
               </optgroup>
+              <optgroup label="🧩 Бета Не Язык — Доступ 5 декабря 2026 год (Раздел Письмо недоступен):">
+                {BETA_NON_LANGUAGE_COURSES.map(bnl => (
+                  <option key={bnl.id} value={bnl.id}>
+                    {bnl.icon} {bnl.localNameRu} — {bnl.betaVersion} (Доступ 5 дек. 2026)
+                  </option>
+                ))}
+              </optgroup>
             </select>
 
             {speakerFilteredCatalog.length > 0 && (
@@ -410,10 +423,77 @@ export const BetaModal: React.FC<BetaModalProps> = ({
                         <span>•</span>
                         <span className="text-amber-300">{course.betaTag}</span>
                       </div>
-                      <div className="mt-1 px-2 py-0.5 rounded-lg bg-amber-500/20 border border-amber-500/40 text-[9px] text-amber-300 font-bold flex items-center gap-1">
-                        <span>🔒</span>
-                        <span className="truncate">Ограничение раздел письма будут доступ до 1 ноября 2026 год</span>
-                      </div>
+                      {course.id === 'cu' ? (
+                        <div className="mt-1 px-2 py-0.5 rounded-lg bg-amber-500/20 border border-amber-500/40 text-[9px] text-amber-300 font-bold flex items-center gap-1">
+                          <span>{isChurchSlavonicLocked() ? '🔒' : '✅'}</span>
+                          <span className="truncate">
+                            {isChurchSlavonicLocked()
+                              ? 'Ограничение: Письмо и уроки будут доступны 5 декабря 2026 год'
+                              : '✅ Доступно с 5 декабря 2026 год'}
+                          </span>
+                        </div>
+                      ) : course.id === 'tlh' ? (
+                        <div className="mt-1 px-2 py-0.5 rounded-lg bg-amber-500/20 border border-amber-500/40 text-[9px] text-amber-300 font-bold flex items-center gap-1">
+                          <span>🔒</span>
+                          <span className="truncate">ВидеоЗвонок и Roleplays ограничены • hol.kag.org + SAM</span>
+                        </div>
+                      ) : (
+                        <div className="mt-1 px-2 py-0.5 rounded-lg bg-emerald-500/15 border border-emerald-500/35 text-[9px] text-emerald-300 font-bold flex items-center gap-1">
+                          <span>✅</span>
+                          <span className="truncate">Раздел письма и уроки открыты (1 нояб. 2026)</span>
+                        </div>
+                      )}
+                      {course.id === 'cu' && (
+                        <div className="mt-1 space-y-1">
+                          <div className="px-2 py-0.5 rounded-lg bg-amber-900/40 border border-amber-500/40 text-[9px] text-amber-100 font-bold flex items-center justify-between gap-1">
+                            <span className="font-slavonic text-xs truncate">Праславянский • Старославянский • Словѣ́ньскїй</span>
+                            <span className="text-[8px] text-amber-300 shrink-0">Ponomar • 46 букв</span>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                void speakText('А҆́зъ Бꙋ́ки Вѣ́ди Глаго́ль', 'cu');
+                              }}
+                              className="flex-1 px-2 py-0.5 rounded-lg bg-sky-950/60 border border-sky-500/40 text-[9px] text-sky-300 hover:text-white font-bold flex items-center justify-between hover:bg-sky-900/60 transition-colors cursor-pointer"
+                            >
+                              <span>🎧 {CHURCH_SLAVONIC_FONT_INFO.ttsEndpointLabel}</span>
+                              <span className="text-[8px]">▶</span>
+                            </button>
+                            <a
+                              href={CHURCH_SLAVONIC_FONT_INFO.wikiChurchSlavonicUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onClick={(e) => e.stopPropagation()}
+                              className="px-2 py-0.5 rounded-lg bg-emerald-950/60 border border-emerald-500/40 text-[9px] text-emerald-200 hover:text-white font-bold hover:bg-emerald-900/60 transition-colors"
+                              title="Википедия: Церковнославянский язык"
+                            >
+                              ЦС ↗
+                            </a>
+                            <a
+                              href={CHURCH_SLAVONIC_FONT_INFO.wikiOldSlavonicCyrillicUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onClick={(e) => e.stopPropagation()}
+                              className="px-2 py-0.5 rounded-lg bg-teal-950/60 border border-teal-500/40 text-[9px] text-teal-200 hover:text-white font-bold hover:bg-teal-900/60 transition-colors"
+                              title="Википедия: Старославянская кириллица"
+                            >
+                              46 букв ↗
+                            </a>
+                            <a
+                              href={CHURCH_SLAVONIC_FONT_INFO.portalUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onClick={(e) => e.stopPropagation()}
+                              className="px-2 py-0.5 rounded-lg bg-indigo-950/60 border border-indigo-500/40 text-[9px] text-indigo-300 hover:text-white font-bold hover:bg-indigo-900/60 transition-colors"
+                              title={CHURCH_SLAVONIC_FONT_INFO.portalUrl}
+                            >
+                              ↗
+                            </a>
+                          </div>
+                        </div>
+                      )}
                       {course.id === 'tlh' && (
                         <div className="mt-1 space-y-1">
                           <div className="px-2 py-0.5 rounded-lg bg-purple-900/40 border border-purple-500/40 text-[9px] text-purple-200 font-bold flex items-center justify-between">
@@ -471,6 +551,100 @@ export const BetaModal: React.FC<BetaModalProps> = ({
                 </div>
               );
             })}
+          </div>
+
+          {/* SUBSECTION: БЕТА НЕ ЯЗЫК (Доступ 5 декабря 2026 год • Раздел Письмо не доступен) */}
+          <div className="pt-3 border-t border-purple-500/30 space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="flex items-center space-x-2">
+                <span className="text-xl">🧩</span>
+                <div>
+                  <h5 className="font-din font-black text-xs sm:text-sm text-amber-300 uppercase tracking-wider flex items-center gap-2 flex-wrap">
+                    <span>Бета Не Язык (Предметы и Навыки)</span>
+                    <span className="bg-amber-500/20 text-amber-200 border border-amber-500/40 text-[9px] px-2 py-0.5 rounded-full font-black">
+                      {isBetaNonLanguageLocked() ? `🔒 5 декабря 2026 (ост. ${getBetaNonLanguageDaysRemaining()} дн.)` : '✅ Открыто 5 дек. 2026'}
+                    </span>
+                  </h5>
+                  <p className="text-[10px] text-rose-200/90 font-bold">
+                    🚫 Раздел «Письмо» не доступен для Курс-Бета Не Язык (нет алфавита) • Курс-Бета Не Язык будет доступен 5 декабря 2026 год
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {BETA_NON_LANGUAGE_COURSES.map(bnl => {
+                const bnlCourse: Course = {
+                  id: bnl.id,
+                  name: bnl.name,
+                  localName: bnl.localNameRu,
+                  flagCode: bnl.id,
+                  themeColor: bnl.themeColor,
+                  themeBorder: bnl.themeBorder,
+                  mascotVariant: 'default',
+                  isBeta: true,
+                  isNonLanguage: true,
+                  betaTag: bnl.betaTag,
+                  betaVersion: bnl.betaVersion,
+                  betaFeedbackCount: bnl.betaFeedbackCount,
+                  writingRestrictionNotice: bnl.descriptionRu,
+                };
+                const locked = isBetaNonLanguageLocked();
+                return (
+                  <div
+                    key={bnl.id}
+                    className="p-3 bg-gray-850/90 hover:bg-gray-800 border border-amber-500/35 hover:border-amber-400/60 rounded-2xl flex flex-col justify-between transition-all shadow-md space-y-2"
+                  >
+                    <div className="flex items-start space-x-3">
+                      <div className={`w-10 h-10 rounded-xl flex items-center justify-center text-xl ${bnl.themeColor} text-white shadow shrink-0`}>
+                        {bnl.icon}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="font-black text-xs sm:text-sm text-white truncate">{bnl.localNameRu}</div>
+                        <div className="flex items-center space-x-1.5 text-[10px] text-gray-400 font-bold">
+                          <span className="text-purple-300 font-mono">{bnl.betaVersion}</span>
+                          <span>•</span>
+                          <span className="text-amber-300 truncate">{bnl.betaTag}</span>
+                        </div>
+                        <div className="mt-1 flex flex-wrap gap-1 text-[9px] font-black">
+                          <span className="px-1.5 py-0.5 rounded bg-rose-500/20 border border-rose-500/40 text-rose-200">
+                            🚫 Письмо не доступ
+                          </span>
+                          <span className={`px-1.5 py-0.5 rounded border ${locked ? 'bg-amber-500/20 border-amber-500/40 text-amber-200' : 'bg-emerald-500/20 border-emerald-500/40 text-emerald-200'}`}>
+                            {locked ? `🔒 ${bnl.unlockDateText}` : `✅ ${bnl.unlockDateText}`}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 pt-1 border-t border-gray-750">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (locked && onOpenLanguageLockModal) {
+                            playSound('click');
+                            onOpenLanguageLockModal(bnl.id);
+                            return;
+                          }
+                          handleEnrollBetaCourse(bnlCourse);
+                        }}
+                        className="flex-1 py-1.5 px-3 bg-gradient-to-r from-amber-600 to-purple-600 hover:brightness-110 text-white font-black text-[10px] uppercase tracking-wider rounded-xl transition-all shadow cursor-pointer text-center active:scale-95"
+                      >
+                        {locked ? '🔒 Доступ 5 декабря 2026' : 'Тестировать (+50 XP)'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleEnrollBetaCourse(bnlCourse)}
+                        className="px-2.5 py-1.5 bg-gray-800 hover:bg-gray-700 text-amber-200 rounded-xl border border-gray-700 text-[10px] font-black cursor-pointer transition-colors"
+                        title="Открыть предпросмотр курса"
+                      >
+                        Обзор →
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         </div>
 
@@ -820,11 +994,17 @@ export const BetaModal: React.FC<BetaModalProps> = ({
                 >
                   <div className="flex items-center justify-between gap-1">
                     <div className="flex items-center space-x-2 min-w-0">
-                      <img
-                        src={`https://flagcdn.com/w80/${item.flagCode}.png`}
-                        className="w-7 h-5 rounded object-cover shadow shrink-0"
-                        alt={item.name}
-                      />
+                      {item.isNonLanguage ? (
+                        <span className="w-7 h-5 rounded bg-purple-900/70 border border-purple-500/40 flex items-center justify-center text-sm shrink-0">
+                          {item.symbol || '🧩'}
+                        </span>
+                      ) : (
+                        <img
+                          src={`https://flagcdn.com/w80/${item.flagCode}.png`}
+                          className="w-7 h-5 rounded object-cover shadow shrink-0"
+                          alt={item.name}
+                        />
+                      )}
                       <span className="font-black text-xs text-white truncate">
                         {item.localName}
                       </span>
@@ -834,10 +1014,62 @@ export const BetaModal: React.FC<BetaModalProps> = ({
                     </span>
                   </div>
 
-                  <div className="mt-1.5 text-[9px] text-amber-300 font-bold bg-amber-500/10 border border-amber-500/30 px-2 py-1 rounded-lg flex items-center gap-1">
-                    <span>🔒</span>
+                  <div className={`mt-1.5 text-[9px] font-bold px-2 py-1 rounded-lg flex items-center gap-1 ${item.isNonLanguage ? 'text-rose-200 bg-rose-500/15 border border-rose-500/40' : item.id === 'cu' ? 'text-amber-300 bg-amber-500/15 border border-amber-500/40' : 'text-emerald-300 bg-emerald-500/10 border border-emerald-500/30'}`}>
+                    <span>{item.isNonLanguage ? '🚫' : item.id === 'cu' && isChurchSlavonicLocked() ? '🔒' : item.id === 'tlh' ? '🔒' : '✅'}</span>
                     <span className="truncate">{item.restrictionNotice}</span>
                   </div>
+
+                  {item.id === 'cu' && (
+                    <div className="mt-1 space-y-1">
+                      <div className="text-[9px] text-amber-200 font-bold bg-amber-950/40 border border-amber-500/40 px-2 py-1 rounded-lg flex items-center justify-between gap-1">
+                        <span className="font-slavonic text-xs truncate">Праславянский • Старославянский • Словѣ́ньскїй</span>
+                        <span className="text-[8px] text-amber-300 shrink-0">Ponomar • 46 букв</span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            void speakText('Блаже́нъ мꙋ́жъ, и҆́же не и҆́де на совѣ́тъ нечести́выхъ', 'cu');
+                          }}
+                          className="flex-1 text-[9px] text-sky-300 hover:text-white font-bold bg-sky-950/60 border border-sky-500/40 px-2 py-1 rounded-lg flex items-center justify-between hover:bg-sky-900/60 transition-colors cursor-pointer"
+                        >
+                          <span>🎧 {CHURCH_SLAVONIC_FONT_INFO.ttsEndpointLabel}</span>
+                          <span className="text-[8px]">▶</span>
+                        </button>
+                        <a
+                          href={CHURCH_SLAVONIC_FONT_INFO.wikiChurchSlavonicUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={(e) => e.stopPropagation()}
+                          className="text-[9px] text-emerald-200 hover:text-white font-bold bg-emerald-950/60 border border-emerald-500/40 px-2 py-1 rounded-lg hover:bg-emerald-900/60 transition-colors"
+                          title="Википедия: Церковнославянский язык"
+                        >
+                          ЦС ↗
+                        </a>
+                        <a
+                          href={CHURCH_SLAVONIC_FONT_INFO.wikiOldSlavonicCyrillicUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={(e) => e.stopPropagation()}
+                          className="text-[9px] text-teal-200 hover:text-white font-bold bg-teal-950/60 border border-teal-500/40 px-2 py-1 rounded-lg hover:bg-teal-900/60 transition-colors"
+                          title="Википедия: Старославянская кириллица"
+                        >
+                          46 букв ↗
+                        </a>
+                        <a
+                          href={CHURCH_SLAVONIC_FONT_INFO.portalUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={(e) => e.stopPropagation()}
+                          className="text-[9px] text-indigo-300 hover:text-white font-bold bg-indigo-950/60 border border-indigo-500/40 px-2 py-1 rounded-lg hover:bg-indigo-900/60 transition-colors"
+                          title={CHURCH_SLAVONIC_FONT_INFO.portalUrl}
+                        >
+                          ↗
+                        </a>
+                      </div>
+                    </div>
+                  )}
 
                   {item.id === 'tlh' && (
                     <div className="mt-1 space-y-1">
