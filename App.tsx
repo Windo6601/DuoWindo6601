@@ -11,6 +11,7 @@ import { Chess, Square } from 'chess.js';
 import { generateExercise, checkAnswerWithAI, pingGeminiApi, speakText, speakWithSpeechGenApi, startRoleplay, replyToRoleplay, generateIllusion, generateDrawing, checkDrawing, getChessMove, getChessChatReply, getChessTutorialHint, translateText, getMistakeExplanation, generateIshihara, generateInterviewQuestion, getInterviewHint, generateReading, generateVideoCallRoleplayResponse, notifyNetworkOffline, OFFLINE_INTERNET_REQUIRED_MESSAGE, isNetworkDisconnectError, clearLessonCache } from './services/geminiService';
 import { CIS_SPEECHGEN_LANGS, CIS_SPEECHGEN_VOICE_MAP, resolveSpeechGenCisVoice } from './services/multilingualTtsHelper';
 import { generateMathExercise, getMathDifficultyMeta, MathTopic } from './services/mathExerciseService';
+import { localizeMathTopicLabel } from './services/mathI18nHelper';
 import { TypewriterText } from './components/TypewriterText';
 
 import { detectSystemCompatibility, SimulationMode, SystemCompatibilityResult } from "./services/systemCompatibilityService";
@@ -4559,13 +4560,16 @@ function App() {
   const startMathTraining = async (
     grade: number = mathGrade,
     topic: MathTopic = mathTopic,
-    difficulty: MathDifficulty = mathDifficulty
+    difficulty: MathDifficulty = mathDifficulty,
+    langOverride?: string
   ) => {
+    const activeLang = langOverride || user.language || 'ru';
+    const isRuUi = activeLang === 'ru';
     if (!isAppOnlineNow()) {
       playSound('wrong');
       notifyNetworkOffline();
       setToast(
-        user.language === 'ru'
+        isRuUi
           ? `📡 ${OFFLINE_INTERNET_REQUIRED_MESSAGE}`
           : '📡 No internet connection. DuoWindo6601 requires internet. Turn on Wi-Fi or mobile data and try again.'
       );
@@ -4581,19 +4585,13 @@ function App() {
     } catch {}
 
     if (difficulty === 'hard') {
-      const topicLabel =
-        topic === 'arithmetic'
-          ? 'Арифметика'
-          : topic === 'algebra'
-          ? 'Алгебра'
-          : topic === 'geometry'
-          ? 'Геометрия'
-          : 'Математический анализ';
+      const topicLabel = localizeMathTopicLabel(topic, activeLang);
+      const mathCourseObj = COURSES.find(c => c.id === 'math') || currentCourse;
       const hardMathFallbackQueue = buildCourseLessonQueue({
-        course: currentCourse,
+        course: mathCourseObj,
         exerciseType: 'translation',
         difficulty: 'hard',
-        userLanguage: user.language
+        userLanguage: activeLang
       });
       setLessonSessionQueue(hardMathFallbackQueue);
       setLessonSessionIndex(0);
@@ -4611,24 +4609,27 @@ function App() {
         const fastTimeout = new Promise<never>((_, reject) =>
           setTimeout(() => reject(new Error('AI_FAST_FALLBACK_TIMEOUT')), 6500)
         );
+        const aiMathTopicPrompt = isRuUi
+          ? `${grade} класс, ${topicLabel}: длинная многошаговая олимпиадная задача в 3-4 строки`
+          : `Grade ${grade}, ${topicLabel}: multi-step olympiad math problem in 3-4 lines`;
         const aiMathEx = await Promise.race([
           generateExercise(
-            'Математика',
+            isRuUi ? 'Математика' : 'Mathematics',
             'math',
             false,
             'translation',
             user.subscription === 'max',
-            `${grade} класс, ${topicLabel}: длинная многошаговая олимпиадная задача в 3-4 строки`,
-            user.language,
+            aiMathTopicPrompt,
+            activeLang,
             'hard'
           ),
           fastTimeout
         ]);
         const generatedHardFollowups = [
-          generateMathExercise(grade, topic, 'hard'),
-          generateMathExercise(grade, topic, 'hard'),
-          generateMathExercise(grade, topic, 'hard'),
-          generateMathExercise(grade, topic, 'hard'),
+          generateMathExercise(grade, topic, 'hard', activeLang),
+          generateMathExercise(grade, topic, 'hard', activeLang),
+          generateMathExercise(grade, topic, 'hard', activeLang),
+          generateMathExercise(grade, topic, 'hard', activeLang),
         ];
         const hardPrimary: Exercise = { ...aiMathEx, difficultyLevel: 'hard' };
         const hardSessionQueue: Exercise[] = [
@@ -4656,7 +4657,7 @@ function App() {
           setLessonSessionFinished(false);
           setScreen(AppScreen.PATH);
           setToast(
-            user.language === 'ru'
+            isRuUi
               ? `📡 ${OFFLINE_INTERNET_REQUIRED_MESSAGE}`
               : '📡 No internet connection. DuoWindo6601 requires internet. Turn on Wi-Fi or mobile data and try again.'
           );
@@ -4669,14 +4670,15 @@ function App() {
       }
     }
 
+    const mathCourseObj = COURSES.find(c => c.id === 'math') || currentCourse;
     const mathQueue = buildCourseLessonQueue({
-      course: currentCourse,
+      course: mathCourseObj,
       exerciseType: 'translation',
       difficulty: difficulty,
-      userLanguage: user.language
+      userLanguage: activeLang
     });
     const generatedMathList = Array.from({ length: 5 }, (_, idx) => {
-      const mEx = generateMathExercise(grade, topic, difficulty);
+      const mEx = generateMathExercise(grade, topic, difficulty, activeLang);
       return mEx && mEx.wordBank?.length ? mEx : (mathQueue[idx] || mEx);
     });
     const finalQueue = generatedMathList.length > 0 ? generatedMathList : mathQueue;
@@ -5043,7 +5045,7 @@ const getTodayChallenge = () => {
   });
 
   const handleToggleBetaTesting = (join: boolean) => {
-    const isRuLang = user.language !== 'en';
+    const isRuLang = user.language === 'ru';
     const joinedAt = join ? (user.betaJoinedAt || new Date().toISOString()) : undefined;
     setUser(prev => {
       const updated: UserProgress = {
@@ -5085,7 +5087,7 @@ const getTodayChallenge = () => {
   };
 
   const handleInstallAppChannel = (channel: 'stable' | 'beta') => {
-    const isRuLang = user.language !== 'en';
+    const isRuLang = user.language === 'ru';
     if (channel === 'beta' && !user.isBetaTester) {
       playSound('wrong');
       setToast(
@@ -5120,7 +5122,7 @@ const getTodayChallenge = () => {
   };
 
   const selectCourseSafely = (course: Course, targetScreen?: AppScreen) => {
-    const isRuLang = user.language !== 'en';
+    const isRuLang = user.language === 'ru';
     if (course.isBeta && !user.isBetaTester) {
       playSound('wrong');
       setToast(
@@ -7983,6 +7985,321 @@ const getTodayChallenge = () => {
     if (newEx.type === 'listening' && newEx.originalSentence) {
       speakText(newEx.originalSentence, speechLangId, false, user.preferredVoice, user.voiceProvider);
     }
+  };
+
+  const handleLessonCourseSwitch = (nextCourseId: string) => {
+    const nextCourse = COURSES.find(c => c.id === nextCourseId);
+    if (!nextCourse || nextCourse.id === currentCourse.id) return;
+    const isRuLang = user.language === 'ru';
+
+    if (nextCourse.isBeta && !user.isBetaTester) {
+      playSound('wrong');
+      setToast(
+        isRuLang
+          ? '🔒 Функция бета-тестирования недоступна! Присоединитесь в Настройках → «Версия Приложения DuoWindo6601».'
+          : '🔒 Beta testing feature unavailable! Join in Settings → "DuoWindo6601 App Version".'
+      );
+      return;
+    }
+    if (nextCourse.id === 'cu' && isChurchSlavonicLocked()) {
+      playSound('wrong');
+      triggerHapticFeedback('warning');
+      setToast(
+        isRuLang
+          ? `🔒 Курс Бета «Церковнославянский» будет доступен 5 декабря 2026 год (осталось дн.: ${getChurchSlavonicDaysRemaining()})`
+          : `🔒 Beta "Church Slavonic" unlocks on December 5, 2026 (${getChurchSlavonicDaysRemaining()} days left)`
+      );
+      setLockedModalLang('cu');
+      setShowLanguageLockModal(true);
+      return;
+    }
+    if (isBetaNonLanguageCourse(nextCourse.id) && isBetaNonLanguageLocked()) {
+      playSound('wrong');
+      triggerHapticFeedback('warning');
+      setToast(
+        isRuLang
+          ? `🔒 Курс-Бета Не Язык «${nextCourse.localName || nextCourse.name}» будет доступен 5 декабря 2026 год (осталось дн.: ${getBetaNonLanguageDaysRemaining()})`
+          : `🔒 Beta Non-Language course "${nextCourse.name}" unlocks on December 5, 2026 (${getBetaNonLanguageDaysRemaining()} days left)`
+      );
+      setLockedModalLang(nextCourse.id);
+      setShowLanguageLockModal(true);
+      return;
+    }
+
+    playSound('select');
+    triggerHapticFeedback('light');
+    setCurrentCourse(nextCourse);
+    try {
+      localStorage.setItem('duo_course_id_6601', nextCourse.id);
+    } catch {}
+
+    const activeDiff: 'easy' | 'medium' | 'hard' =
+      currentExercise?.difficultyLevel === 'easy'
+        ? 'easy'
+        : currentExercise?.difficultyLevel === 'medium'
+        ? 'medium'
+        : currentExercise?.difficultyLevel === 'hard'
+        ? 'hard'
+        : (user.difficultyLevel || 'hard');
+
+    const switchedName = isRuLang
+      ? (nextCourse.localName || nextCourse.name)
+      : (getLocalizedCourseName(nextCourse) || nextCourse.name);
+
+    setFeedback({ status: 'idle', message: '' });
+    setSelectedWordIds([]);
+    setReadingInput("");
+    setIshiharaInput("");
+    setPaths([]);
+    setExplanation('');
+    setShowExplanationModal(false);
+    setLessonSessionFinished(false);
+    setLessonCorrectAnswers(0);
+    setLessonLoading(false);
+    setLoading(false);
+
+    if (nextCourse.id === 'math') {
+      setToast(isRuLang ? `📚 Переключено на: ${switchedName}` : `📚 Switched to: ${switchedName}`);
+      void startMathTraining(mathGrade, mathTopic, activeDiff);
+      return;
+    }
+
+    if (nextCourse.id === 'chess') {
+      initChessGame();
+      setLessonSessionQueue([]);
+      setLessonSessionIndex(0);
+      setCurrentExercise({
+        id: crypto.randomUUID(),
+        type: 'chess',
+        originalSentence: 'Chess Game',
+        targetTranslation: 'Checkmate',
+        wordBank: [],
+        difficultyLevel: activeDiff,
+        chessData: {
+          fen: INITIAL_BOARD_FEN,
+          pgn: [],
+          difficulty: activeDiff === 'easy' ? 'beginner' : activeDiff === 'medium' ? 'intermediate' : 'grandmaster'
+        }
+      });
+      setToast(isRuLang ? `♟️ Переключено на: ${switchedName}` : `♟️ Switched to: ${switchedName}`);
+      return;
+    }
+
+    const baseType: Exercise['type'] =
+      currentExercise?.type === 'listening'
+        ? 'listening'
+        : currentExercise?.type === 'speech' && nextCourse.id !== 'tlh'
+        ? 'speech'
+        : 'translation';
+
+    const newQueue = buildCourseLessonQueue({
+      course: nextCourse,
+      exerciseType: baseType,
+      difficulty: activeDiff,
+      userLanguage: user.language
+    });
+    const newEx = newQueue[0];
+    setLessonSessionQueue(newQueue);
+    setLessonSessionIndex(0);
+    setCurrentExercise(newEx);
+    setAvailableTokens(wordsToTokens(newEx.wordBank));
+    setToast(isRuLang ? `📚 Курс урока: ${switchedName}` : `📚 Lesson course: ${switchedName}`);
+
+    const speechLangId = (NON_LANGUAGE_IDS.includes(nextCourse.id) || isBetaNonLanguageCourse(nextCourse.id))
+      ? (user.language || 'ru')
+      : nextCourse.id;
+    if (newEx.type === 'listening' && newEx.originalSentence) {
+      speakText(newEx.originalSentence, speechLangId, false, user.preferredVoice, user.voiceProvider);
+    }
+  };
+
+  const LESSON_INTERFACE_LANGUAGES: Array<{ code: string; flag: string; label: string }> = [
+    { code: 'ru', flag: '🇷🇺', label: 'Русский (RU)' },
+    { code: 'en', flag: '🇺🇸', label: 'English (EN)' },
+    { code: 'de', flag: '🇩🇪', label: 'Deutsch (DE)' },
+    { code: 'fr', flag: '🇫🇷', label: 'Français (FR)' },
+    { code: 'es', flag: '🇪🇸', label: 'Español (ES)' },
+    { code: 'zh', flag: '🇨🇳', label: '中文 (ZH)' },
+    { code: 'ja', flag: '🇯🇵', label: '日本語 (JA)' },
+    { code: 'ar', flag: '🇸🇦', label: 'العربية (AR)' },
+    { code: 'tr', flag: '🇹🇷', label: 'Türkçe (TR)' },
+    { code: 'kk', flag: '🇰🇿', label: 'Қазақша (KK)' },
+    { code: 'pt', flag: '🇵🇹', label: 'Português (PT)' },
+    { code: 'it', flag: '🇮🇹', label: 'Italiano (IT)' },
+    { code: 'ko', flag: '🇰🇷', label: '한국어 (KO)' },
+    { code: 'hi', flag: '🇮🇳', label: 'हिन्दी (HI)' },
+    { code: 'pl', flag: '🇵🇱', label: 'Polski (PL)' },
+    { code: 'id', flag: '🇮🇩', label: 'Indonesia (ID)' },
+    { code: 'bn', flag: '🇧🇩', label: 'বাংলা (BN)' },
+    { code: 'th', flag: '🇹🇭', label: 'ไทย (TH)' },
+    { code: 'vi', flag: '🇻🇳', label: 'Tiếng Việt (VI)' },
+    { code: 'uz', flag: '🇺🇿', label: 'Oʻzbek (UZ)' },
+    { code: 'hy', flag: '🇦🇲', label: 'Հայերեն (HY)' },
+    { code: 'ka', flag: '🇬🇪', label: 'ქართული (KA)' },
+    { code: 'az', flag: '🇦🇿', label: 'Azərbaycan (AZ)' }
+  ];
+
+  const handleLessonInterfaceLanguageSwitch = (nextLang: string) => {
+    if (!handleAttemptSwitchLanguage(nextLang)) return;
+    if (nextLang === user.language) return;
+    playSound('select');
+    triggerHapticFeedback('light');
+
+    setUser(u => {
+      const updated = { ...u, language: nextLang as any };
+      try {
+        localStorage.setItem('duo_user_progress_6601', JSON.stringify(updated));
+      } catch {}
+      return updated;
+    });
+
+    const langObj = LESSON_INTERFACE_LANGUAGES.find(l => l.code === nextLang);
+    const activeDiff: 'easy' | 'medium' | 'hard' =
+      currentExercise?.difficultyLevel === 'easy'
+        ? 'easy'
+        : currentExercise?.difficultyLevel === 'medium'
+        ? 'medium'
+        : currentExercise?.difficultyLevel === 'hard'
+        ? 'hard'
+        : (user.difficultyLevel || 'hard');
+
+    setToast(
+      nextLang === 'ru'
+        ? `🗣️ Язык урока: ${langObj?.label || 'Русский'}`
+        : `🗣️ Lesson language: ${langObj?.label || nextLang.toUpperCase()}`
+    );
+
+    if (currentCourse.id === 'math') {
+      setLessonSessionFinished(false);
+      void startMathTraining(mathGrade, mathTopic, activeDiff, nextLang);
+      return;
+    }
+
+    if (currentExercise?.type === 'chess') {
+      return;
+    }
+
+    const baseType: Exercise['type'] =
+      currentExercise?.type === 'listening'
+        ? 'listening'
+        : currentExercise?.type === 'speech' && currentCourse.id !== 'tlh'
+        ? 'speech'
+        : 'translation';
+
+    const newQueue = buildCourseLessonQueue({
+      course: currentCourse,
+      exerciseType: baseType,
+      difficulty: activeDiff,
+      userLanguage: nextLang
+    });
+    const newEx = newQueue[0];
+    setLessonSessionQueue(newQueue);
+    setLessonSessionIndex(0);
+    setLessonSessionFinished(false);
+    setLessonCorrectAnswers(0);
+    setFeedback({ status: 'idle', message: '' });
+    setSelectedWordIds([]);
+    setReadingInput("");
+    setIshiharaInput("");
+    setPaths([]);
+    setExplanation('');
+    setShowExplanationModal(false);
+    setLessonLoading(false);
+    setLoading(false);
+    setCurrentExercise(newEx);
+    setAvailableTokens(wordsToTokens(newEx.wordBank));
+
+    const speechLangId = (NON_LANGUAGE_IDS.includes(currentCourse.id) || isBetaNonLanguageCourse(currentCourse.id))
+      ? nextLang
+      : currentCourse.id;
+    if (newEx.type === 'listening' && newEx.originalSentence) {
+      speakText(newEx.originalSentence, speechLangId, false, user.preferredVoice, user.voiceProvider);
+    }
+  };
+
+  const renderLessonLanguageSwitcher = (fullWidth: boolean = false) => {
+    const isRuLang = user.language === 'ru';
+    const currentVal = LESSON_INTERFACE_LANGUAGES.some(l => l.code === user.language) ? user.language : 'en';
+    return (
+      <div
+        className={`inline-flex items-center bg-gray-800/90 border border-gray-700 hover:border-amber-400/60 rounded-xl px-2 py-1 transition-colors ${fullWidth ? 'w-full' : 'max-w-[130px] sm:max-w-[165px]'}`}
+        title={isRuLang ? 'Переключить язык урока (RU/EN/DE/FR/ES/ZH/JA/AR/TR/KK...)' : 'Switch lesson language'}
+      >
+        <span className="text-xs mr-1.5 shrink-0">🗣️</span>
+        <select
+          aria-label={isRuLang ? 'Язык урока и интерфейса' : 'Lesson & UI Language'}
+          value={currentVal}
+          onChange={(e) => handleLessonInterfaceLanguageSwitch(e.target.value)}
+          className="bg-transparent text-[11px] md:text-xs font-black text-white focus:outline-none cursor-pointer truncate w-full"
+        >
+          {LESSON_INTERFACE_LANGUAGES.map(l => (
+            <option key={l.code} value={l.code} className="bg-slate-900 text-white">
+              {l.flag} {l.label}
+            </option>
+          ))}
+        </select>
+      </div>
+    );
+  };
+
+  const renderLessonCourseSwitcher = (fullWidth: boolean = false) => {
+    const isRuLang = user.language === 'ru';
+    const seenWorldIds = new Set<string>();
+    const worldLangOptions = [...WORLD_COURSES, ...EASIEST_COURSES, ...HARDEST_COURSES].filter(c => {
+      if (seenWorldIds.has(c.id)) return false;
+      seenWorldIds.add(c.id);
+      return true;
+    });
+    const betaOptions = BETA_COURSES.filter(c => c.id !== 'eo');
+    const formatOpt = (c: Course) => {
+      const locked =
+        (c.isBeta && !user.isBetaTester) ||
+        (c.id === 'cu' && isChurchSlavonicLocked()) ||
+        (isBetaNonLanguageCourse(c.id) && isBetaNonLanguageLocked());
+      const label = isRuLang ? (c.localName || c.name) : (getLocalizedCourseName(c) || c.name);
+      return `${locked ? '🔒 ' : ''}${label}`;
+    };
+
+    return (
+      <div
+        className={`inline-flex items-center bg-gray-800/90 border border-gray-700 hover:border-sky-500/60 rounded-xl px-2 py-1 transition-colors ${fullWidth ? 'w-full' : 'max-w-[140px] sm:max-w-[190px]'}`}
+        title={isRuLang ? 'Переключить курс или предмет во время урока' : 'Switch course or subject during lesson'}
+      >
+        <span className="text-xs mr-1.5 shrink-0">🌐</span>
+        <select
+          aria-label={isRuLang ? 'Переключить курс урока' : 'Switch lesson course'}
+          value={currentCourse.id}
+          onChange={(e) => handleLessonCourseSwitch(e.target.value)}
+          className="bg-transparent text-[11px] md:text-xs font-black text-white focus:outline-none cursor-pointer truncate w-full"
+        >
+          <optgroup label={isRuLang ? '🌍 Курс Язык' : '🌍 World Languages'} className="bg-slate-900 text-white">
+            {worldLangOptions.map(c => (
+              <option key={c.id} value={c.id} className="bg-slate-900 text-white">{formatOpt(c)}</option>
+            ))}
+          </optgroup>
+          <optgroup label={isRuLang ? '🤝 Курс СНГ' : '🤝 CIS Languages'} className="bg-slate-900 text-white">
+            {CIS_COURSES.map(c => (
+              <option key={c.id} value={c.id} className="bg-slate-900 text-white">{formatOpt(c)}</option>
+            ))}
+          </optgroup>
+          <optgroup label={isRuLang ? '🧪 Курс Бета' : '🧪 Beta Courses'} className="bg-slate-900 text-white">
+            {betaOptions.map(c => (
+              <option key={c.id} value={c.id} className="bg-slate-900 text-white">{formatOpt(c)}</option>
+            ))}
+          </optgroup>
+          <optgroup label={isRuLang ? '🎮 Предметы и Игры' : '🎮 Subjects & Games'} className="bg-slate-900 text-white">
+            {SPECIAL_COURSES.map(c => (
+              <option key={c.id} value={c.id} className="bg-slate-900 text-white">{formatOpt(c)}</option>
+            ))}
+          </optgroup>
+          {currentCourse.id.startsWith('rf-') && (
+            <optgroup label={isRuLang ? '🏛️ Регионы РФ' : '🏛️ RF Regions'} className="bg-slate-900 text-white">
+              <option value={currentCourse.id} className="bg-slate-900 text-white">{formatOpt(currentCourse)}</option>
+            </optgroup>
+          )}
+        </select>
+      </div>
+    );
   };
   const openLettersSubTab = (tab: 'letters' | 'words' | 'illusion' | 'audio') => {
     if (!isAppOnlineNow()) {
@@ -11378,7 +11695,7 @@ const getTodayChallenge = () => {
                                                 }}
                                                 className="px-3.5 py-2 bg-purple-600 hover:bg-purple-500 text-white font-black text-xs uppercase tracking-wider rounded-xl border-b-4 border-purple-900 transition-all flex items-center space-x-1.5 shadow-md active:scale-95 cursor-pointer"
                                             >
-                                                <span>🧪 Бета-Центр</span>
+                                                <span>{user.language === 'ru' ? '🧪 Бета-Центр' : '🧪 Beta Center'}</span>
                                             </button>
                                             <button
                                                 type="button"
@@ -11388,7 +11705,7 @@ const getTodayChallenge = () => {
                                                 }}
                                                 className="px-3 py-2 bg-gray-800 hover:bg-gray-750 text-amber-300 font-black text-xs uppercase tracking-wider rounded-xl border border-amber-500/30 transition-all flex items-center space-x-1 shadow-md active:scale-95 cursor-pointer"
                                             >
-                                                <span>⭐ Отзывы по курсам</span>
+                                                <span>{user.language === 'ru' ? '⭐ Отзывы по курсам' : '⭐ Course Reviews'}</span>
                                             </button>
                                         </div>
                                     </div>
@@ -11475,7 +11792,7 @@ const getTodayChallenge = () => {
                                                                 <span>{c.betaTag}</span>
                                                             </span>
                                                             <span className="text-purple-300 font-bold">
-                                                                💬 {c.betaFeedbackCount || 50}+ отчётов
+                                                                💬 {c.betaFeedbackCount || 50}+ {user.language === 'ru' ? 'отчётов' : 'reports'}
                                                             </span>
                                                         </div>
                                                         {c.id === 'cu' && (
@@ -11485,7 +11802,7 @@ const getTodayChallenge = () => {
                                                                     : 'bg-emerald-500/15 border-emerald-500/40 text-emerald-200'
                                                             }`}>
                                                                 <span className="font-slavonic text-xs">Словѣ́ньскїй • Ponomar</span>
-                                                                <span>{isChurchSlavonicLocked() ? '🔒 5 дек. 2026' : '✅ Открыт'}</span>
+                                                                <span>{isChurchSlavonicLocked() ? (user.language === 'ru' ? '🔒 5 дек. 2026' : '🔒 Dec 5, 2026') : (user.language === 'ru' ? '✅ Открыт' : '✅ Open')}</span>
                                                             </div>
                                                         )}
 
@@ -11514,7 +11831,7 @@ const getTodayChallenge = () => {
                                                                     setScreen(AppScreen.FEEDBACK);
                                                                 }}
                                                                 className="py-1.5 px-2.5 bg-gray-800 hover:bg-gray-750 text-amber-300 hover:text-white font-black text-[10px] uppercase tracking-wider rounded-xl transition-all shadow cursor-pointer border border-gray-700 active:scale-95"
-                                                                title="Оставить отзыв или баг-репорт"
+                                                                title={user.language === 'ru' ? "Оставить отзыв или баг-репорт" : "Leave review or bug report"}
                                                             >
                                                                 ⭐
                                                             </button>
@@ -11597,7 +11914,7 @@ const getTodayChallenge = () => {
                                                                             {c.betaVersion || 'Beta'}
                                                                         </span>
                                                                         <span className="text-[9px] px-1.5 py-0.5 rounded font-black bg-rose-500/20 text-rose-200 border border-rose-500/30">
-                                                                            🚫 Письмо нет
+                                                                            {user.language === 'ru' ? '🚫 Письмо нет' : '🚫 No Writing'}
                                                                         </span>
                                                                     </div>
                                                                 </div>
@@ -11615,7 +11932,7 @@ const getTodayChallenge = () => {
                                                                     ? 'bg-amber-500/15 border-amber-500/40 text-amber-200'
                                                                     : 'bg-emerald-500/15 border-emerald-500/40 text-emerald-200'
                                                             }`}>
-                                                                <span>{isLocked ? '🔒 Доступ 5 дек. 2026' : '✅ Курс открыт'}</span>
+                                                                <span>{isLocked ? (user.language === 'ru' ? '🔒 Доступ 5 дек. 2026' : '🔒 Available Dec 5, 2026') : (user.language === 'ru' ? '✅ Курс открыт' : '✅ Course Unlocked')}</span>
                                                                 <span className="font-mono">{meta?.symbol || ''}</span>
                                                             </div>
 
@@ -11645,7 +11962,7 @@ const getTodayChallenge = () => {
                                                                         setShowLanguageLockModal(true);
                                                                     }}
                                                                     className="py-1.5 px-2.5 bg-gray-800 hover:bg-gray-750 text-amber-300 hover:text-white font-black text-[10px] uppercase tracking-wider rounded-xl transition-all shadow cursor-pointer border border-gray-700 active:scale-95"
-                                                                    title="Информация о доступе 5 декабря 2026 года"
+                                                                    title={user.language === 'ru' ? "Информация о доступе 5 декабря 2026 года" : "Access info: Dec 5, 2026"}
                                                                 >
                                                                     ℹ️
                                                                 </button>
@@ -13352,7 +13669,9 @@ const getTodayChallenge = () => {
                           )}
                           {isBetaNonLanguageCourse(currentCourse.id) && (
                             <p className="text-xs font-black text-amber-200 mt-1">
-                              🚫 Раздел «Письмо» не доступен • {isBetaNonLanguageLocked() ? '🔒 Доступ 5 декабря 2026 год' : '✅ Открыт 5 декабря 2026 г.'}
+                              {user.language === 'ru'
+                                ? `🚫 Раздел «Письмо» не доступен • ${isBetaNonLanguageLocked() ? '🔒 Доступ 5 декабря 2026 год' : '✅ Открыт 5 декабря 2026 г.'}`
+                                : `🚫 Writing section unavailable • ${isBetaNonLanguageLocked() ? '🔒 Unlocks Dec 5, 2026' : '✅ Unlocked Dec 5, 2026'}`}
                             </p>
                           )}
                       </div>
@@ -13367,10 +13686,10 @@ const getTodayChallenge = () => {
                     <div className="w-full max-w-md bg-gradient-to-br from-amber-950/75 via-stone-900/90 to-rose-950/60 border-2 border-amber-500/50 p-4 rounded-3xl mb-6 shadow-xl text-left space-y-2.5">
                       <div className="flex items-center justify-between gap-2 flex-wrap">
                         <span className="text-xs font-black uppercase tracking-wider text-amber-300">
-                          🧩 Раздел «Бета Не Язык»
+                          {user.language === 'ru' ? '🧩 Раздел «Бета Не Язык»' : '🧩 Beta Non-Language Section'}
                         </span>
                         <span className="text-[10px] font-black px-2.5 py-0.5 rounded-full bg-rose-500/20 text-rose-200 border border-rose-500/40">
-                          🚫 Раздел «Письмо» не доступен
+                          {user.language === 'ru' ? '🚫 Раздел «Письмо» не доступен' : '🚫 Writing section unavailable'}
                         </span>
                       </div>
                       <p className="text-xs text-gray-200 font-semibold leading-relaxed">
@@ -16559,6 +16878,15 @@ const getTodayChallenge = () => {
                     </button>
                   ))}
                 </div>
+                <div className="pt-2 border-t border-gray-800 flex flex-col gap-1.5">
+                  <p className="text-[11px] font-black uppercase tracking-wider text-gray-400">
+                    {user.language === 'ru' ? 'Переключить язык / курс прямо сейчас:' : 'Switch language / course now:'}
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {renderLessonLanguageSwitcher(true)}
+                    {renderLessonCourseSwitcher(true)}
+                  </div>
+                </div>
               </div>
 
               <button
@@ -16583,7 +16911,7 @@ const getTodayChallenge = () => {
       {screen === AppScreen.LESSON && currentExercise && !lessonLoading && !lessonSessionFinished && (
         <div className="fixed inset-0 z-[100] bg-duo-dark flex flex-col p-4 md:p-6 animate-in fade-in duration-300 font-din h-[100dvh]">
            <div className="max-w-4xl mx-auto w-full flex flex-col h-full relative">
-             <div className="flex items-center justify-between mb-4 flex-shrink-0">
+             <div className="flex items-center justify-between gap-2 flex-wrap mb-4 flex-shrink-0">
                <button onClick={() => { playSound('click'); setShowQuitModal(true); }} className="text-gray-500 hover:text-white transition-colors" title={user.language === 'ru' ? 'Выйти' : 'Quit'}><CloseIcon className="w-8 h-8 md:w-10 md:h-10"/></button>
                {currentExercise.type === 'chess' ? (() => {
                    const activeChessDiff: 'easy' | 'medium' | 'hard' =
@@ -16657,6 +16985,8 @@ const getTodayChallenge = () => {
                            );
                          })}
                        </div>
+                       {renderLessonLanguageSwitcher()}
+                       {renderLessonCourseSwitcher()}
                    </div>
                    );
                })() : currentExercise.type === 'ishihara' ? (
@@ -16691,7 +17021,7 @@ const getTodayChallenge = () => {
                   <div className="flex-1 text-center font-bold text-gray-400 uppercase tracking-widest text-xs md:text-sm truncate px-2">Roleplay: {currentExercise.originalSentence}</div>
                )}
                {currentExercise.type !== 'chess' ? (
-                   <div className="flex items-center space-x-2">
+                   <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap justify-end">
                        {(() => {
                          const activeDiff: 'easy' | 'medium' | 'hard' =
                            currentExercise.difficultyLevel === 'easy'
@@ -16734,6 +17064,8 @@ const getTodayChallenge = () => {
                            </div>
                          );
                        })()}
+                       {renderLessonLanguageSwitcher()}
+                       {renderLessonCourseSwitcher()}
                        {/* Live AI Partner (Video Call & Roleplays Max) Button during Lesson — hidden for Klingon tlh */}
                        {!isKlingonCourse && (
                          <button

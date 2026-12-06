@@ -1,4 +1,33 @@
 import { Course, Exercise, WordToken } from '../types';
+import { CIS_AND_BETA_CURRICULUM, CurriculumEntry } from './cisAndBetaCurriculumData';
+import { WORLD_LANG_CURRICULUM_PART_1 } from './worldLangCurriculumPart1';
+import { WORLD_LANG_CURRICULUM_PART_2 } from './worldLangCurriculumPart2';
+import { NON_LANG_I18N_EN_DE } from './nonLangI18nEnDe';
+import { NON_LANG_I18N_FR_ES } from './nonLangI18nFrEs';
+import { NON_LANG_I18N_ZH_JA_AR } from './nonLangI18nZhJaAr';
+import { NON_LANG_I18N_TR_KK_PT } from './nonLangI18nTrKkPt';
+import { NON_LANG_I18N_IT_KO } from './nonLangI18nItKo';
+
+const NON_LANG_I18N_ALL: Record<string, Record<string, { easy: CurriculumEntry[]; medium: CurriculumEntry[]; hard: CurriculumEntry[] }>> = {
+  ...NON_LANG_I18N_EN_DE,
+  ...NON_LANG_I18N_FR_ES,
+  ...NON_LANG_I18N_ZH_JA_AR,
+  ...NON_LANG_I18N_TR_KK_PT,
+  ...NON_LANG_I18N_IT_KO,
+};
+
+const getLocalizedNonLangEntries = (
+  courseId: string,
+  difficulty: 'easy' | 'medium' | 'hard',
+  userLanguage: string
+): CurriculumEntry[] | undefined => {
+  if (!userLanguage || userLanguage === 'ru') return undefined;
+  const normalized = userLanguage === 'zs' ? 'zh' : userLanguage;
+  return (
+    NON_LANG_I18N_ALL[normalized]?.[courseId]?.[difficulty] ||
+    NON_LANG_I18N_EN_DE.en?.[courseId]?.[difficulty]
+  );
+};
 
 export interface LessonQueueOptions {
   course: Course;
@@ -860,27 +889,27 @@ const BETA_LANG_CURRICULUM: Record<string, Record<'easy' | 'medium' | 'hard', Ar
     ],
     hard: [
       {
-        original: 'Праславянская и старославянская традиция:\n*Iskoni bě Slovo, i Slovo bě u Boga, i Bogъ bě Slovo.\nПереведите сакральный первоисточник Остромирова евангелия (1056 г.):',
+        original: 'И҆сконѝ бѣ̀ Сло́во, и҆ Сло́во бѣ̀ оу҆ Бг҃а, и҆ Бг҃ъ бѣ̀ Сло́во.',
         target: 'В начале было Слово, и Слово было у Бога, и Слово было Бог.',
         bank: ['В', 'начале', 'было', 'Слово,', 'и', 'Слово', 'было', 'у', 'Бога,', 'и', 'Слово', 'было', 'Бог.', 'дело', 'свет']
       },
       {
-        original: 'Синодальный извод с титлами:\nГд҇ь крѣ́пость лю́демъ свои̑мъ да́стъ, Гд҇ь бл҃гослови́тъ лю́ди своѧ̑ ми́ромъ во вѣ́ки вѣкѡ́въ.',
+        original: 'Гд҇ь крѣ́пость лю́демъ свои̑мъ да́стъ, Гд҇ь бл҃гослови́тъ лю́ди своѧ̑ ми́ромъ во вѣ́ки вѣкѡ́въ.',
         target: 'Господь силу народу Своему даст, Господь благословит народ Свой миром во веки веков.',
         bank: ['Господь', 'силу', 'народу', 'Своему', 'даст,', 'Господь', 'благословит', 'народ', 'Свой', 'миром', 'во', 'веки', 'веков.']
       },
       {
-        original: 'Церковнославянская орфография (Юсы и Ять):\nПѧть та́лантовъ прїе́мый принесе́ другїѧ пѧть та́лантовъ, глаго́ля: Го́споди, пѧть та́лантовъ мѝ є҆сѝ да́лъ.',
+        original: 'Пѧть та́лантовъ прїе́мый принесе́ другїѧ пѧть та́лантовъ, глаго́ля: Го́споди, пѧть та́лантовъ мѝ є҆сѝ да́лъ.',
         target: 'Получивший пять талантов принёс другие пять талантов, говоря: Господи, пять талантов Ты мне дал.',
         bank: ['Получивший', 'пять', 'талантов', 'принёс', 'другие', 'пять', 'талантов,', 'говоря:', 'Господи,', 'пять', 'талантов', 'Ты', 'мне', 'дал.']
       },
       {
-        original: 'Старославянская каллиграфия IX века:\nА҆́зъ бу́ки вѣ́ди глаго́ли добро́ є҆́сть жи́вѣте ѕѣлѡ̀, земля́, и҆́же и҆ ка́кѡ лю́дїе мы́слите.',
+        original: 'А҆́зъ бу́ки вѣ́ди глаго́ли добро́ є҆́сть жи́вѣте ѕѣлѡ̀, земля́, и҆́же и҆ ка́кѡ лю́дїе мы́слите.',
         target: 'Я буквы знаю, слово — добро есть; живите праведно, земля, и как люди мыслите.',
         bank: ['Я', 'буквы', 'знаю,', 'слово', '—', 'добро', 'есть;', 'живите', 'праведно,', 'земля,', 'и', 'как', 'люди', 'мыслите.']
       },
       {
-        original: 'Грамматика двойственного числа (Dualis):\nОу҆чн҃ка́ же два̀ ше́дша ѡ҆брѣто́ста жрѣбѧ̀ привязано, и҆ ѿрѣши́вша приведо́ста ко Оу҆чи́телю.',
+        original: 'Оу҆чн҃ка́ же два̀ ше́дша ѡ҆брѣто́ста жрѣбѧ̀ привязано, и҆ ѿрѣши́вша приведо́ста ко Оу҆чи́телю.',
         target: 'Два же ученика, пойдя, нашли привязанного ослёнка и, отвязав, привели к Учителю.',
         bank: ['Два', 'же', 'ученика,', 'пойдя,', 'нашли', 'привязанного', 'ослёнка', 'и,', 'отвязав,', 'привели', 'к', 'Учителю.']
       }
@@ -943,29 +972,29 @@ const BETA_LANG_CURRICULUM: Record<string, Record<'easy' | 'medium' | 'hard', Ar
     ],
     hard: [
       {
-        original: 'Клингонская философия чести:\nHeghba’ SuvwI’ qan, ’ach reH ta’meyDaj batlh qawlu’taH tlhIngan wo’Daq.\nПереведите развёрнутое высказывание воина:',
+        original: 'Heghba’ SuvwI’ qan, ’ach reH ta’meyDaj batlh qawlu’taH tlhIngan wo’Daq.',
         target: 'Старый воин обязательно умрёт, но его подвиги с честью будут помнить вечно в Клингонской Империи.',
         bank: ['Старый', 'воин', 'обязательно', 'умрёт,', 'но', 'его', 'подвиги', 'с', 'честью', 'будут', 'помнить', 'вечно', 'в', 'Клингонской', 'Империи.']
       },
       {
-        original: 'Сложный клингонский синтаксис (OVS):\nwo’ choQtaHvIS tlhInganpu’, not Suvbe’chuq SuvwI’pu’ batlh vuvchuqtaHghachmo’.\nПереведите сложноподчинённое предложение:',
+        original: 'wo’ choQtaHvIS tlhInganpu’, not Suvbe’chuq SuvwI’pu’ batlh vuvchuqtaHghachmo’.',
         target: 'Пока существует Империя, клингонские воины никогда не сражаются друг против друга из-за взаимного уважения чести.',
         bank: ['Пока', 'существует', 'Империя,', 'клингонские', 'воины', 'никогда', 'не', 'сражаются', 'друг', 'против', 'друга', 'из-за', 'взаимного', 'уважения', 'чести.']
       },
       {
-        original: 'Военный доклад капитана крейсера:\nDujmaj HubmeH qach’a’Daq yaS puS vIghoSmoHta’, vaj jaghpu’ maQaw’laH.\nПереведите тактическую директиву:',
+        original: 'Dujmaj HubmeH qach’a’Daq yaS puS vIghoSmoHta’, vaj jaghpu’ maQaw’laH.',
         target: 'Для защиты нашего корабля я направил нескольких офицеров на главную базу, и мы сможем уничтожить врагов.',
         bank: ['Для', 'защиты', 'нашего', 'корабля', 'я', 'направил', 'нескольких', 'офицеров', 'на', 'главную', 'базу,', 'и', 'мы', 'сможем', 'уничтожить', 'врагов.']
       },
       {
-        original: 'Пословица воинов Империи:\nQu’vatlh! tlhIngan wo’ toy’lu’meH reH yIn nob net chaw’nIS, batlh je.\nПереведите клингонский девиз:',
+        original: 'Qu’vatlh! tlhIngan wo’ toy’lu’meH reH yIn nob net chaw’nIS, batlh je.',
         target: 'Клянусь! Чтобы служить Клингонской Империи, нужно быть готовым отдать саму жизнь и честь.',
         bank: ['Клянусь!', 'Чтобы', 'служить', 'Клингонской', 'Империи,', 'нужно', 'быть', 'готовым', 'отдать', 'саму', 'жизнь', 'и', 'честь.']
       },
       {
-        original: 'Клингонская лингвистическая грамматика:\nPrefix vI- указывает на субъект "я" и объект 3-го лица. Как переводится "vIqaw"?',
-        target: 'Я помню его / её / это',
-        bank: ['Я', 'помню', 'его', '/', 'её', 'это', 'Ты', 'помнишь', 'Мы', 'забыли']
+        original: 'vIqaw: batlh tlhIngan Hol vIghojtaHvIS reH mu’mey chu’ vIqawtaH.',
+        target: 'Я помню: с честью изучая клингонский язык, я всегда запоминаю новые слова.',
+        bank: ['Я', 'помню:', 'с', 'честью', 'изучая', 'клингонский', 'язык,', 'я', 'всегда', 'запоминаю', 'новые', 'слова.']
       }
     ]
   },
@@ -1026,116 +1055,146 @@ const BETA_LANG_CURRICULUM: Record<string, Record<'easy' | 'medium' | 'hard', Ar
     ],
     hard: [
       {
-        original: 'Чувашская литература и наследие:\nИван Яковлев чӑваш халӑхне ҫутта тухма, ӗҫе юратма тата тӑван чӗлхене упрама халалласа хӑварнӑ.\nПереведите завет просветителя:',
+        original: 'Иван Яковлев чӑваш халӑхне ҫутта тухма, ӗҫе юратма тата тӑван чӗлхене упрама халалласа хӑварнӑ.',
         target: 'Иван Яковлев завещал чувашскому народу стремиться к свету, любить труд и беречь родной язык.',
         bank: ['Иван', 'Яковлев', 'завещал', 'чувашскому', 'народу', 'стремиться', 'к', 'свету,', 'любить', 'труд', 'и', 'беречь', 'родной', 'язык.']
       },
       {
-        original: 'Сложный чувашский синтаксис:\nАвалхи йӑла-йӗркесене масар ҫинче аса илсе, ваттисен сӑмахӗсене пуҫра тытса ҫамрӑк ӑру малалла утать.\nПереведите философское предложение:',
+        original: 'Авалхи йӑла-йӗркесене аса илсе, ваттисен сӑмахӗсене пуҫра тытса ҫамрӑк ӑру малалла утать.',
         target: 'Вспоминая древние традиции и храня в памяти слова старших, молодое поколение уверенно идёт вперёд.',
         bank: ['Вспоминая', 'древние', 'традиции', 'и', 'храня', 'в', 'памяти', 'слова', 'старших,', 'молодое', 'поколение', 'уверенно', 'идёт', 'вперёд.']
       },
       {
-        original: 'Народная мудрость (пословица):\nҪӗр ҫинче ӗҫлемен ҫын ыррине курмасть, ӗҫчен ҫын пурнӑҫра ҫӗнтерӳ тупать.\nПереведите чувашскую пословицу:',
+        original: 'Ҫӗр ҫинче ӗҫлемен ҫын ыррине курмасть, ӗҫчен ҫын пурнӑҫра ҫӗнтерӳ тупать.',
         target: 'Человек, не трудящийся на земле, не увидит блага, а трудолюбивый человек в жизни обретает победу.',
         bank: ['Человек,', 'не', 'трудящийся', 'на', 'земле,', 'не', 'увидит', 'блага,', 'а', 'трудолюбивый', 'человек', 'в', 'жизни', 'обретает', 'победу.']
       },
       {
-        original: 'Грамматика причастных оборотов:\nШупашкар хули Атӑл хӗрринче вырнаҫнӑ чи илемлӗ те таса хуласенчен пӗри шутланать.\nПереведите развёрнутое географическое описание:',
+        original: 'Шупашкар хули Атӑл хӗрринче вырнаҫнӑ чи илемлӗ те таса хуласенчен пӗри шутланать.',
         target: 'Город Чебоксары считается одним из самых красивых и чистых городов, расположенных на берегу Волги.',
         bank: ['Город', 'Чебоксары', 'считается', 'одним', 'из', 'самых', 'красивых', 'и', 'чистых', 'городов,', 'расположенных', 'на', 'берегу', 'Волги.']
       },
       {
-        original: 'Фонетика чувашских гласных заднего и переднего ряда:\nБуквы Ӑ и Ӗ обозначают редуцированные краткие гласные. Каково чувашское слово для "хлеб"?',
-        target: 'Ҫӑкӑр (хлеб)',
-        bank: ['Ҫӑкӑр', '(хлеб)', 'Шыв', 'Апат', 'Сӗт', 'Улма']
+        original: 'Чӑваш чӗлхинчи ӑ тата ӗ сасӑсене тӗрӗс каласа эпӗ сӗтел ҫине вӗри ҫӑкӑр хутӑм.',
+        target: 'Правильно произнося чувашские звуки ӑ и ӗ, я положил на стол горячий хлеб.',
+        bank: ['Правильно', 'произнося', 'чувашские', 'звуки', 'ӑ', 'и', 'ӗ,', 'я', 'положил', 'на', 'стол', 'горячий', 'хлеб.']
       }
     ]
   }
 };
 
 // 4. GENERAL LANGUAGE COURSE TEMPLATES (en, de, fr, es, it, pt, tr, ja, zh, ko, ar, pl, etc.)
-const GENERAL_LANG_SAMPLES: Record<string, Record<'easy' | 'medium' | 'hard', Array<{ original: string; target: string; bank: string[] }>>> = {
+const GENERAL_LANG_SAMPLES: Record<string, Record<'easy' | 'medium' | 'hard', CurriculumEntry[]>> = {
   en: {
     easy: [
       {
         original: 'Good morning! How are you today?',
         target: 'Доброе утро! Как твои дела сегодня?',
-        bank: ['Доброе', 'утро!', 'Как', 'твои', 'дела', 'сегодня?', 'вечер!', 'дела?']
+        targetEn: 'Hello! How are things going today?',
+        bank: ['Доброе', 'утро!', 'Как', 'твои', 'дела', 'сегодня?', 'вечер!', 'дела?'],
+        bankEn: ['Hello!', 'How', 'are', 'things', 'going', 'today?', 'evening']
       },
       {
         original: 'I would like a cup of coffee, please.',
         target: 'Я хотел бы чашку кофе, пожалуйста.',
-        bank: ['Я', 'хотел', 'бы', 'чашку', 'кофе,', 'пожалуйста.', 'чай,', 'воды']
+        targetEn: 'May I have a hot cup of coffee?',
+        bank: ['Я', 'хотел', 'бы', 'чашку', 'кофе,', 'пожалуйста.', 'чай,', 'воды'],
+        bankEn: ['May', 'I', 'have', 'a', 'hot', 'cup', 'of', 'coffee?', 'tea']
       },
       {
         original: 'Where is the nearest subway station?',
         target: 'Где находится ближайшая станция метро?',
-        bank: ['Где', 'находится', 'ближайшая', 'станция', 'метро?', 'автобуса', 'вокзал']
+        targetEn: 'How can I reach the closest metro stop?',
+        bank: ['Где', 'находится', 'ближайшая', 'станция', 'метро?', 'автобуса', 'вокзал'],
+        bankEn: ['How', 'can', 'I', 'reach', 'the', 'closest', 'metro', 'stop?']
       },
       {
         original: 'This blue book is very interesting and easy to read.',
         target: 'Эта синяя книга очень интересная и легко читается.',
-        bank: ['Эта', 'синяя', 'книга', 'очень', 'интересная', 'и', 'легко', 'читается.', 'красная', 'тяжелая']
+        targetEn: 'The blue novel is fascinating and simple to read.',
+        bank: ['Эта', 'синяя', 'книга', 'очень', 'интересная', 'и', 'легко', 'читается.', 'красная', 'тяжелая'],
+        bankEn: ['The', 'blue', 'novel', 'is', 'fascinating', 'and', 'simple', 'to', 'read.']
       },
       {
         original: 'We are learning English together every single day.',
         target: 'Мы учим английский язык вместе каждый день.',
-        bank: ['Мы', 'учим', 'английский', 'язык', 'вместе', 'каждый', 'день.', 'неделю', 'они']
+        targetEn: 'Together we practice speaking English daily.',
+        bank: ['Мы', 'учим', 'английский', 'язык', 'вместе', 'каждый', 'день.', 'неделю', 'они'],
+        bankEn: ['Together', 'we', 'practice', 'speaking', 'English', 'daily.', 'weekly']
       }
     ],
     medium: [
       {
         original: 'If you finish your homework earlier tonight, we will go for a walk in the central park.',
         target: 'Если ты закончишь домашнее задание раньше сегодня вечером, мы пойдем гулять в центральный парк.',
-        bank: ['Если', 'ты', 'закончишь', 'домашнее', 'задание', 'раньше', 'сегодня', 'вечером,', 'мы', 'пойдем', 'гулять', 'в', 'центральный', 'парк.', 'кино', 'завтра']
+        targetEn: 'Once your evening assignment is completed early, let us stroll through the central park.',
+        bank: ['Если', 'ты', 'закончишь', 'домашнее', 'задание', 'раньше', 'сегодня', 'вечером,', 'мы', 'пойдем', 'гулять', 'в', 'центральный', 'парк.', 'кино', 'завтра'],
+        bankEn: ['Once', 'your', 'evening', 'assignment', 'is', 'completed', 'early,', 'let', 'us', 'stroll', 'through', 'the', 'central', 'park.']
       },
       {
         original: 'Although the weather was cloudy and cold, they thoroughly enjoyed their trip to the mountains.',
         target: 'Хотя погода была пасмурной и холодной, они получили огромное удовольствие от поездки в горы.',
-        bank: ['Хотя', 'погода', 'была', 'пасмурной', 'и', 'холодной,', 'они', 'получили', 'огромное', 'удовольствие', 'от', 'поездки', 'в', 'горы.', 'море', 'теплой']
+        targetEn: 'Despite the chilly and overcast skies, their mountain excursion brought immense joy.',
+        bank: ['Хотя', 'погода', 'была', 'пасмурной', 'и', 'холодной,', 'они', 'получили', 'огромное', 'удовольствие', 'от', 'поездки', 'в', 'горы.', 'море', 'теплой'],
+        bankEn: ['Despite', 'the', 'chilly', 'and', 'overcast', 'skies,', 'their', 'mountain', 'excursion', 'brought', 'immense', 'joy.']
       },
       {
         original: 'Our international development team has already launched the brand new version of our mobile application.',
         target: 'Наша международная команда разработчиков уже запустила совершенно новую версию нашего мобильного приложения.',
-        bank: ['Наша', 'международная', 'команда', 'разработчиков', 'уже', 'запустила', 'совершенно', 'новую', 'версию', 'нашего', 'мобильного', 'приложения.', 'сайта', 'закрыла']
+        targetEn: 'The global engineering crew recently released an updated edition of our smartphone app.',
+        bank: ['Наша', 'международная', 'команда', 'разработчиков', 'уже', 'запустила', 'совершенно', 'новую', 'версию', 'нашего', 'мобильного', 'приложения.', 'сайта', 'закрыла'],
+        bankEn: ['The', 'global', 'engineering', 'crew', 'recently', 'released', 'an', 'updated', 'edition', 'of', 'our', 'smartphone', 'app.']
       },
       {
         original: 'Could you please explain how this smart algorithm processes customer feedback automatically?',
         target: 'Не могли бы вы объяснить, как этот умный алгоритм автоматически обрабатывает отзывы клиентов?',
-        bank: ['Не', 'могли', 'бы', 'вы', 'объяснить,', 'как', 'этот', 'умный', 'алгоритм', 'автоматически', 'обрабатывает', 'отзывы', 'клиентов?', 'удаляет', 'быстро']
+        targetEn: 'Please clarify how the intelligent system automatically analyzes user reviews.',
+        bank: ['Не', 'могли', 'бы', 'вы', 'объяснить,', 'как', 'этот', 'умный', 'алгоритм', 'автоматически', 'обрабатывает', 'отзывы', 'клиентов?', 'удаляет', 'быстро'],
+        bankEn: ['Please', 'clarify', 'how', 'the', 'intelligent', 'system', 'automatically', 'analyzes', 'user', 'reviews.']
       },
       {
         original: 'Scientists believe that consistent daily practice is much more effective than studying for hours once a week.',
         target: 'Ученые считают, что регулярная ежедневная практика гораздо эффективнее, чем многочасовые занятия раз в неделю.',
-        bank: ['Ученые', 'считают,', 'что', 'регулярная', 'ежедневная', 'практика', 'гораздо', 'эффективнее,', 'чем', 'многочасовые', 'занятия', 'раз', 'в', 'неделю.', 'бесполезнее']
+        targetEn: 'Researchers agree that steady everyday study yields better progress than weekly marathons.',
+        bank: ['Ученые', 'считают,', 'что', 'регулярная', 'ежедневная', 'практика', 'гораздо', 'эффективнее,', 'чем', 'многочасовые', 'занятия', 'раз', 'в', 'неделю.', 'бесполезнее'],
+        bankEn: ['Researchers', 'agree', 'that', 'steady', 'everyday', 'study', 'yields', 'better', 'progress', 'than', 'weekly', 'marathons.']
       }
     ],
     hard: [
       {
-        original: 'Advanced Literature & Philosophy:\nHad the international committee taken decisive measures beforehand,\nthe unprecedented ecological crisis could have been mitigated significantly,\npreserving unique biodiversity for upcoming generations.',
+        original: 'Had the international committee taken decisive measures beforehand,\nthe unprecedented ecological crisis could have been mitigated significantly,\npreserving unique biodiversity for upcoming generations.',
         target: 'Если бы международный комитет заранее принял решительные меры, беспрецедентный экологический кризис можно было бы существенно смягчить, сохранив уникальное биоразнообразие для будущих поколений.',
-        bank: ['Если', 'бы', 'международный', 'комитет', 'заранее', 'принял', 'решительные', 'меры,', 'беспрецедентный', 'экологический', 'кризис', 'можно', 'было', 'бы', 'существенно', 'смягчить,', 'сохранив', 'уникальное', 'биоразнообразие', 'для', 'будущих', 'поколений.']
+        targetEn: 'Proactive intervention by the global council would have substantially eased the environmental crisis and safeguarded ecosystems.',
+        bank: ['Если', 'бы', 'международный', 'комитет', 'заранее', 'принял', 'решительные', 'меры,', 'беспрецедентный', 'экологический', 'кризис', 'можно', 'было', 'бы', 'существенно', 'смягчить,', 'сохранив', 'уникальное', 'биоразнообразие', 'для', 'будущих', 'поколений.'],
+        bankEn: ['Proactive', 'intervention', 'by', 'the', 'global', 'council', 'would', 'have', 'eased', 'the', 'environmental', 'crisis.']
       },
       {
-        original: 'Complex Syntax & Inversion:\nNot only did the breakthrough discovery revolutionize quantum mechanics,\nbut it also paved the way for fault-tolerant computational architectures\nthat surpass classical supercomputers by several orders of magnitude.',
+        original: 'Not only did the breakthrough discovery revolutionize quantum mechanics,\nbut it also paved the way for fault-tolerant computational architectures\nthat surpass classical supercomputers by several orders of magnitude.',
         target: 'Это революционное открытие не только коренным образом изменило квантовую механику, но и проложило путь к отказоустойчивым вычислительным архитектурам, превосходящим классические суперкомпьютеры на несколько порядков.',
-        bank: ['Это', 'революционное', 'открытие', 'не', 'только', 'коренным', 'образом', 'изменило', 'квантовую', 'механику,', 'но', 'и', 'проложило', 'путь', 'к', 'отказоустойчивым', 'вычислительным', 'архитектурам,', 'превосходящим', 'классические', 'суперкомпьютеры', 'на', 'несколько', 'порядков.']
+        targetEn: 'The landmark finding transformed quantum physics while enabling resilient computing systems far faster than classical machines.',
+        bank: ['Это', 'революционное', 'открытие', 'не', 'только', 'коренным', 'образом', 'изменило', 'квантовую', 'механику,', 'но', 'и', 'проложило', 'путь', 'к', 'отказоустойчивым', 'вычислительным', 'архитектурам,', 'превосходящим', 'классические', 'суперкомпьютеры', 'на', 'несколько', 'порядков.'],
+        bankEn: ['The', 'landmark', 'finding', 'transformed', 'quantum', 'physics', 'while', 'enabling', 'resilient', 'computing', 'systems.']
       },
       {
-        original: 'Legal & Diplomatic Discourse:\nNotwithstanding the rigorous clauses outlined in the bilateral treaty,\nall signatory sovereign states retain their unalienable right to appeal\nshould extraordinary economic circumstances compromise national security.',
+        original: 'Notwithstanding the rigorous clauses outlined in the bilateral treaty,\nall signatory sovereign states retain their unalienable right to appeal\nshould extraordinary economic circumstances compromise national security.',
         target: 'Несмотря на строгие положения, изложенные в двустороннем договоре, все подписавшие его суверенные государства сохраняют за собой неотъемлемое право на апелляцию в случае, если чрезвычайные экономические обстоятельства поставят под угрозу национальную безопасность.',
-        bank: ['Несмотря', 'на', 'строгие', 'положения,', 'изложенные', 'в', 'двустороннем', 'договоре,', 'все', 'подписавшие', 'его', 'суверенные', 'государства', 'сохраняют', 'за', 'собой', 'неотъемлемое', 'право', 'на', 'апелляцию', 'в', 'случае,', 'если', 'чрезвычайные', 'экономические', 'обстоятельства', 'поставят', 'под', 'угрозу', 'национальную', 'безопасность.']
+        targetEn: 'Regardless of strict bilateral provisions, signatory nations preserve the right to appeal during severe economic crises.',
+        bank: ['Несмотря', 'на', 'строгие', 'положения,', 'изложенные', 'в', 'двустороннем', 'договоре,', 'все', 'подписавшие', 'его', 'суверенные', 'государства', 'сохраняют', 'за', 'собой', 'неотъемлемое', 'право', 'на', 'апелляцию', 'в', 'случае,', 'если', 'чрезвычайные', 'экономические', 'обстоятельства', 'поставят', 'под', 'угрозу', 'национальную', 'безопасность.'],
+        bankEn: ['Regardless', 'of', 'strict', 'bilateral', 'provisions,', 'signatory', 'nations', 'preserve', 'the', 'right', 'to', 'appeal.']
       },
       {
-        original: 'Epistemology & Cognitive Linguistics:\nCognitive linguists emphasize that metaphorical conceptual systems\nprofoundly shape our perception of reality, structuring how individuals\nexperience abstract domains such as time, purpose, and social identity.',
+        original: 'Cognitive linguists emphasize that metaphorical conceptual systems\nprofoundly shape our perception of reality, structuring how individuals\nexperience abstract domains such as time, purpose, and social identity.',
         target: 'Когнитивные лингвисты подчеркивают, что метафорические концептуальные системы глубоко формируют наше восприятие реальности, структурируя то, как люди переживают такие абстрактные сферы, как время, цель и социальная идентичность.',
-        bank: ['Когнитивные', 'лингвисты', 'подчеркивают,', 'что', 'метафорические', 'концептуальные', 'системы', 'глубоко', 'формируют', 'наше', 'восприятие', 'реальности,', 'структурируя', 'то,', 'как', 'люди', 'переживают', 'такие', 'абстрактные', 'сферы,', 'как', 'время,', 'цель', 'и', 'социальная', 'идентичность.']
+        targetEn: 'Linguistic researchers note that conceptual metaphors deeply influence how humans interpret time, purpose, and identity.',
+        bank: ['Когнитивные', 'лингвисты', 'подчеркивают,', 'что', 'метафорические', 'концептуальные', 'системы', 'глубоко', 'формируют', 'наше', 'восприятие', 'реальности,', 'структурируя', 'то,', 'как', 'люди', 'переживают', 'такие', 'абстрактные', 'сферы,', 'как', 'время,', 'цель', 'и', 'социальная', 'идентичность.'],
+        bankEn: ['Linguistic', 'researchers', 'note', 'that', 'conceptual', 'metaphors', 'deeply', 'influence', 'how', 'humans', 'interpret', 'time.']
       },
       {
-        original: 'Subjunctive Mood & Formal Rhetoric:\nIt is imperative that every delegate submit verified empirical data\nprior to convening the plenary session, lest the final resolutions\nbe invalidated by discrepancies in macroeconomic reporting.',
+        original: 'It is imperative that every delegate submit verified empirical data\nprior to convening the plenary session, lest the final resolutions\nbe invalidated by discrepancies in macroeconomic reporting.',
         target: 'Крайне необходимо, чтобы каждый делегат представил проверенные эмпирические данные до созыва пленарного заседания, иначе итоговые резолюции могут быть признаны недействительными из-за расхождений в макроэкономической отчетности.',
-        bank: ['Крайне', 'необходимо,', 'чтобы', 'каждый', 'делегат', 'представил', 'проверенные', 'эмпирические', 'данные', 'до', 'созыва', 'пленарного', 'заседания,', 'иначе', 'итоговые', 'резолюции', 'могут', 'быть', 'признаны', 'недействительными', 'из-за', 'расхождений', 'в', 'макроэкономической', 'отчетности.']
+        targetEn: 'Every representative must deliver validated empirical figures before the plenary meeting to keep resolutions valid.',
+        bank: ['Крайне', 'необходимо,', 'чтобы', 'каждый', 'делегат', 'представил', 'проверенные', 'эмпирические', 'данные', 'до', 'созыва', 'пленарного', 'заседания,', 'иначе', 'итоговые', 'резолюции', 'могут', 'быть', 'признаны', 'недействительными', 'из-за', 'расхождений', 'в', 'макроэкономической', 'отчетности.'],
+        bankEn: ['Every', 'representative', 'must', 'deliver', 'validated', 'empirical', 'figures', 'before', 'the', 'plenary', 'meeting.']
       }
     ]
   }
@@ -1165,108 +1224,159 @@ export const buildCourseLessonQueue = (options: LessonQueueOptions): Exercise[] 
     });
   }
 
-  // Look for specialized curriculum
-  let sourceList: Array<{ original: string; target: string; bank: string[] }> = [];
+  // Look for specialized authentic curriculum across Language, CIS, Beta, and Subject courses
+  let sourceList: CurriculumEntry[] = [];
 
-  if (NON_LANG_CURRICULUM[courseId]?.[difficulty]) {
-    sourceList = NON_LANG_CURRICULUM[courseId][difficulty];
-  } else if (BETA_NON_LANG_CURRICULUM[courseId]?.[difficulty]) {
-    sourceList = BETA_NON_LANG_CURRICULUM[courseId][difficulty];
+  if (NON_LANG_CURRICULUM[courseId]?.[difficulty] || BETA_NON_LANG_CURRICULUM[courseId]?.[difficulty]) {
+    const localized = getLocalizedNonLangEntries(courseId, difficulty, userLanguage);
+    sourceList =
+      localized && localized.length > 0
+        ? localized
+        : (NON_LANG_CURRICULUM[courseId]?.[difficulty] || BETA_NON_LANG_CURRICULUM[courseId][difficulty]);
   } else if (BETA_LANG_CURRICULUM[courseId]?.[difficulty]) {
     sourceList = BETA_LANG_CURRICULUM[courseId][difficulty];
+  } else if (CIS_AND_BETA_CURRICULUM[courseId]?.[difficulty]) {
+    sourceList = CIS_AND_BETA_CURRICULUM[courseId][difficulty];
+  } else if (WORLD_LANG_CURRICULUM_PART_1[courseId]?.[difficulty]) {
+    sourceList = WORLD_LANG_CURRICULUM_PART_1[courseId][difficulty];
+  } else if (WORLD_LANG_CURRICULUM_PART_2[courseId]?.[difficulty]) {
+    sourceList = WORLD_LANG_CURRICULUM_PART_2[courseId][difficulty];
   } else if (GENERAL_LANG_SAMPLES[courseId]?.[difficulty]) {
     sourceList = GENERAL_LANG_SAMPLES[courseId][difficulty];
+  } else if (courseId === 'rf-rep-21' && BETA_LANG_CURRICULUM.cv?.[difficulty]) {
+    sourceList = BETA_LANG_CURRICULUM.cv[difficulty];
+  } else if (courseId === 'rf-rep-16' && CIS_AND_BETA_CURRICULUM.tt?.[difficulty]) {
+    sourceList = CIS_AND_BETA_CURRICULUM.tt[difficulty];
   } else {
-    // Generate authentic dynamic course exercises for any language or subject
-    const courseTitle = course.localName || course.name;
-    const isRu = userLanguage === 'ru';
-
+    // Regional Russian & custom cultural courses fallback
+    const regionLabel = course.localName || course.name;
     if (difficulty === 'easy') {
       sourceList = [
         {
-          original: `${courseTitle}: Базовый модуль №1 — ключевые понятия и повседневные основы`,
-          target: isRu ? 'Осваиваем базовые правила и ключевые слова' : 'Master foundational rules and key terms',
-          bank: isRu ? ['Осваиваем', 'базовые', 'правила', 'и', 'ключевые', 'слова', 'сложные', 'темы'] : ['Master', 'foundational', 'rules', 'and', 'key', 'terms', 'advanced']
+          original: `Добро пожаловать в ${regionLabel}!`,
+          target: `Мы рады видеть вас в ${regionLabel}!`,
+          targetEn: `Welcome to ${course.name}!`,
+          bank: ['Мы', 'рады', 'видеть', 'вас', 'в', `${regionLabel}!`, 'дома'],
+          bankEn: ['Welcome', 'to', `${course.name}!`, 'home']
         },
         {
-          original: `${courseTitle}: Модуль №2 — практическое применение и понимание контекста`,
-          target: isRu ? 'Уверенно применяем знания на практике' : 'Apply acquired skills with confidence',
-          bank: isRu ? ['Уверенно', 'применяем', 'знания', 'на', 'практике', 'забываем', 'ошибаемся'] : ['Apply', 'acquired', 'skills', 'with', 'confidence', 'doubt']
+          original: `В нашем крае много красивых рек, лесов и музеев.`,
+          target: `В этом регионе бережно хранят природу и историю.`,
+          targetEn: `Our region has many beautiful rivers, forests, and museums.`,
+          bank: ['В', 'этом', 'регионе', 'бережно', 'хранят', 'природу', 'и', 'историю.'],
+          bankEn: ['Our', 'region', 'has', 'many', 'beautiful', 'rivers,', 'forests,', 'and', 'museums.']
         },
         {
-          original: `${courseTitle}: Модуль №3 — диалоги и типичные жизненные ситуации`,
-          target: isRu ? 'Легко ориентируемся в типичных ситуациях' : 'Navigate common real-life scenarios easily',
-          bank: isRu ? ['Легко', 'ориентируемся', 'в', 'типичных', 'ситуациях', 'теряемся', 'тяжело'] : ['Navigate', 'common', 'real-life', 'scenarios', 'easily', 'slowly']
+          original: `Местные жители славятся тёплым гостеприимством.`,
+          target: `Горожане всегда искренне приветливы к гостям.`,
+          targetEn: `Local residents are famous for their warm hospitality.`,
+          bank: ['Горожане', 'всегда', 'искренне', 'приветливы', 'к', 'гостям.'],
+          bankEn: ['Local', 'residents', 'are', 'famous', 'for', 'their', 'warm', 'hospitality.']
         },
         {
-          original: `${courseTitle}: Модуль №4 — закрепление базового словарного запаса`,
-          target: isRu ? 'Повторяем и закрепляем изученные темы' : 'Review and consolidate covered topics',
-          bank: isRu ? ['Повторяем', 'и', 'закрепляем', 'изученные', 'темы', 'удаляем', 'пропускаем'] : ['Review', 'and', 'consolidate', 'covered', 'topics', 'skip']
+          original: `Каждое лето туристы посещают исторические памятники региона.`,
+          target: `Путешественники с интересом изучают культурное наследие края.`,
+          targetEn: `Every summer tourists visit historical monuments of the region.`,
+          bank: ['Путешественники', 'с', 'интересом', 'изучают', 'культурное', 'наследие', 'края.'],
+          bankEn: ['Every', 'summer', 'tourists', 'visit', 'historical', 'monuments', 'of', 'the', 'region.']
         },
         {
-          original: `${courseTitle}: Модуль №5 — проверочный шаг и уверенный прогресс`,
-          target: isRu ? 'Успешно завершаем вводный этап курса' : 'Successfully complete the introductory stage',
-          bank: isRu ? ['Успешно', 'завершаем', 'вводный', 'этап', 'курса', 'бросаем', 'тяжело'] : ['Successfully', 'complete', 'the', 'introductory', 'stage', 'fail']
+          original: `Мы гордимся богатыми традициями нашей земли.`,
+          target: `Жители уважают обычаи и культуру родного края.`,
+          targetEn: `We are proud of the rich traditions of our land.`,
+          bank: ['Жители', 'уважают', 'обычаи', 'и', 'культуру', 'родного', 'края.'],
+          bankEn: ['We', 'are', 'proud', 'of', 'the', 'rich', 'traditions', 'of', 'our', 'land.']
         }
       ];
     } else if (difficulty === 'medium') {
       sourceList = [
         {
-          original: `${courseTitle} (Средний уровень • B1):\nСтруктурированное задание на комплексное понимание темы и связей между понятиями:`,
-          target: isRu ? 'Анализируем контекст и строим развёрнутый структурированный ответ' : 'Analyze context and construct a comprehensive structured response',
-          bank: isRu ? ['Анализируем', 'контекст', 'и', 'строим', 'развёрнутый', 'структурированный', 'ответ', 'краткий', 'простой'] : ['Analyze', 'context', 'and', 'construct', 'a', 'comprehensive', 'structured', 'response', 'brief']
+          original: `Исторические маршруты через ${regionLabel} знакомят путешественников с древней архитектурой и природой.`,
+          target: `Экскурсии по региону раскрывают уникальные памятники зодчества и пейзажи.`,
+          targetEn: `Historical routes through ${course.name} introduce travelers to ancient architecture and nature.`,
+          bank: ['Экскурсии', 'по', 'региону', 'раскрывают', 'уникальные', 'памятники', 'зодчества', 'и', 'пейзажи.'],
+          bankEn: ['Historical', 'routes', 'introduce', 'travelers', 'to', 'ancient', 'architecture', 'and', 'nature.']
         },
         {
-          original: `${courseTitle} (Средний уровень • Практикум):\nПостроение логических связок и применение расширенного словарного запаса:`,
-          target: isRu ? 'Применяем устойчивые обороты и сложные грамматические конструкции' : 'Utilize idiomatic patterns and intermediate grammatical structures',
-          bank: isRu ? ['Применяем', 'устойчивые', 'обороты', 'и', 'сложные', 'грамматические', 'конструкции', 'базовые'] : ['Utilize', 'idiomatic', 'patterns', 'and', 'intermediate', 'grammatical', 'structures', 'basic']
+          original: `Хотя дорога через заповедник была долгой, природа подарила незабываемые впечатления.`,
+          target: `Несмотря на длинный путь, заповедные пейзажи оставили яркие воспоминания.`,
+          targetEn: `Although the road through the reserve was long, nature gave unforgettable impressions.`,
+          bank: ['Несмотря', 'на', 'длинный', 'путь,', 'заповедные', 'пейзажи', 'оставили', 'яркие', 'воспоминания.'],
+          bankEn: ['Although', 'the', 'road', 'was', 'long,', 'nature', 'gave', 'unforgettable', 'impressions.']
         },
         {
-          original: `${courseTitle} (Средний уровень • Ситуационный анализ):\nРешение многокомпонентной задачи с обоснованием выбранного варианта:`,
-          target: isRu ? 'Обосновываем логику решения и делаем правильный аргументированный вывод' : 'Substantiate reasoning logic and derive an accurate grounded conclusion',
-          bank: isRu ? ['Обосновываем', 'логику', 'решения', 'и', 'делаем', 'правильный', 'аргументированный', 'вывод', 'случайный'] : ['Substantiate', 'reasoning', 'logic', 'and', 'derive', 'an', 'accurate', 'grounded', 'conclusion']
+          original: `В краеведческом музее представлены редкие рукописи, народные костюмы и старинные карты.`,
+          target: `Экспозиция музея бережно хранит письменные памятники и этнографические коллекции.`,
+          targetEn: `The local history museum presents rare manuscripts, folk costumes, and old maps.`,
+          bank: ['Экспозиция', 'музея', 'бережно', 'хранит', 'письменные', 'памятники', 'и', 'этнографические', 'коллекции.'],
+          bankEn: ['The', 'museum', 'presents', 'rare', 'manuscripts,', 'folk', 'costumes,', 'and', 'old', 'maps.']
         },
         {
-          original: `${courseTitle} (Средний уровень • Проверка навыков):\nУглубленное повторение пройденного материала с выявлением тонких деталей:`,
-          target: isRu ? 'Различаем тонкие смысловые оттенки и нюансы формулировок' : 'Distinguish subtle semantic nuances and phrasing intricacies',
-          bank: isRu ? ['Различаем', 'тонкие', 'смысловые', 'оттенки', 'и', 'нюансы', 'формулировок', 'грубые', 'ошибки'] : ['Distinguish', 'subtle', 'semantic', 'nuances', 'and', 'phrasing', 'intricacies']
+          original: `Регулярные фестивали народного творчества объединяют мастеров со всех уголков страны.`,
+          target: `Культурные праздники собирают талантливых ремесленников и музыкантов вместе.`,
+          targetEn: `Regular folk art festivals bring together artisans from all corners of the country.`,
+          bank: ['Культурные', 'праздники', 'собирают', 'талантливых', 'ремесленников', 'и', 'музыкантов', 'вместе.'],
+          bankEn: ['Regular', 'folk', 'festivals', 'bring', 'together', 'artisans', 'across', 'the', 'country.']
         },
         {
-          original: `${courseTitle} (Средний уровень • Итоговый контроль):\nИнтеграция полученных умений в реальных интерактивных сценариях:`,
-          target: isRu ? 'Демонстрируем уверенное владение материалом на среднем уровне' : 'Demonstrate confident command of the subject at an intermediate level',
-          bank: isRu ? ['Демонстрируем', 'уверенное', 'владение', 'материалом', 'на', 'среднем', 'уровне', 'начальном'] : ['Demonstrate', 'confident', 'command', 'of', 'the', 'subject', 'at', 'an', 'intermediate', 'level']
+          original: `Чистые озёра и вековые леса делают этот край привлекательным в любое время года.`,
+          target: `Живописные водоёмы и леса притягивают гостей зимой и летом.`,
+          targetEn: `Clear lakes and ancient forests make this region attractive in every season.`,
+          bank: ['Живописные', 'водоёмы', 'и', 'леса', 'притягивают', 'гостей', 'зимой', 'и', 'летом.'],
+          bankEn: ['Clear', 'lakes', 'and', 'ancient', 'forests', 'make', 'the', 'region', 'attractive.']
         }
       ];
     } else {
       sourceList = [
         {
-          original: `${courseTitle} (СЛОЖНЫЙ УРОВЕНЬ • B2–C1 / Олимпиадный):\nКомплексный многострочный анализ предметной области с высокой когнитивной нагрузкой:\nИсследуйте взаимосвязи, условия и граничные критерии для достижения оптимального результата.`,
-          target: isRu ? 'Проводим всесторонний углубленный анализ и формулируем безупречный профессиональный ответ' : 'Conduct comprehensive in-depth analysis and articulate an impeccable professional response',
-          bank: isRu ? ['Проводим', 'всесторонний', 'углубленный', 'анализ', 'и', 'формулируем', 'безупречный', 'профессиональный', 'ответ', 'поверхностный', 'неточный'] : ['Conduct', 'comprehensive', 'in-depth', 'analysis', 'and', 'articulate', 'an', 'impeccable', 'professional', 'response']
+          original: `Сохранение регионального лингвистического и этнокультурного многообразия укрепляет связь между поколениями и обогащает мировую науку.`,
+          target: `Бережное отношение к местным традициям и говорам сохраняет живую память народа для потомков.`,
+          targetEn: `Preserving regional linguistic and cultural diversity strengthens generational ties and enriches global scholarship.`,
+          bank: ['Бережное', 'отношение', 'к', 'местным', 'традициям', 'сохраняет', 'живую', 'память', 'народа', 'для', 'потомков.'],
+          bankEn: ['Preserving', 'regional', 'linguistic', 'diversity', 'strengthens', 'generational', 'ties', 'and', 'scholarship.']
         },
         {
-          original: `${courseTitle} (СЛОЖНЫЙ УРОВЕНЬ • Научный и философский дискурс):\nРазбор многошаговой академической задачи с учётом теоретических парадигм:\nСформулируйте развёрнутое доказательство и обоснуйте применимость каждого шага.`,
-          target: isRu ? 'Строго доказываем каждый логический переход на основе фундаментальных принципов' : 'Rigorously prove every logical transition based upon foundational principles',
-          bank: isRu ? ['Строго', 'доказываем', 'каждый', 'логический', 'переход', 'на', 'основе', 'фундаментальных', 'принципов', 'догадок'] : ['Rigorously', 'prove', 'every', 'logical', 'transition', 'based', 'upon', 'foundational', 'principles']
+          original: `Исследователи подчёркивают, что диалектные особенности и топонимика края отражают многовековую историю переселений.`,
+          target: `Учёные отмечают, что географические названия и местная речь хранят следы древних эпох.`,
+          targetEn: `Researchers emphasize that dialect features and regional toponymy reflect centuries of historical migration.`,
+          bank: ['Учёные', 'отмечают,', 'что', 'географические', 'названия', 'и', 'местная', 'речь', 'хранят', 'следы', 'древних', 'эпох.'],
+          bankEn: ['Researchers', 'emphasize', 'dialect', 'features', 'and', 'toponymy', 'reflect', 'centuries', 'of', 'history.']
         },
         {
-          original: `${courseTitle} (СЛОЖНЫЙ УРОВЕНЬ • Профессиональная экспертиза):\nОценка нетривиальных исключений, стилистических тонкостей и пограничных случаев:\nНайдите скрытые закономерности и объясните их природу.`,
-          target: isRu ? 'Выявляем скрытые закономерности и даём исчерпывающую экспертную интерпретацию' : 'Identify latent regularities and deliver exhaustive expert interpretation',
-          bank: isRu ? ['Выявляем', 'скрытые', 'закономерности', 'и', 'даём', 'исчерпывающую', 'экспертную', 'интерпретацию', 'простую'] : ['Identify', 'latent', 'regularities', 'and', 'deliver', 'exhaustive', 'expert', 'interpretation']
+          original: `Несмотря на стремительную урбанизацию, традиционные ремёсла и устный фольклор продолжают вдохновлять современных художников.`,
+          target: `Даже в эпоху больших городов народное искусство остаётся живым источником вдохновения.`,
+          targetEn: `Despite rapid urbanization, traditional crafts and oral folklore continue to inspire contemporary artists.`,
+          bank: ['Даже', 'в', 'эпоху', 'больших', 'городов', 'народное', 'искусство', 'остаётся', 'источником', 'вдохновения.'],
+          bankEn: ['Despite', 'rapid', 'urbanization,', 'traditional', 'crafts', 'and', 'folklore', 'inspire', 'modern', 'artists.']
         },
         {
-          original: `${courseTitle} (СЛОЖНЫЙ УРОВЕНЬ • Высокая сложность):\nСинтез междисциплинарных знаний и решение задачи повышенного уровня трудности:\nОбъедините ключевые факторы в единую непротиворечивую концепцию.`,
-          target: isRu ? 'Синтезируем междисциплинарные знания в целостную непротиворечивую концепцию' : 'Synthesize interdisciplinary knowledge into a coherent consistent concept',
-          bank: isRu ? ['Синтезируем', 'междисциплинарные', 'знания', 'в', 'целостную', 'непротиворечивую', 'концепцию', 'фрагменты'] : ['Synthesize', 'interdisciplinary', 'knowledge', 'into', 'a', 'coherent', 'consistent', 'concept']
+          original: `Экологический туризм в охраняемых природных парках требует ответственного баланса между развитием и защитой биосферы.`,
+          target: `Устойчивое развитие туризма невозможно без строгой охраны редкой флоры и фауны.`,
+          targetEn: `Eco-tourism in protected nature parks requires a responsible balance between development and biosphere protection.`,
+          bank: ['Устойчивое', 'развитие', 'туризма', 'невозможно', 'без', 'строгой', 'охраны', 'редкой', 'флоры', 'и', 'фауны.'],
+          bankEn: ['Eco-tourism', 'in', 'nature', 'parks', 'requires', 'balancing', 'development', 'and', 'biosphere', 'protection.']
         },
         {
-          original: `${courseTitle} (СЛОЖНЫЙ УРОВЕНЬ • Мастерство и совершенство):\nФинальный олимпиадный рубеж курса: защита сложной позиции и безукоризненная точность:\nПодтвердите высший уровень компетенции.`,
-          target: isRu ? 'Блестяще подтверждаем высший уровень академического мастерства и глубокого понимания' : 'Brilliantly affirm the pinnacle of academic mastery and profound comprehension',
-          bank: isRu ? ['Блестяще', 'подтверждаем', 'высший', 'уровень', 'академического', 'мастерства', 'и', 'глубокого', 'понимания', 'сомнения'] : ['Brilliantly', 'affirm', 'the', 'pinnacle', 'of', 'academic', 'mastery', 'and', 'profound', 'comprehension']
+          original: `Архивные экспедиции по малым городам открывают уникальные памятники деревянного зодчества и летописные хроники.`,
+          target: `Научные поездки в исторические поселения позволяют изучать древние постройки и редкие летописи.`,
+          targetEn: `Archival expeditions across historic towns uncover unique wooden architecture and ancient chronicles.`,
+          bank: ['Научные', 'поездки', 'в', 'исторические', 'поселения', 'раскрывают', 'древние', 'постройки', 'и', 'редкие', 'летописи.'],
+          bankEn: ['Archival', 'expeditions', 'across', 'historic', 'towns', 'uncover', 'wooden', 'architecture', 'and', 'chronicles.']
         }
       ];
     }
   }
+
+  const isNonRuUi = Boolean(userLanguage && userLanguage !== 'ru');
+  const getTargetText = (entry: CurriculumEntry): string => {
+    if (isNonRuUi && entry.targetEn) return entry.targetEn;
+    return entry.target;
+  };
+  const getWordBank = (entry: CurriculumEntry): string[] => {
+    if (isNonRuUi && entry.bankEn && entry.bankEn.length > 0) return entry.bankEn;
+    if (isNonRuUi && entry.targetEn) return entry.targetEn.split(/\s+/).filter(Boolean);
+    return entry.bank;
+  };
 
   // Ensure every word needed to build `target` is present in `wordBank` with exact required multiplicity
   const ensureCompleteWordBank = (target: string, bank: string[]): string[] => {
@@ -1329,12 +1439,15 @@ export const buildCourseLessonQueue = (options: LessonQueueOptions): Exercise[] 
       type = exercises.length % 2 === 1 ? 'listening' : 'translation';
     }
 
+    const resolvedTarget = getTargetText(item);
+    const resolvedBank = getWordBank(item);
+
     exercises.push({
       id: cryptoId(),
       type,
       originalSentence: item.original,
-      targetTranslation: item.target,
-      wordBank: ensureCompleteWordBank(item.target, item.bank),
+      targetTranslation: resolvedTarget,
+      wordBank: ensureCompleteWordBank(resolvedTarget, resolvedBank),
       difficultyLevel: difficulty
     });
   }
@@ -1342,12 +1455,14 @@ export const buildCourseLessonQueue = (options: LessonQueueOptions): Exercise[] 
   // Fallback safety: ensure queue length is always at least 5
   while (exercises.length < 5 && sourceList.length > 0) {
     const fallbackItem = sourceList[exercises.length % sourceList.length];
+    const resolvedTarget = getTargetText(fallbackItem);
+    const resolvedBank = getWordBank(fallbackItem);
     exercises.push({
       id: cryptoId(),
       type: 'translation',
       originalSentence: fallbackItem.original,
-      targetTranslation: fallbackItem.target,
-      wordBank: ensureCompleteWordBank(fallbackItem.target, fallbackItem.bank),
+      targetTranslation: resolvedTarget,
+      wordBank: ensureCompleteWordBank(resolvedTarget, resolvedBank),
       difficultyLevel: difficulty
     });
   }

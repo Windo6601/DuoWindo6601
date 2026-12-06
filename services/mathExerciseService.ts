@@ -1,4 +1,5 @@
 import { Exercise, MathDifficulty } from '../types';
+import { formatHardMathWrapper, localizeMathQuestionText } from './mathI18nHelper';
 
 export type MathTopic = 'arithmetic' | 'algebra' | 'geometry' | 'analysis';
 
@@ -94,7 +95,8 @@ const buildNumericDistractors = (
 export const generateMathExercise = (
   grade: number,
   topic: MathTopic,
-  difficulty: MathDifficulty = 'easy'
+  difficulty: MathDifficulty = 'easy',
+  lang: string = 'ru'
 ): Exercise => {
   let question = '';
   let answer = '';
@@ -1084,17 +1086,14 @@ export const generateMathExercise = (
 
   const wordBank = [answer, ...distractors].sort(() => Math.random() - 0.5);
 
-  const topicLabels: Record<MathTopic, string> = {
-    arithmetic: 'Арифметика и вычисления',
-    algebra: 'Алгебра и уравнения',
-    geometry: 'Геометрия и пространственные задачи',
-    analysis: 'Математический анализ и функции',
-  };
+  const localizedQuestion = lang && lang !== 'ru'
+    ? localizeMathQuestionText(question, lang)
+    : question;
 
   const formattedQuestion =
-    difficulty === 'hard' && !question.includes('\n')
-      ? `📐 [Сложный уровень • ${grade} класс • ${topicLabels[topic]}]\nУсловие многошаговой задачи: внимательно выполните все преобразования по порядку действий.\nЗадание: ${question}`
-      : question;
+    difficulty === 'hard' && !localizedQuestion.includes('\n')
+      ? formatHardMathWrapper(grade, topic, localizedQuestion, lang)
+      : localizedQuestion;
 
   return {
     id: crypto.randomUUID(),

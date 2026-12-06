@@ -1724,6 +1724,31 @@ export const SPEAKER_LANG_NAMES: Record<string, string> = {
   ka: 'ქართული (Georgian)',
   az: 'Azərbaycan (Azerbaijani)',
   uk: 'Українська (Ukrainian)',
+  be: 'Беларуская (Belarusian)',
+  mo: 'Limba moldovenească / Română (Moldavian)',
+  lt: 'Lietuvių (Lithuanian)',
+  lv: 'Latviešu (Latvian)',
+  et: 'Eesti (Estonian)',
+  tk: 'Türkmençe (Turkmen)',
+  ky: 'Кыргызча (Kyrgyz)',
+  tg: 'Тоҷикӣ (Tajik)',
+  eo: 'Esperanto',
+  la: 'Lingua Latina (Latin)',
+  sv: 'Svenska (Swedish)',
+  no: 'Norsk (Norwegian)',
+  tt: 'Татар теле (Tatar)',
+  hv: 'Valyrio (High Valyrian)',
+  yi: 'ייִдиш (Yiddish)',
+  he: 'עברית (Hebrew)',
+  hu: 'Magyar (Hungarian)',
+  eu: 'Euskara (Basque)',
+  fi: 'Suomi (Finnish)',
+  nv: 'Diné bizaad (Navajo)',
+  is: 'Íslenska (Icelandic)',
+  tab: 'Табасаран чӀал (Tabasaran)',
+  cv: 'Чӑвашла (Chuvash)',
+  cu: 'Словѣ́ньскїй ꙗ҆зы́къ (Church Slavonic)',
+  tlh: 'tlhIngan Hol (Klingon)',
 };
 
 export const getSpeakerLanguageName = (userLanguage: string = 'ru'): string => {
@@ -1750,6 +1775,9 @@ export const generateExercise = async (
     : 'УРОВЕНЬ СЛОЖНОСТИ: ЛЁГКИЙ УРОВЕНЬ (Easy A1–A2 / Базовый). Создавай понятные, естественные базовые фразы или простые задачи (1 строка, 5–10 слов в originalSentence и 4–9 слов в targetTranslation) с повседневной лексикой и без лишних перегрузок.';
 
   const translationLangName = getSpeakerLanguageName(userLanguage);
+  const strictNonRuRule = userLanguage && userLanguage !== 'ru'
+    ? `\nCRITICAL OUTPUT LANGUAGE RULE: Output 100% of "originalSentence", "targetTranslation", and EVERY item in "wordBank" STRICTLY in ${translationLangName} (ISO code: ${userLanguage}). NEVER include any Russian words or Russian sentences.`
+    : '';
 
   const isChuvash = subjectId === 'cv' || subjectId === 'rf-chuvash' || cleanTargetSubject.toLowerCase().includes('чуваш') || cleanTargetSubject.toLowerCase().includes('chuvash');
 
@@ -1799,51 +1827,61 @@ ${difficultyInstruction}
 - targetTranslation: правильный перевод СТРОГО на ${translationLangName}.
 - wordBank: массив отдельных слов из targetTranslation плюс 3-4 похожих слова-дистрактора на ${translationLangName}.
 Код уникальности: ${nonce}.`;
+  } else if (subjectId === 'hv') {
+    prompt = `Ты создаешь упражнение для Бета-курса ВЫСОКОГО ВАЛИРИЙСКОГО ЯЗЫКА (Valyrio / High Valyrian, орфография Дэвида Дж. Питерсона).
+${difficultyInstruction}
+Тема урока: ${topic}. Тип упражнения: "${effectiveType}".
+Используй аутентичную валирийскую лексику и грамматику (Rytsas, Kirimvose, Valar morghulis, Valar dohaeris, Valyrio udrāzmī, zaldrīzes, dāria, issa, kostilus, se, hen, issi, ēza, ñuha).
+
+Строгая структура JSON:
+- originalSentence: аутентичная фраза СТРОГО на высоком валирийском языке (Valyrio) без русского или английского текста и без перевода в скобках.
+- targetTranslation: точный перевод СТРОГО на ${translationLangName}.
+- wordBank: массив отдельных слов из targetTranslation плюс 3-4 дистрактора на ${translationLangName}.
+Код уникальности: ${nonce}.`;
   } else if (subjectId === 'math') {
-    prompt = `Сгенерируй случайное математическое задание для школьного курса "Математика (1–11 классы)".
+    prompt = `Generate a unique math problem for school course "Mathematics (Grades 1–11)" strictly in ${translationLangName}.${strictNonRuRule}
 ${difficultyLevel === 'hard'
-  ? 'УРОВЕНЬ СЛОЖНОСТИ: СЛОЖНЫЙ (Hard • 8–11 классы, многошаговые олимпиадные задачи, логарифмы, тригонометрия, степени, квадратные уравнения, производные и текстовые задачи в 3–4 строки через \\n).'
+  ? 'DIFFICULTY: HARD (Grades 8–11, multi-step olympiad problems, logarithms, trigonometry, powers, quadratics, derivatives, formatted in 3–4 lines separated by \\n).'
   : difficultyLevel === 'medium'
-  ? 'УРОВЕНЬ СЛОЖНОСТИ: СРЕДНИЙ (Medium • 6–9 классы, уравнения, пропорции, проценты, степени, текстовые задачи в 1–2 строки).'
-  : 'УРОВЕНЬ СЛОЖНОСТИ: БАЗОВЫЙ (Easy • 2–5 классы, арифметика, дроби и простые задачи).'}
-Оригинал ("originalSentence") — математическое выражение или условие задачи на языке ${translationLangName}.
-Перевод ("targetTranslation") — правильный числовой ответ или формула.
-"wordBank" — массив, содержащий правильный ответ и 3 разумных числовых дистрактора.
-Код уникальности: ${nonce}.`;
+  ? 'DIFFICULTY: MEDIUM (Grades 6–9, equations, proportions, percentages, powers, 1–2 lines).'
+  : 'DIFFICULTY: EASY (Grades 2–5, arithmetic, fractions, and simple problems).'}
+- "originalSentence": math expression or word problem 100% in ${translationLangName}.
+- "targetTranslation": exact numeric answer or formula (with unit in ${translationLangName} if applicable).
+- "wordBank": array with the exact correct answer token(s) and 3 plausible numeric distractors.
+Unique nonce: ${nonce}.`;
   } else if (subjectId === 'music') {
-    prompt = `Сгенерируй развёрнутое обучающее задание по МУЗЫКЕ (нотная грамота, сольфеджио, теория музыки, гармония, интервалы, сложные аккорды, длительности, музыкальные инструменты, композиторы) для обучающегося на языке ${translationLangName}.
+    prompt = `Generate an educational exercise in MUSIC THEORY (notation, solfege, harmony, intervals, chords, rhythm, instruments, composers) strictly in ${translationLangName}.${strictNonRuRule}
 ${difficultyInstruction}
-Оригинал ("originalSentence") — подробный музыкальный сценарий или вопрос на языке ${translationLangName}.
-Перевод ("targetTranslation") — точный ответ на языке ${translationLangName}.
-"wordBank" — массив из отдельных слов правильного ответа и 3–4 правдоподобных дистракторов.
-Код уникальности: ${nonce}.`;
+- "originalSentence": detailed musical scenario or question 100% in ${translationLangName}.
+- "targetTranslation": exact answer 100% in ${translationLangName}.
+- "wordBank": individual tokens of targetTranslation plus 3–4 plausible distractors in ${translationLangName}.
+Unique nonce: ${nonce}.`;
   } else if (subjectId === 'chess') {
-    prompt = `Сгенерируй развёрнутое обучающее задание по ШАХМАТАМ (сложная тактика, дебютная теория, эндшпиль, стратегия, матовые комбинации) для обучающегося на языке ${translationLangName}.
+    prompt = `Generate an educational exercise in CHESS (tactics, openings, endgame, strategy, checkmate combinations) strictly in ${translationLangName}.${strictNonRuRule}
 ${difficultyInstruction}
-Оригинал ("originalSentence") — подробная шахматная ситуация или задача на языке ${translationLangName}.
-Перевод ("targetTranslation") — точный правильный ответ на языке ${translationLangName}.
-"wordBank" — массив из слов правильного ответа и 3–4 дистракторов.
-Код уникальности: ${nonce}.`;
+- "originalSentence": detailed chess scenario or puzzle 100% in ${translationLangName}.
+- "targetTranslation": exact correct answer 100% in ${translationLangName}.
+- "wordBank": individual tokens of targetTranslation plus 3–4 plausible distractors in ${translationLangName}.
+Unique nonce: ${nonce}.`;
   } else if (subjectId === 'coding') {
     const codingFocus = (customTopic && customTopic.trim())
       ? customTopic
-      : 'Lua (скрипты для игр, расширение приложений, легковесный код), Swift и экосистема Apple (iOS/macOS, Objective-C, Xcode только на Mac, SwiftUI, UIKit, AppKit), Android (Kotlin, Java, C++ через Android NDK, Android Studio, Gradle, Jetpack Compose, XML, Flutter на Dart, React Native на JS), 5 этапов создания приложения (.aab), и сборка APK (build.gradle.kts, app-debug.apk, KeyStore .jks, ./gradlew assembleDebug / assembleRelease, Windows gradlew, конструктор Andromo)';
-    prompt = `Сгенерируй УНИКАЛЬНОЕ обучающее задание по ПРОГРАММИРОВАНИЮ И РАЗРАБОТКЕ ПРИЛОЖЕНИЙ на языке ${translationLangName}.
+      : 'Lua (game scripting), Swift & Apple ecosystem (iOS/macOS, Xcode, SwiftUI, UIKit), Android (Kotlin, Java, C++ Android NDK, Gradle, Jetpack Compose, Flutter/React Native, .aab App Bundle, KeyStore .jks, R8/ProGuard)';
+    prompt = `Generate a UNIQUE programming & software engineering exercise strictly in ${translationLangName}.${strictNonRuRule}
 ${difficultyInstruction}
-Фокус темы: ${codingFocus}.
-Обязательно опирайся на реальные инструменты стека: Lua, Swift, Xcode, SwiftUI, UIKit, AppKit, Objective-C, Kotlin, Java, C++ Android NDK, Android Studio, Gradle, Jetpack Compose, XML, Flutter (Dart), React Native, Android App Bundle (.aab), build.gradle.kts, app-debug.apk, KeyStore (.jks), ./gradlew assembleDebug / assembleRelease, конструкторы вроде Andromo.
-Строгая структура JSON:
-- originalSentence: технический сценарий или задача (${difficultyLevel === 'hard' ? '3–4 строки через \\n, 25–42 слова' : difficultyLevel === 'medium' ? '1–2 строки, 14–22 слова' : '1 строка, 6–11 слов'}) на ${translationLangName}.
-- targetTranslation: точный правильный ответ (${difficultyLevel === 'hard' ? '12–22 слова с полной аргументацией или решением' : difficultyLevel === 'medium' ? '8–14 слов' : '3–7 слов'}) на ${translationLangName}.
-- wordBank: массив отдельных слов/токенов из targetTranslation + 3–4 правдоподобных дистрактора из того же стека технологий.
-Код уникальности: ${nonce}.`;
+Topic focus: ${codingFocus}.
+JSON schema:
+- "originalSentence": technical scenario or question (${difficultyLevel === 'hard' ? '3–4 lines separated by \\n, 25–42 words' : difficultyLevel === 'medium' ? '1–2 lines, 14–22 words' : '1 line, 6–11 words'}) 100% in ${translationLangName}.
+- "targetTranslation": exact correct answer (${difficultyLevel === 'hard' ? '12–22 words with full explanation' : difficultyLevel === 'medium' ? '8–14 words' : '3–7 words'}) 100% in ${translationLangName}.
+- "wordBank": tokens from targetTranslation + 3–4 tech distractors in ${translationLangName}.
+Unique nonce: ${nonce}.`;
   } else if (subjectId === 'art' || subjectId === 'logic' || subjectId === 'physics' || subjectId === 'astronomy' || subjectId === 'finance') {
-    prompt = `Сгенерируй развёрнутое обучающее задание по предмету "${cleanTargetSubject}" на языке ${translationLangName}.
+    prompt = `Generate an educational exercise for the subject "${cleanTargetSubject}" strictly in ${translationLangName}.${strictNonRuRule}
 ${difficultyInstruction}
-Оригинал ("originalSentence") — ${difficultyLevel === 'hard' ? 'подробная многострочная задача, научный кейс или аналитический разбор в 3–4 строки (\\n), минимум 24–40 слов' : difficultyLevel === 'medium' ? 'структурированный вопрос или кейс (1–2 строки, 14–22 слова)' : 'понятный базовый вопрос или задача (5–10 слов)'} на языке ${translationLangName}.
-Перевод ("targetTranslation") — точный ${difficultyLevel === 'hard' ? 'развёрнутый обоснованный ответ (12–22 слова)' : difficultyLevel === 'medium' ? 'ясный ответ (7–14 слов)' : 'краткий точный ответ (3–7 слов)'} на языке ${translationLangName}.
-"wordBank" — массив из слов правильного ответа и 3–4 дистракторов.
-Код уникальности: ${nonce}.`;
+- "originalSentence": ${difficultyLevel === 'hard' ? 'detailed multi-line problem, scientific case, or analytical breakdown in 3–4 lines (\\n), minimum 24–40 words' : difficultyLevel === 'medium' ? 'structured question or case (1–2 lines, 14–22 words)' : 'clear foundational question (5–10 words)'} 100% in ${translationLangName}.
+- "targetTranslation": exact ${difficultyLevel === 'hard' ? 'reasoned answer (12–22 words)' : difficultyLevel === 'medium' ? 'clear answer (7–14 words)' : 'concise answer (3–7 words)'} 100% in ${translationLangName}.
+- "wordBank": tokens of targetTranslation + 3–4 plausible distractors in ${translationLangName}.
+Unique nonce: ${nonce}.`;
   } else if (isLanguage) {
     const isSameLang = subjectId === userLanguage;
     prompt = isSameLang
@@ -1856,19 +1894,19 @@ ${difficultyInstruction}
 Код уникальности: ${nonce}.`
       : `Сгенерируй СЛУЧАЙНОЕ, УНИКАЛЬНОЕ И РАЗНООБРАЗНОЕ упражнение типа "${type}" для изучения языка: "${cleanTargetSubject}" (код курса: ${subjectId}). Тема: ${topic}.
 ${difficultyInstruction}
-Язык изучаемого предмета: ${cleanTargetSubject}.
+Изучаемый язык курса: ${getSpeakerLanguageName(subjectId) !== 'русский язык (Russian)' || subjectId === 'ru' ? getSpeakerLanguageName(subjectId) : cleanTargetSubject}.
 Язык интерфейса/перевода обучающегося: ${translationLangName}.
 СТРОГОЕ ПРАВИЛО НАПРАВЛЕНИЯ:
-- Поле "originalSentence" ДОЛЖНО быть написано ТОЛЬКО на изучаемом языке (${cleanTargetSubject}). Ни в коем случае не пиши его на ${translationLangName} и не добавляй перевод в скобках!
+- Поле "originalSentence" ДОЛЖНО быть написано на 100% ТОЛЬКО на изучаемом языке ("${cleanTargetSubject}", код: ${subjectId}) с использованием его подлинного алфавита/письменности! КАТЕГОРИЧЕСКИ ЗАПРЕЩЕНО вставлять русские или английские заголовки, пояснения, мета-описания вроде «Модуль» или перевод в скобках внутри "originalSentence"!
 - Поле "targetTranslation" ДОЛЖНО быть точным полным переводом (${difficultyLevel === 'hard' ? 'длинный многосоставный перевод из 18–32 слов' : difficultyLevel === 'medium' ? 'развёрнутый перевод среднего уровня из 11–18 слов' : 'точный перевод из 5–10 слов'}), написанным ТОЛЬКО на языке пользователя (${translationLangName}).
 - Поле "wordBank" ДОЛЖНО содержать ВСЕ слова из "targetTranslation" + 3-4 правдоподобных слова-дистрактора на языке пользователя (${translationLangName}).
 НЕ меняй языки местами! Код уникальности: ${nonce}.`;
   } else {
-    prompt = `Сгенерируй новую УНИКАЛЬНУЮ задачу для предмета "${cleanTargetSubject}" на языке интерфейса пользователя (${translationLangName}). ${difficultyInstruction}
-- originalSentence: ${difficultyLevel === 'hard' ? 'длинная многострочная (3 строки через \\n, 24–40 слов) сложная задача или сценарий на ' : difficultyLevel === 'medium' ? 'задача среднего уровня (1–2 строки, 14–22 слова) на ' : 'простой вопрос/задача (5–10 слов) на '}${translationLangName}.
-- targetTranslation: правильный ответ на ${translationLangName}.
-- wordBank: массив из правильного ответа и 3 дистракторов.
-Код уникальности: ${nonce}.`;
+    prompt = `Generate a new UNIQUE task for subject "${cleanTargetSubject}" strictly in ${translationLangName}.${strictNonRuRule} ${difficultyInstruction}
+- "originalSentence": ${difficultyLevel === 'hard' ? 'multi-line complex scenario (3 lines with \\n, 24–40 words)' : difficultyLevel === 'medium' ? 'medium-level question (1–2 lines, 14–22 words)' : 'simple question (5–10 words)'} 100% in ${translationLangName}.
+- "targetTranslation": correct answer 100% in ${translationLangName}.
+- "wordBank": array with correct answer tokens + 3 distractors in ${translationLangName}.
+Unique nonce: ${nonce}.`;
   }
 
   try {
@@ -1899,17 +1937,21 @@ ${difficultyInstruction}
     let orig = String(data?.originalSentence || '').trim();
     let trans = String(data?.targetTranslation || '').trim();
 
+    const isCyrillicUi = ['ru', 'kk', 'uk', 'be', 'ky', 'tg', 'cu'].includes(userLanguage || 'ru');
+    const hasCyrillicLeak = !isLanguage && !isCyrillicUi && /[А-Яа-яЁё]/.test(`${orig} ${trans}`);
+
     if (
-      difficultyLevel === 'hard' &&
-      (isHardOutputTooShort(orig, 18, 110) || isCannedConversationStub(orig))
+      hasCyrillicLeak ||
+      (difficultyLevel === 'hard' &&
+        (isHardOutputTooShort(orig, 18, 110) || isCannedConversationStub(orig)))
     ) {
-      const retryData = await requestExercise(
-        MODEL_PRO,
-        'ВАЖНО: Предыдущий ответ получился слишком коротким! Обязательно распиши "originalSentence" в 3–4 полноценные строки (разделённые \\n, минимум 25–45 слов с глубоким контекстом, сложными грамматическими оборотами или многошаговой задачей), а "targetTranslation" сделай полным и точным развёрнутым переводом/ответом!'
-      );
+      const retryReason = hasCyrillicLeak
+        ? `CRITICAL: Your previous output contained Russian/Cyrillic text! Rewrite 100% of "originalSentence", "targetTranslation", and "wordBank" strictly in ${translationLangName} (${userLanguage}) with ZERO Russian words.`
+        : 'IMPORTANT: The previous response was too short! Write "originalSentence" in 3–4 full lines separated by \\n (at least 25–45 words) and provide a complete detailed "targetTranslation"!';
+      const retryData = await requestExercise(MODEL_PRO, retryReason);
       const retryOrig = String(retryData?.originalSentence || '').trim();
       const retryTrans = String(retryData?.targetTranslation || '').trim();
-      if (retryOrig.length > orig.length && retryTrans) {
+      if (retryOrig && retryTrans && (!hasCyrillicLeak || !/[А-Яа-яЁё]/.test(`${retryOrig} ${retryTrans}`))) {
         data = retryData;
         orig = retryOrig;
         trans = retryTrans;
