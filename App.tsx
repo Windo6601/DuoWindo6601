@@ -4625,18 +4625,10 @@ function App() {
           ),
           fastTimeout
         ]);
-        const generatedHardFollowups = [
-          generateMathExercise(grade, topic, 'hard', activeLang),
-          generateMathExercise(grade, topic, 'hard', activeLang),
-          generateMathExercise(grade, topic, 'hard', activeLang),
-          generateMathExercise(grade, topic, 'hard', activeLang),
-        ];
         const hardPrimary: Exercise = { ...aiMathEx, difficultyLevel: 'hard' };
         const hardSessionQueue: Exercise[] = [
           hardPrimary,
-          ...generatedHardFollowups.map((item, idx) =>
-            item && item.wordBank?.length ? item : (hardMathFallbackQueue[idx + 1] || item)
-          )
+          ...hardMathFallbackQueue.slice(1)
         ];
         setLessonSessionQueue(hardSessionQueue);
         setLessonSessionIndex(0);
@@ -4663,7 +4655,16 @@ function App() {
           );
           return;
         }
-        // Fallback to structured 5-question hard math generator cleanly
+        // Fallback directly to 5-question authentic hard math queue
+        const fallbackFirst = hardMathFallbackQueue[0];
+        setLessonSessionQueue(hardMathFallbackQueue);
+        setLessonSessionIndex(0);
+        setLessonSessionFinished(false);
+        setLessonCorrectAnswers(0);
+        setCurrentExercise(fallbackFirst);
+        setAvailableTokens((fallbackFirst.wordBank || []).map(w => ({ id: crypto.randomUUID(), text: w })));
+        setSelectedWordIds([]);
+        return;
       } finally {
         setLessonLoading(false);
         setLoading(false);
@@ -4677,11 +4678,13 @@ function App() {
       difficulty: difficulty,
       userLanguage: activeLang
     });
-    const generatedMathList = Array.from({ length: 5 }, (_, idx) => {
-      const mEx = generateMathExercise(grade, topic, difficulty, activeLang);
-      return mEx && mEx.wordBank?.length ? mEx : (mathQueue[idx] || mEx);
-    });
-    const finalQueue = generatedMathList.length > 0 ? generatedMathList : mathQueue;
+    // For medium difficulty, mathQueue delivers structured linear equations, Pythagorean geometry, percentages & quadratics!
+    const finalQueue = (difficulty === 'medium')
+      ? mathQueue
+      : Array.from({ length: 5 }, (_, idx) => {
+          const mEx = generateMathExercise(grade, topic, difficulty, activeLang);
+          return mEx && mEx.wordBank?.length ? mEx : (mathQueue[idx] || mEx);
+        });
     setLessonSessionQueue(finalQueue);
     setLessonSessionIndex(0);
     setLessonSessionFinished(false);
@@ -7912,15 +7915,15 @@ const getTodayChallenge = () => {
   };
 
   const handleLessonDifficultySwitch = (lvl: 'easy' | 'medium' | 'hard', forceRestart: boolean = false) => {
-    const activeLvl = currentExercise?.difficultyLevel || user.difficultyLevel || 'hard';
-    if (!forceRestart && lvl === activeLvl) return;
     playSound('select');
     triggerHapticFeedback('light');
-    setUser(u => ({ ...u, difficultyLevel: lvl }));
+    const updatedUser = { ...user, difficultyLevel: lvl };
+    setUser(updatedUser);
     setMathDifficulty(lvl);
     try {
       localStorage.setItem('duo_difficulty_level_6601', lvl);
       localStorage.setItem('duo_math_difficulty_6601', lvl);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedUser));
     } catch {}
 
     const reward = getLessonCompletionReward(lvl);
@@ -12442,9 +12445,14 @@ const getTodayChallenge = () => {
                     type="button"
                     onClick={() => {
                       playSound('select');
-                      setUser(u => ({ ...u, difficultyLevel: 'easy' }));
+                      const updated = { ...user, difficultyLevel: 'easy' as const };
+                      setUser(updated);
                       setMathDifficulty('easy');
-                      try { localStorage.setItem('duo_math_difficulty_6601', 'easy'); } catch {}
+                      try {
+                        localStorage.setItem('duo_difficulty_level_6601', 'easy');
+                        localStorage.setItem('duo_math_difficulty_6601', 'easy');
+                        localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+                      } catch {}
                       setToast(user.language === 'ru' ? `🌱 Выбран ${lessonUi.easy} уровень (+20 XP)` : `🌱 ${lessonUi.easy} (+20 XP)`);
                     }}
                     className={`py-2.5 px-2 rounded-xl font-black text-[11px] uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-1 ${
@@ -12460,9 +12468,14 @@ const getTodayChallenge = () => {
                     type="button"
                     onClick={() => {
                       playSound('select');
-                      setUser(u => ({ ...u, difficultyLevel: 'medium' }));
+                      const updated = { ...user, difficultyLevel: 'medium' as const };
+                      setUser(updated);
                       setMathDifficulty('medium');
-                      try { localStorage.setItem('duo_math_difficulty_6601', 'medium'); } catch {}
+                      try {
+                        localStorage.setItem('duo_difficulty_level_6601', 'medium');
+                        localStorage.setItem('duo_math_difficulty_6601', 'medium');
+                        localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+                      } catch {}
                       setToast(user.language === 'ru' ? `⚡ Выбран ${lessonUi.medium} уровень (контекст и +28 XP)` : `⚡ ${lessonUi.medium} (+28 XP)`);
                     }}
                     className={`py-2.5 px-2 rounded-xl font-black text-[11px] uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-1 ${
@@ -12478,9 +12491,14 @@ const getTodayChallenge = () => {
                     type="button"
                     onClick={() => {
                       playSound('select');
-                      setUser(u => ({ ...u, difficultyLevel: 'hard' }));
+                      const updated = { ...user, difficultyLevel: 'hard' as const };
+                      setUser(updated);
                       setMathDifficulty('hard');
-                      try { localStorage.setItem('duo_math_difficulty_6601', 'hard'); } catch {}
+                      try {
+                        localStorage.setItem('duo_difficulty_level_6601', 'hard');
+                        localStorage.setItem('duo_math_difficulty_6601', 'hard');
+                        localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+                      } catch {}
                       setToast(user.language === 'ru' ? `🔥 Выбран ${lessonUi.hard} уровень (длинные задания и +35 XP)` : `🔥 ${lessonUi.hard} (+35 XP)`);
                     }}
                     className={`py-2.5 px-2 rounded-xl font-black text-[11px] uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-1 ${
@@ -13361,8 +13379,13 @@ const getTodayChallenge = () => {
                                           onClick={() => {
                                               playSound('click');
                                               setMathDifficulty(level);
-                                              localStorage.setItem('duo_math_difficulty_6601', level);
-                                              setUser(u => ({ ...u, difficultyLevel: level }));
+                                              const updated = { ...user, difficultyLevel: level };
+                                              setUser(updated);
+                                              try {
+                                                  localStorage.setItem('duo_difficulty_level_6601', level);
+                                                  localStorage.setItem('duo_math_difficulty_6601', level);
+                                                  localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+                                              } catch {}
                                               setToast(
                                                   user.language === 'ru'
                                                       ? `Сложность математики: ${meta.label}`
@@ -13529,9 +13552,14 @@ const getTodayChallenge = () => {
                     language={user.language}
                     difficultyLevel={user.difficultyLevel === 'easy' ? 'easy' : user.difficultyLevel === 'medium' ? 'medium' : 'hard'}
                     onChangeDifficulty={(level) => {
-                      setUser((u) => ({ ...u, difficultyLevel: level }));
+                      const updated = { ...user, difficultyLevel: level };
+                      setUser(updated);
                       setMathDifficulty(level);
-                      try { localStorage.setItem('duo_math_difficulty_6601', level); } catch {}
+                      try {
+                        localStorage.setItem('duo_difficulty_level_6601', level);
+                        localStorage.setItem('duo_math_difficulty_6601', level);
+                        localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+                      } catch {}
                     }}
                     onStartLesson={(topic) => { void startTraining('translation', topic); }}
                     playSound={playSound}
