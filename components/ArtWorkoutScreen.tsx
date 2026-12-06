@@ -1050,6 +1050,10 @@ export const ArtWorkoutScreen: React.FC<ArtWorkoutProps> = ({
     playSound('click');
     if (currentStepIndex < selectedLesson.steps.length - 1) {
       setCurrentStepIndex(prev => prev + 1);
+      setEvaluation(null);
+      setStrokes([]);
+      setRedoStack([]);
+      setShowCelebration(false);
     } else {
       playSound('lesson_complete');
       setShowCelebration(true);
@@ -1071,6 +1075,8 @@ export const ArtWorkoutScreen: React.FC<ArtWorkoutProps> = ({
       setCurrentLetterIndex(0);
     }
     setEvaluation(null);
+    setStrokes([]);
+    setRedoStack([]);
   };
 
   const handlePrevLetter = () => {
@@ -1081,6 +1087,8 @@ export const ArtWorkoutScreen: React.FC<ArtWorkoutProps> = ({
       setCurrentLetterIndex(activeLetterList.length - 1);
     }
     setEvaluation(null);
+    setStrokes([]);
+    setRedoStack([]);
   };
 
   const handleRandomLetter = () => {
@@ -1088,6 +1096,8 @@ export const ArtWorkoutScreen: React.FC<ArtWorkoutProps> = ({
     const rnd = Math.floor(Math.random() * activeLetterList.length);
     setCurrentLetterIndex(rnd);
     setEvaluation(null);
+    setStrokes([]);
+    setRedoStack([]);
   };
 
   // Add custom letter
@@ -1668,17 +1678,40 @@ export const ArtWorkoutScreen: React.FC<ArtWorkoutProps> = ({
                 </div>
 
                 {activeTab === 'lessons' ? (
-                  <button
-                    onClick={handleNextStep}
-                    className="px-4 py-2 rounded-xl bg-gradient-to-r from-duo-green to-emerald-500 border-b-4 border-duo-greenDark text-white font-black text-xs uppercase tracking-wider active:scale-95 shadow-md flex items-center space-x-1"
-                  >
-                    <span>Далее</span>
-                    <ArrowRightIcon className="w-4 h-4" />
-                  </button>
+                  currentStepIndex < selectedLesson.steps.length - 1 ? (
+                    <button
+                      onClick={handleNextStep}
+                      className="px-4 py-2 rounded-xl bg-gradient-to-r from-duo-green to-emerald-500 border-b-4 border-duo-greenDark text-white font-black text-xs uppercase tracking-wider active:scale-95 shadow-md flex items-center space-x-1 cursor-pointer"
+                    >
+                      <span>Далее</span>
+                      <ArrowRightIcon className="w-4 h-4" />
+                    </button>
+                  ) : evaluation.score === 100 && evaluation.message.includes('завершили') ? (
+                    <button
+                      onClick={() => {
+                        playSound('click');
+                        setCurrentStepIndex(0);
+                        setEvaluation(null);
+                        setStrokes([]);
+                        setRedoStack([]);
+                      }}
+                      className="px-4 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 border-b-4 border-purple-900 text-white font-black text-xs uppercase tracking-wider active:scale-95 shadow-md flex items-center space-x-1 cursor-pointer"
+                    >
+                      <span>Начать заново</span>
+                    </button>
+                  ) : (
+                    <button
+                      onClick={handleNextStep}
+                      className="px-4 py-2 rounded-xl bg-gradient-to-r from-duo-green to-emerald-500 border-b-4 border-duo-greenDark text-white font-black text-xs uppercase tracking-wider active:scale-95 shadow-md flex items-center space-x-1 cursor-pointer"
+                    >
+                      <span>Завершить</span>
+                      <ArrowRightIcon className="w-4 h-4" />
+                    </button>
+                  )
                 ) : activeTab === 'letters' ? (
                   <button
                     onClick={handleNextLetter}
-                    className="px-4 py-2 rounded-xl bg-gradient-to-r from-pink-600 to-rose-600 border-b-4 border-pink-900 text-white font-black text-xs uppercase tracking-wider active:scale-95 shadow-md flex items-center space-x-1"
+                    className="px-4 py-2 rounded-xl bg-gradient-to-r from-pink-600 to-rose-600 border-b-4 border-pink-900 text-white font-black text-xs uppercase tracking-wider active:scale-95 shadow-md flex items-center space-x-1 cursor-pointer"
                   >
                     <span>След. буква</span>
                     <ArrowRightIcon className="w-4 h-4" />
@@ -1807,15 +1840,26 @@ export const ArtWorkoutScreen: React.FC<ArtWorkoutProps> = ({
                 </button>
               </div>
 
-              {/* EVALUATE BUTTON */}
+              {/* SKIP & EVALUATE BUTTONS */}
               {(activeTab === 'lessons' || activeTab === 'letters') && (
-                <button
-                  onClick={evaluateAccuracy}
-                  className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 border-b-4 border-amber-700 text-white font-black text-xs uppercase tracking-wider active:scale-95 shadow-lg flex items-center space-x-1.5 ml-auto"
-                >
-                  <SparklesIcon className="w-4 h-4" />
-                  <span>Оценить</span>
-                </button>
+                <div className="flex items-center space-x-2 ml-auto">
+                  <button
+                    type="button"
+                    onClick={activeTab === 'lessons' ? handleNextStep : handleNextLetter}
+                    className="px-3 py-2 rounded-xl bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-300 hover:text-white font-black text-xs uppercase tracking-wider active:scale-95 flex items-center space-x-1 cursor-pointer"
+                    title="Пропустить этот шаг"
+                  >
+                    <span>⏭️</span>
+                    <span>Пропустить</span>
+                  </button>
+                  <button
+                    onClick={evaluateAccuracy}
+                    className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 border-b-4 border-amber-700 text-white font-black text-xs uppercase tracking-wider active:scale-95 shadow-lg flex items-center space-x-1.5 cursor-pointer"
+                  >
+                    <SparklesIcon className="w-4 h-4" />
+                    <span>Оценить</span>
+                  </button>
+                </div>
               )}
             </div>
           </div>

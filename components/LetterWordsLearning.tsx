@@ -43,7 +43,8 @@ export const LetterWordsLearning: React.FC<LetterWordsLearningProps> = ({
   const isKlingon = currentCourse.id === 'tlh';
   const isSlavonic = currentCourse.id === 'cu';
   const isSlavonicLocked = isSlavonic && isChurchSlavonicLocked();
-  const difficultyLevel: 'easy' | 'hard' = user.difficultyLevel === 'hard' ? 'hard' : 'easy';
+  const difficultyLevel: 'easy' | 'medium' | 'hard' =
+    user.difficultyLevel === 'easy' ? 'easy' : user.difficultyLevel === 'medium' ? 'medium' : 'hard';
   const words = useMemo(() => getCourseLetterWords(currentCourse.id), [currentCourse.id]);
   const [selectedWord, setSelectedWord] = useState<LetterWordItem | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -101,7 +102,7 @@ export const LetterWordsLearning: React.FC<LetterWordsLearningProps> = ({
     speakText(text, currentCourse.id, isSlow, user.preferredVoice, user.voiceProvider);
   };
 
-  const handleSwitchDifficulty = (level: 'easy' | 'hard') => {
+  const handleSwitchDifficulty = (level: 'easy' | 'medium' | 'hard') => {
     if (!requireOnline()) return;
     playSound('select');
     const updatedUser: UserProgress = { ...user, difficultyLevel: level };
@@ -141,7 +142,7 @@ export const LetterWordsLearning: React.FC<LetterWordsLearningProps> = ({
     const currentStr = assembledLetters.map(t => t.letter).join('').toLowerCase();
     const targetStr = activeQuizExercise.targetWord.word.toLowerCase();
 
-    const xpReward = difficultyLevel === 'hard' ? 40 : 25;
+    const xpReward = difficultyLevel === 'hard' ? 40 : difficultyLevel === 'medium' ? 32 : 25;
     if (currentStr === targetStr) {
       playSound('correct');
       triggerHapticFeedback('correct');
@@ -159,7 +160,7 @@ export const LetterWordsLearning: React.FC<LetterWordsLearningProps> = ({
   const handleCheckOption = (opt: { id: string; text: string; isCorrect: boolean }) => {
     if (!requireOnline()) return;
     setSelectedOptionId(opt.id);
-    const xpReward = difficultyLevel === 'hard' ? 35 : 20;
+    const xpReward = difficultyLevel === 'hard' ? 35 : difficultyLevel === 'medium' ? 28 : 20;
     if (opt.isCorrect) {
       playSound('correct');
       triggerHapticFeedback('correct');
@@ -213,6 +214,15 @@ export const LetterWordsLearning: React.FC<LetterWordsLearningProps> = ({
             </button>
             <button
               type="button"
+              onClick={() => handleSwitchDifficulty('medium')}
+              className={`px-3 py-1.5 rounded-xl text-[11px] font-black uppercase tracking-wider transition-all cursor-pointer ${
+                difficultyLevel === 'medium' ? 'bg-amber-500 text-slate-950 shadow' : 'text-gray-300 hover:text-white'
+              }`}
+            >
+              ⚡ {isRu ? 'Средний' : 'Medium'}
+            </button>
+            <button
+              type="button"
               onClick={() => handleSwitchDifficulty('hard')}
               className={`px-3 py-1.5 rounded-xl text-[11px] font-black uppercase tracking-wider transition-all cursor-pointer ${
                 difficultyLevel === 'hard' ? 'bg-gradient-to-r from-red-600 to-amber-500 text-white shadow' : 'text-gray-300 hover:text-white'
@@ -235,7 +245,9 @@ export const LetterWordsLearning: React.FC<LetterWordsLearningProps> = ({
             <span>
               {isSlavonicLocked
                 ? (isRu ? '🔒 Доступно 5 декабря 2026 год' : '🔒 Unlocks Dec 5, 2026')
-                : (isRu ? `Тренировка слов (+${difficultyLevel === 'hard' ? 40 : 25} XP)` : `Practice Words (+${difficultyLevel === 'hard' ? 40 : 25} XP)`)}
+                : (isRu
+                    ? `Тренировка слов (+${difficultyLevel === 'hard' ? 40 : difficultyLevel === 'medium' ? 32 : 25} XP)`
+                    : `Practice Words (+${difficultyLevel === 'hard' ? 40 : difficultyLevel === 'medium' ? 32 : 25} XP)`)}
             </span>
           </button>
         </div>
@@ -625,6 +637,19 @@ export const LetterWordsLearning: React.FC<LetterWordsLearningProps> = ({
               </div>
             )}
 
+            {quizFeedback === 'idle' && (
+              <div className="flex items-center justify-end pt-1">
+                <button
+                  type="button"
+                  onClick={() => startWordQuiz()}
+                  className="px-4 py-2 bg-gray-800 hover:bg-gray-700 text-gray-300 hover:text-white font-black text-xs uppercase tracking-wider rounded-xl border border-gray-700 cursor-pointer active:scale-95 flex items-center gap-1.5"
+                >
+                  <span>⏭️</span>
+                  <span>{isRu ? 'Пропустить' : 'Skip'}</span>
+                </button>
+              </div>
+            )}
+
             {/* Feedback & Next */}
             {quizFeedback !== 'idle' && (
               <div className={`p-4 rounded-2xl flex items-center justify-between animate-in slide-in-from-bottom-2 ${
@@ -637,7 +662,12 @@ export const LetterWordsLearning: React.FC<LetterWordsLearningProps> = ({
                   <div>
                     <span className="font-black text-sm block">
                       {quizFeedback === 'correct'
-                        ? (isRu ? 'Правильно! +25 XP' : 'Correct! +25 XP')
+                        ? (() => {
+                            const earned = activeQuizExercise.type === 'assemble_word'
+                              ? (difficultyLevel === 'hard' ? 40 : difficultyLevel === 'medium' ? 32 : 25)
+                              : (difficultyLevel === 'hard' ? 35 : difficultyLevel === 'medium' ? 28 : 20);
+                            return isRu ? `Правильно! +${earned} XP` : `Correct! +${earned} XP`;
+                          })()
                         : (isRu ? `Неверно. Правильное слово: ${activeQuizExercise.targetWord.word}` : `Incorrect. Word: ${activeQuizExercise.targetWord.word}`)}
                     </span>
                     <span className="text-xs opacity-90">

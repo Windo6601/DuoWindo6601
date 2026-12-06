@@ -33,7 +33,7 @@ import {
   playKlingonSpeech,
   setKlingonSpeechMode,
 } from './services/klingonSpeechService';
-import { playSound } from './services/audioService';
+import { playSound, triggerHapticFeedback, getLastSoundTimestamp } from './services/audioService';
 import { createStripeCheckout, createStripeGemsCheckout, cancelStripeSubscription, openStripePortal, checkStripeSession, navigateToStripeUrl } from './services/stripeService';
 import { 
   HomeIcon, DumbbellIcon, ShieldIcon, ChestIcon, UserIcon, SearchIcon,
@@ -110,7 +110,7 @@ import { ChessSettingsModal } from './components/ChessSettingsModal';
 import { ChessPieceTheme } from './components/ChessPieceIcon';
 import { ChessAnalysisScreen } from './components/ChessAnalysisScreen';
 import { ChessAutoTranslatorModal } from './components/ChessAutoTranslatorModal';
-import { triggerHapticFeedback } from './services/audioService';
+
 import { LettersScreen } from './components/LettersScreen';
 import { CIS_ALPHABET_DATA, AlphabetItem, AlphabetCategory as CISAlphabetCategory } from './services/alphabetData';
 import { LanguageLockModal } from './components/LanguageLockModal';
@@ -4589,36 +4589,71 @@ function App() {
           : topic === 'geometry'
           ? 'Геометрия'
           : 'Математический анализ';
+      const hardMathFallbackQueue = buildCourseLessonQueue({
+        course: currentCourse,
+        exerciseType: 'translation',
+        difficulty: 'hard',
+        userLanguage: user.language
+      });
+      setLessonSessionQueue(hardMathFallbackQueue);
+      setLessonSessionIndex(0);
+      setLessonSessionFinished(false);
+      setLessonCorrectAnswers(0);
       setCurrentExercise(null);
       setLessonLoading(true);
       setLoading(true);
-      setScreen(AppScreen.LESSON);
       setFeedback({ status: 'idle', message: '' });
       setExplanation('');
       setShowExplanationModal(false);
       setSelectedWordIds([]);
+      setScreen(AppScreen.LESSON);
       try {
-        const aiMathEx = await generateExercise(
-          'Математика',
-          'math',
-          false,
-          'translation',
-          user.subscription === 'max',
-          `${grade} класс, ${topicLabel}: длинная многошаговая олимпиадная задача в 3-4 строки`,
-          user.language,
-          'hard'
+        const fastTimeout = new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error('AI_FAST_FALLBACK_TIMEOUT')), 6500)
         );
-        const tokens = (aiMathEx.wordBank || [])
+        const aiMathEx = await Promise.race([
+          generateExercise(
+            'Математика',
+            'math',
+            false,
+            'translation',
+            user.subscription === 'max',
+            `${grade} класс, ${topicLabel}: длинная многошаговая олимпиадная задача в 3-4 строки`,
+            user.language,
+            'hard'
+          ),
+          fastTimeout
+        ]);
+        const generatedHardFollowups = [
+          generateMathExercise(grade, topic, 'hard'),
+          generateMathExercise(grade, topic, 'hard'),
+          generateMathExercise(grade, topic, 'hard'),
+          generateMathExercise(grade, topic, 'hard'),
+        ];
+        const hardPrimary: Exercise = { ...aiMathEx, difficultyLevel: 'hard' };
+        const hardSessionQueue: Exercise[] = [
+          hardPrimary,
+          ...generatedHardFollowups.map((item, idx) =>
+            item && item.wordBank?.length ? item : (hardMathFallbackQueue[idx + 1] || item)
+          )
+        ];
+        setLessonSessionQueue(hardSessionQueue);
+        setLessonSessionIndex(0);
+        setLessonSessionFinished(false);
+        setLessonCorrectAnswers(0);
+        const tokens = (hardPrimary.wordBank || [])
           .map(w => String(w ?? '').trim())
           .filter(Boolean)
           .map(w => ({ id: crypto.randomUUID(), text: w }));
         setAvailableTokens(tokens);
         setSelectedWordIds([]);
-        setCurrentExercise({ ...aiMathEx, difficultyLevel: 'hard' });
+        setCurrentExercise(hardPrimary);
         return;
       } catch (e: any) {
-        if (isNetworkDisconnectError(e) || !isAppOnlineNow()) {
+        if (!isAppOnlineNow() || isNetworkDisconnectError(e)) {
+          playSound('error');
           notifyNetworkOffline();
+          setLessonSessionFinished(false);
           setScreen(AppScreen.PATH);
           setToast(
             user.language === 'ru'
@@ -4627,7 +4662,7 @@ function App() {
           );
           return;
         }
-        // If AI returned unparseable output while genuinely online, use structured 3-line hard math generator
+        // Fallback to structured 5-question hard math generator cleanly
       } finally {
         setLessonLoading(false);
         setLoading(false);
@@ -4640,23 +4675,26 @@ function App() {
       difficulty: difficulty,
       userLanguage: user.language
     });
-    setLessonSessionQueue(mathQueue);
+    const generatedMathList = Array.from({ length: 5 }, (_, idx) => {
+      const mEx = generateMathExercise(grade, topic, difficulty);
+      return mEx && mEx.wordBank?.length ? mEx : (mathQueue[idx] || mEx);
+    });
+    const finalQueue = generatedMathList.length > 0 ? generatedMathList : mathQueue;
+    setLessonSessionQueue(finalQueue);
     setLessonSessionIndex(0);
     setLessonSessionFinished(false);
     setLessonCorrectAnswers(0);
 
-    const ex = generateMathExercise(grade, topic, difficulty);
-    const finalQueue = [ex, ...mathQueue.slice(1)];
-    setLessonSessionQueue(finalQueue);
+    const ex = finalQueue[0];
     setCurrentExercise(ex);
     setAvailableTokens((ex.wordBank || []).map(w => ({ id: crypto.randomUUID(), text: w })));
     setSelectedWordIds([]);
     setFeedback({ status: 'idle', message: '' });
     setExplanation('');
     setShowExplanationModal(false);
-    setScreen(AppScreen.LESSON);
     setLessonLoading(false);
     setLoading(false);
+    setScreen(AppScreen.LESSON);
   };
 const DAILY_CHALLENGES: Array<{
   type: Exercise['type'];
@@ -4683,6 +4721,48 @@ const getTodayChallenge = () => {
 };
 
   const [toast, setToast] = useState<string | null>(null);
+  const prevScreenForSoundRef = useRef<AppScreen>(screen);
+  const lastErrorToastRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (prevScreenForSoundRef.current !== screen) {
+      prevScreenForSoundRef.current = screen;
+      playSound('screen_transition');
+    }
+  }, [screen]);
+
+  useEffect(() => {
+    if (!toast) {
+      lastErrorToastRef.current = null;
+      return;
+    }
+    if (toast === lastErrorToastRef.current) return;
+    const lower = toast.toLowerCase();
+    const isErrorOrWarning =
+      toast.includes('⚠️') ||
+      toast.includes('❌') ||
+      toast.includes('🚫') ||
+      toast.includes('🔒') ||
+      toast.includes('📡') ||
+      lower.includes('ошибк') ||
+      lower.includes('error') ||
+      lower.includes('не удалось') ||
+      lower.includes('недоступ') ||
+      lower.includes('failed') ||
+      lower.includes('denied') ||
+      lower.includes('пуст') ||
+      lower.includes('превышать') ||
+      lower.includes('заполните') ||
+      lower.includes('введите') ||
+      lower.includes('offline') ||
+      lower.includes('нет подключения') ||
+      lower.includes('не найден');
+    if (isErrorOrWarning) {
+      lastErrorToastRef.current = toast;
+      playSound('error');
+    }
+  }, [toast]);
+
   const [alphabetTab, setAlphabetTab] = useState<number>(0);
   
   const [user, setUser] = useState<UserProgress>(() => {
@@ -5343,6 +5423,7 @@ const getTodayChallenge = () => {
       await signInWithPopup(auth, googleProvider);
     } catch (err: any) {
       console.error("Error signing in with Google:", err);
+      playSound('error');
       const errMsg = err?.code || err?.message || String(err);
       if (
         errMsg.includes('auth/cancelled-popup-request') || 
@@ -5368,6 +5449,7 @@ const getTodayChallenge = () => {
       setToast("Вы вышли из аккаунта");
     } catch (err) {
       console.error("Error signing out:", err);
+      playSound('error');
     } finally {
       setLoading(false);
     }
@@ -5958,6 +6040,7 @@ const getTodayChallenge = () => {
     const file = e.target.files?.[0];
     if (!file) return;
     if (file.size > 5 * 1024 * 1024) {
+      playSound('error');
       setToast("Размер файла не должен превышать 5 МБ");
       return;
     }
@@ -5973,6 +6056,7 @@ const getTodayChallenge = () => {
 
   const handleSaveProfile = async () => {
     if (!editName.trim()) {
+      playSound('error');
       setToast("Имя не может быть пустым");
       return;
     }
@@ -6816,6 +6900,7 @@ const getTodayChallenge = () => {
   const handleVideoCallSend = async (text: string) => {
       if (!text.trim() || loading) return;
       if (!isAppOnlineNow()) {
+          playSound('error');
           notifyNetworkOffline();
           setToast(
               user.language === 'ru'
@@ -6864,6 +6949,7 @@ const getTodayChallenge = () => {
           }
       } catch (e: any) {
           console.error(e);
+          playSound('error');
           const isOfflineErr = !isAppOnlineNow() || isNetworkDisconnectError(e) || String(e?.message || '').includes('Нет подключения к интернету');
           if (isOfflineErr) notifyNetworkOffline();
           setToast(
@@ -7143,6 +7229,15 @@ const getTodayChallenge = () => {
     setChessMode('pvp');
     setIsChessInviteModalOpen(false);
     initChessGame(opp);
+    setLessonSessionQueue([]);
+    setLessonSessionIndex(0);
+    setLessonSessionFinished(false);
+    setLessonCorrectAnswers(0);
+    setLessonLoading(false);
+    setLoading(false);
+    setFeedback({ status: 'idle', message: '' });
+    setExplanation('');
+    setShowExplanationModal(false);
     setCurrentExercise({
       id: crypto.randomUUID(),
       type: 'chess',
@@ -7431,6 +7526,7 @@ const getTodayChallenge = () => {
   const handleExplainMistake = async () => {
     playSound('click');
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      playSound('error');
       notifyNetworkOffline();
       setToast(
         user.language === 'ru'
@@ -7441,6 +7537,7 @@ const getTodayChallenge = () => {
     }
 
     if (user.subscription !== 'max') {
+      playSound('error');
       if (isIncognitoUser) {
         setToast(
           user.language === 'ru'
@@ -7477,6 +7574,7 @@ const getTodayChallenge = () => {
       const explanationText = await getMistakeExplanation(original, userAnswer, correctAnswer, userLang, isCorrect, currentExercise.type, false);
       setExplanation(explanationText);
     } catch (e: any) {
+      playSound('error');
       const isOfflineErr = (typeof navigator !== 'undefined' && !navigator.onLine) || isNetworkDisconnectError(e) || String(e?.message || '').includes('Нет подключения к интернету');
       if (isOfflineErr) {
         notifyNetworkOffline();
@@ -7572,6 +7670,15 @@ const getTodayChallenge = () => {
 
     if (currentCourse.id === 'chess' && (type === 'chess' || (type === 'translation' && !forceAiExercise))) {
       initChessGame();
+      setLessonSessionQueue([]);
+      setLessonSessionIndex(0);
+      setLessonSessionFinished(false);
+      setLessonCorrectAnswers(0);
+      setLessonLoading(false);
+      setLoading(false);
+      setFeedback({ status: 'idle', message: '' });
+      setExplanation('');
+      setShowExplanationModal(false);
       setCurrentExercise({
         id: crypto.randomUUID(),
         type: 'chess',
@@ -7599,25 +7706,11 @@ const getTodayChallenge = () => {
       return;
     }
 
-    // Authentic Duolingo lesson loading screen transition
-    setCurrentExercise(null);
-    setLessonLoading(true);
-    setLoading(true);
-    setScreen(AppScreen.LESSON);
-    setFeedback({ status: 'idle', message: '' });
-    setExplanation('');
-    setShowExplanationModal(false);
-    setSelectedWordIds([]);
-    setPaths([]);
-    setIshiharaInput("");
-    setReadingInput("");
-
     const speechLangId = (NON_LANGUAGE_IDS.includes(currentCourse.id) || isBetaNonLanguageCourse(currentCourse.id)) ? (user.language || 'ru') : currentCourse.id;
     const toWordTokens = (bank: any) => wordsToTokens(bank);
-
     const activeDifficulty: 'easy' | 'medium' | 'hard' = effectiveDiff;
-    
-    // Build initial robust 5-question lesson queue for current course & difficulty
+
+    // Build initial robust 5-question lesson queue for current course & difficulty BEFORE opening LESSON
     const initialQueue = buildCourseLessonQueue({
       course: currentCourse,
       exerciseType: type,
@@ -7630,6 +7723,25 @@ const getTodayChallenge = () => {
     setLessonSessionIndex(0);
     setLessonSessionFinished(false);
     setLessonCorrectAnswers(0);
+    setFeedback({ status: 'idle', message: '' });
+    setExplanation('');
+    setShowExplanationModal(false);
+    setSelectedWordIds([]);
+    setPaths([]);
+    setIshiharaInput("");
+    setReadingInput("");
+    setCurrentExercise(null);
+    setLessonLoading(true);
+    setLoading(true);
+    setScreen(AppScreen.LESSON);
+
+    const withFastFallbackTimeout = <T,>(promise: Promise<T>, ms: number = 6500): Promise<T> =>
+      Promise.race([
+        promise,
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error('AI_FAST_FALLBACK_TIMEOUT')), ms)
+        )
+      ]);
 
     try {
       if (type === 'roleplay') {
@@ -7644,20 +7756,20 @@ const getTodayChallenge = () => {
           return;
         }
         setRoleplayInput("");
-        const ex = await startRoleplay(currentCourse.localName, currentCourse.id, user.language, activeDifficulty);
+        const ex = await withFastFallbackTimeout(startRoleplay(currentCourse.localName, currentCourse.id, user.language, activeDifficulty), 9000);
         const updatedQueue = [ex, ...initialQueue.slice(1)];
         setLessonSessionQueue(updatedQueue);
         setCurrentExercise(ex);
         setRoleplayTypingNonce(n => n + 1);
         if (ex.roleplayData?.messages[0]) speakText(ex.roleplayData.messages[0].text, speechLangId, false, user.preferredVoice, user.voiceProvider);
       } else if (type === 'illusion') {
-        const ex = await generateIllusion(currentCourse.localName, currentCourse.id);
+        const ex = await withFastFallbackTimeout(generateIllusion(currentCourse.localName, currentCourse.id));
         const updatedQueue = [ex, ...initialQueue.slice(1)];
         setLessonSessionQueue(updatedQueue);
         setCurrentExercise(ex);
         if (ex.illusionData) speakText(ex.illusionData.soundText, speechLangId, false, user.preferredVoice, user.voiceProvider);
       } else if (type === 'drawing') {
-        const ex = await generateDrawing(currentCourse.localName, currentCourse.id, cleanedTopicOverride, user.language, activeDifficulty);
+        const ex = await withFastFallbackTimeout(generateDrawing(currentCourse.localName, currentCourse.id, cleanedTopicOverride, user.language, activeDifficulty));
         const updatedQueue = [ex, ...initialQueue.slice(1)];
         setLessonSessionQueue(updatedQueue);
         setCurrentExercise(ex);
@@ -7665,13 +7777,13 @@ const getTodayChallenge = () => {
         setShowTrace(true);
         if (ex.drawingData) speakText(ex.drawingData.character, speechLangId, false, user.preferredVoice, user.voiceProvider);
       } else if (type === 'ishihara') {
-        const ex = await generateIshihara(currentCourse.id);
+        const ex = await withFastFallbackTimeout(generateIshihara(currentCourse.id));
         const updatedQueue = [ex, ...initialQueue.slice(1)];
         setLessonSessionQueue(updatedQueue);
         setCurrentExercise(ex);
         setIshiharaInput("");
       } else if (type === 'reading') {
-        const ex = await generateReading(currentCourse.localName, currentCourse.id, user.language, activeDifficulty);
+        const ex = await withFastFallbackTimeout(generateReading(currentCourse.localName, currentCourse.id, user.language, activeDifficulty));
         const updatedQueue = [ex, ...initialQueue.slice(1)];
         setLessonSessionQueue(updatedQueue);
         setCurrentExercise(ex);
@@ -7681,7 +7793,7 @@ const getTodayChallenge = () => {
           setSelectedWordIds([]);
         }
       } else {
-        const ex = await generateExercise(currentCourse.localName, currentCourse.id, isLanguageCourse, type, user.subscription === 'max', cleanedTopicOverride, user.language, activeDifficulty);
+        const ex = await withFastFallbackTimeout(generateExercise(currentCourse.localName, currentCourse.id, isLanguageCourse, type, user.subscription === 'max', cleanedTopicOverride, user.language, activeDifficulty));
         const updatedQueue = [ex, ...initialQueue.slice(1)];
         setLessonSessionQueue(updatedQueue);
         setAvailableTokens(toWordTokens(ex.wordBank));
@@ -7691,11 +7803,18 @@ const getTodayChallenge = () => {
         if (type === 'listening' && ex.originalSentence) speakText(ex.originalSentence, speechLangId, false, user.preferredVoice, user.voiceProvider);
       }
     } catch (e: any) {
-      console.warn("API exercise generation failed, seamlessly falling back to curated curriculum:", e);
-      // Seamlessly fall back to pre-built queue instead of aborting back to PATH in 1 second!
+      console.warn("API exercise generation failed or timed out, seamlessly falling back to curated curriculum:", e);
+      // Seamlessly fall back to pre-built 5-step queue instead of aborting back to PATH or finishing in 1 second
       const fallbackEx = initialQueue[0];
+      setLessonSessionQueue(initialQueue);
+      setLessonSessionIndex(0);
+      setLessonSessionFinished(false);
       setCurrentExercise(fallbackEx);
       setAvailableTokens(toWordTokens(fallbackEx.wordBank));
+      if (fallbackEx.type === 'drawing') setShowTrace(true);
+      if (fallbackEx.type === 'listening' && fallbackEx.originalSentence) {
+        speakText(fallbackEx.originalSentence, speechLangId, false, user.preferredVoice, user.voiceProvider);
+      }
       setToast(
         user.language === 'ru'
           ? `⚡ Урок готов (${activeDifficulty === 'hard' ? 'Сложный • +35 XP' : activeDifficulty === 'medium' ? 'Средний • +28 XP' : 'Лёгкий • +20 XP'})`
@@ -7723,27 +7842,45 @@ const getTodayChallenge = () => {
     }
   };
 
-  const handleRoleplaySend = async (text: string) => { if (!currentExercise || !currentExercise.roleplayData || !text.trim()) return; if (!isAppOnlineNow()) { notifyNetworkOffline(); setToast(user.language === 'ru' ? `📡 ${OFFLINE_INTERNET_REQUIRED_MESSAGE}` : '📡 No internet connection. DuoWindo6601 requires internet.'); return; } const rpCheck = censorText(text, { source: 'roleplay', lang: user.language || 'ru', userName: user.name || user.username, recordAudit: true }); if (rpCheck.blocked) { playSound('wrong'); setToast(rpCheck.warningMessage); return; } if (rpCheck.isFlagged) setToast(rpCheck.warningMessage); const newMessage: RoleplayMessage = { role: 'user', text: rpCheck.cleanText }; const updatedMessages = [...currentExercise.roleplayData.messages, newMessage]; setCurrentExercise({ ...currentExercise, roleplayData: { ...currentExercise.roleplayData, messages: updatedMessages, userTurn: false } }); setRoleplayInput(""); setTimeout(() => chatBottomRef.current?.scrollIntoView({ behavior: 'smooth' }), 100); setLoading(true); const speechLangId = (NON_LANGUAGE_IDS.includes(currentCourse.id) || isBetaNonLanguageCourse(currentCourse.id)) ? (user.language || 'ru') : currentCourse.id; const activeDifficulty: 'easy' | 'medium' | 'hard' = user.difficultyLevel === 'easy' ? 'easy' : user.difficultyLevel === 'medium' ? 'medium' : 'hard'; try { const reply = await replyToRoleplay(updatedMessages, rpCheck.cleanText, currentCourse.localName, user.subscription === 'max', user.language, currentCourse.id, activeDifficulty); if (reply.isFallback && !isCustomApiKeySkipped() && user.subscription !== 'super' && user.subscription !== 'max') setShowLimitModal(true); setCurrentExercise(prev => { if (!prev || !prev.roleplayData) return prev; return { ...prev, roleplayData: { ...prev.roleplayData, messages: [...updatedMessages, reply], userTurn: true } } }); setRoleplayTypingNonce(n => n + 1); setTimeout(() => chatBottomRef.current?.scrollIntoView({ behavior: 'smooth' }), 100); speakText(reply.text, speechLangId, false, user.preferredVoice, user.voiceProvider); setUser(u => ({ ...u, xp: u.xp + 10 })); checkAndAwardDailyChallenge('roleplay'); awardLessonStreak(); } catch (e: any) { console.error(e); const isOfflineErr = !isAppOnlineNow() || isNetworkDisconnectError(e) || String(e?.message || '').includes('Нет подключения к интернету'); if (isOfflineErr) notifyNetworkOffline(); setCurrentExercise(prev => { if (!prev || !prev.roleplayData) return prev; return { ...prev, roleplayData: { ...prev.roleplayData, userTurn: true } }; }); setToast(isOfflineErr ? (user.language === 'ru' ? `📡 ${OFFLINE_INTERNET_REQUIRED_MESSAGE}` : '📡 Network error. Check your internet connection.') : (user.language === 'ru' ? '⚠️ Ошибка ответа AI. Попробуйте ещё раз.' : '⚠️ AI reply error. Please try again.')); } finally { setLoading(false); } };
+  const handleRoleplaySend = async (text: string) => { if (!currentExercise || !currentExercise.roleplayData || !text.trim()) return; if (!isAppOnlineNow()) { playSound('error'); notifyNetworkOffline(); setToast(user.language === 'ru' ? `📡 ${OFFLINE_INTERNET_REQUIRED_MESSAGE}` : '📡 No internet connection. DuoWindo6601 requires internet.'); return; } const rpCheck = censorText(text, { source: 'roleplay', lang: user.language || 'ru', userName: user.name || user.username, recordAudit: true }); if (rpCheck.blocked) { playSound('wrong'); setToast(rpCheck.warningMessage); return; } if (rpCheck.isFlagged) setToast(rpCheck.warningMessage); const newMessage: RoleplayMessage = { role: 'user', text: rpCheck.cleanText }; const updatedMessages = [...currentExercise.roleplayData.messages, newMessage]; setCurrentExercise({ ...currentExercise, roleplayData: { ...currentExercise.roleplayData, messages: updatedMessages, userTurn: false } }); setRoleplayInput(""); setTimeout(() => chatBottomRef.current?.scrollIntoView({ behavior: 'smooth' }), 100); setLoading(true); const speechLangId = (NON_LANGUAGE_IDS.includes(currentCourse.id) || isBetaNonLanguageCourse(currentCourse.id)) ? (user.language || 'ru') : currentCourse.id; const activeDifficulty: 'easy' | 'medium' | 'hard' = user.difficultyLevel === 'easy' ? 'easy' : user.difficultyLevel === 'medium' ? 'medium' : 'hard'; try { const reply = await replyToRoleplay(updatedMessages, rpCheck.cleanText, currentCourse.localName, user.subscription === 'max', user.language, currentCourse.id, activeDifficulty); if (reply.isFallback && !isCustomApiKeySkipped() && user.subscription !== 'super' && user.subscription !== 'max') setShowLimitModal(true); setCurrentExercise(prev => { if (!prev || !prev.roleplayData) return prev; return { ...prev, roleplayData: { ...prev.roleplayData, messages: [...updatedMessages, reply], userTurn: true } } }); setRoleplayTypingNonce(n => n + 1); setTimeout(() => chatBottomRef.current?.scrollIntoView({ behavior: 'smooth' }), 100); speakText(reply.text, speechLangId, false, user.preferredVoice, user.voiceProvider); setUser(u => ({ ...u, xp: u.xp + 10 })); checkAndAwardDailyChallenge('roleplay'); awardLessonStreak(); } catch (e: any) { console.error(e); playSound('error'); const isOfflineErr = !isAppOnlineNow() || isNetworkDisconnectError(e) || String(e?.message || '').includes('Нет подключения к интернету'); if (isOfflineErr) notifyNetworkOffline(); setCurrentExercise(prev => { if (!prev || !prev.roleplayData) return prev; return { ...prev, roleplayData: { ...prev.roleplayData, userTurn: true } }; }); setToast(isOfflineErr ? (user.language === 'ru' ? `📡 ${OFFLINE_INTERNET_REQUIRED_MESSAGE}` : '📡 Network error. Check your internet connection.') : (user.language === 'ru' ? '⚠️ Ошибка ответа AI. Попробуйте ещё раз.' : '⚠️ AI reply error. Please try again.')); } finally { setLoading(false); } };
   const checkIllusionAnswer = async (selectedOption: 'A' | 'B') => { if (!currentExercise || !currentExercise.illusionData) return; if (!isAppOnlineNow()) { playSound('wrong'); notifyNetworkOffline(); setToast(user.language === 'ru' ? `📡 ${OFFLINE_INTERNET_REQUIRED_MESSAGE}` : '📡 No internet connection. DuoWindo6601 requires internet.'); return; } setLoading(true); try { const isCorrect = currentExercise.illusionData.correctOption === selectedOption; const effDiff = currentExercise?.difficultyLevel || user.difficultyLevel || 'hard'; const xpEarn = effDiff === 'hard' ? 35 : effDiff === 'medium' ? 28 : 20; if (isCorrect) { playSound('correct'); setFeedback({ status: 'correct', message: currentExercise.illusionData.explanation }); setUser(u => ({ ...u, xp: u.xp + xpEarn })); checkAndAwardDailyChallenge('illusion'); awardLessonStreak(); } else { playSound('wrong'); const correctText = currentExercise.illusionData.correctOption === 'A' ? currentExercise.illusionData.optionA : currentExercise.illusionData.optionB; setFeedback({ status: 'wrong', message: `${t('correctAnswer')} ${correctText}. ${currentExercise.illusionData.explanation}` }); if (user.subscription === 'free') setUser(u => ({ ...u, energy: Math.max(0, u.energy - 1) })); } } finally { setLoading(false); } };
-  const checkDrawingAnswer = async () => { if (!currentExercise || !currentExercise.drawingData || !canvasRef.current) return; if (!isAppOnlineNow()) { playSound('wrong'); notifyNetworkOffline(); setToast(user.language === 'ru' ? `📡 ${OFFLINE_INTERNET_REQUIRED_MESSAGE}` : '📡 No internet connection. DuoWindo6601 requires internet.'); return; } playSound('click'); setLoading(true); try { const imageBase64 = canvasRef.current.toDataURL('image/png').split(',')[1]; const result = await checkDrawing(imageBase64, currentExercise.drawingData.character, user.language); const effDiff = currentExercise?.difficultyLevel || user.difficultyLevel || 'hard'; const xpEarn = effDiff === 'hard' ? 35 : effDiff === 'medium' ? 28 : 20; if (result.isFallback && !isCustomApiKeySkipped() && user.subscription !== 'super' && user.subscription !== 'max') setShowLimitModal(true); if (result.isCorrect) { playSound('correct'); setFeedback({ status: 'correct', message: result.feedback }); setUser(u => ({ ...u, xp: u.xp + xpEarn })); checkAndAwardDailyChallenge('drawing'); awardLessonStreak(); } else { playSound('wrong'); setFeedback({ status: 'wrong', message: result.feedback }); if (user.subscription === 'free') setUser(u => ({ ...u, energy: Math.max(0, u.energy - 1) })); } } catch (e: any) { console.error(e); const isOfflineErr = !isAppOnlineNow() || isNetworkDisconnectError(e) || String(e?.message || '').includes('Нет подключения к интернету'); if (isOfflineErr) { notifyNetworkOffline(); setToast(OFFLINE_INTERNET_REQUIRED_MESSAGE); } else { setToast(user.language === 'ru' ? 'Ошибка проверки рисунка' : 'Drawing check error'); } } finally { setLoading(false); } };
-  const checkAnswer = async (spokenText?: string) => { if (!currentExercise) return; if (!isAppOnlineNow()) { playSound('wrong'); notifyNetworkOffline(); setToast(user.language === 'ru' ? `📡 ${OFFLINE_INTERNET_REQUIRED_MESSAGE}` : '📡 No internet connection. DuoWindo6601 requires internet.'); return; } const effectiveDifficulty = currentExercise?.difficultyLevel || user.difficultyLevel || 'hard'; const isHardMode = effectiveDifficulty === 'hard'; const isMediumMode = effectiveDifficulty === 'medium'; const xpGain = isHardMode ? 35 : isMediumMode ? 28 : 20; const gemGain = isHardMode ? 10 : isMediumMode ? 7 : 5; if (isRecording) { setIsRecording(false); if (recognitionRef.current) recognitionRef.current.stop(); if (timerRef.current) clearTimeout(timerRef.current); } if (!spokenText && currentExercise.type !== 'ishihara') playSound('click'); if (currentExercise.type === 'ishihara') { const correct = currentExercise.targetTranslation; const userAnswer = ishiharaInput.trim(); if (userAnswer === correct) { playSound('correct'); setFeedback({ status: 'correct', message: "Correct! You have good color vision for this plate." }); setUser(u => ({ ...u, xp: u.xp + (isHardMode ? 30 : 15) })); checkAndAwardDailyChallenge('ishihara'); awardLessonStreak(); } else { playSound('wrong'); setFeedback({ status: 'wrong', message: `Incorrect. The number was ${correct}.` }); if (user.subscription === 'free') setUser(u => ({ ...u, energy: Math.max(0, u.energy - 1) })); } return; } if (currentExercise.type === 'reading') { setLoading(true); try { if (currentExercise.readingData?.mode === 'write') { const ans = readingInput; if (!ans.trim()) { setToast(user.language === 'ru' ? 'Введите текст ответа!' : 'Please write an answer!'); return; } const res = await checkAnswerWithAI(currentCourse.localName, ans, currentExercise.readingData.prompt || "Write something relevant", user.subscription === 'max'); if (res.isFallback && !isCustomApiKeySkipped() && user.subscription !== 'super' && user.subscription !== 'max') setShowLimitModal(true); if (res.isCorrect) { playSound('correct'); setFeedback({ status: 'correct', message: res.feedback }); setUser(u => ({ ...u, xp: u.xp + xpGain, gems: u.gems + gemGain })); checkAndAwardDailyChallenge('reading'); awardLessonStreak(); } else { playSound('wrong'); setFeedback({ status: 'wrong', message: res.feedback }); if (user.subscription === 'free') setUser(u => ({ ...u, energy: Math.max(0, u.energy - 1) })); } return; } else { const tempText = currentExercise.readingData?.text || ''; const blanksCount = (tempText.match(/___/g) || []).length; if (selectedWordIds.length !== blanksCount) { setToast(user.language === 'ru' ? 'Заполните все пропуски!' : 'Fill all blanks!'); return; } const correctWords = (currentExercise.readingData?.blanks || []).map(b => String(b?.word || '')); const userWords = selectedWordIds.map(id => String(availableTokens.find(t => t.id === id)?.text || '')); const isCorrect = correctWords.length > 0 && correctWords.every((w, i) => w.toLowerCase() === (userWords[i] || '').toLowerCase()); if (isCorrect) { playSound('correct'); setFeedback({ status: 'correct', message: user.language === 'ru' ? 'Отлично!' : 'Perfect!' }); setUser(u => ({ ...u, xp: u.xp + xpGain })); checkAndAwardDailyChallenge('reading'); awardLessonStreak(); } else { playSound('wrong'); setFeedback({ status: 'wrong', message: `${t('correctAnswer')} ${currentExercise.targetTranslation || correctWords.join(', ')}` }); if (user.subscription === 'free') setUser(u => ({ ...u, energy: Math.max(0, u.energy - 1) })); } return; } } catch (e: any) { console.error(e); const isOfflineErr = !isAppOnlineNow() || isNetworkDisconnectError(e) || String(e?.message || '').includes('Нет подключения к интернету'); if (isOfflineErr) { notifyNetworkOffline(); setToast(OFFLINE_INTERNET_REQUIRED_MESSAGE); } else { setToast(user.language === 'ru' ? 'Ошибка проверки чтения' : 'Reading check error'); } return; } finally { setLoading(false);  } } setLoading(true); try { const effectiveSpeechMode = currentExercise.type === 'speech' && currentCourse.id !== 'tlh'; let ans = ""; if (typeof spokenText === 'string') ans = spokenText; else if (effectiveSpeechMode) { if (transcriptRef.current.trim()) ans = transcriptRef.current; else if (!recognitionRef.current) ans = currentExercise.originalSentence; else { setLoading(false); setToast(t('t_speech_empty')); return; } } else ans = selectedWordIds.map(id => availableTokens.find(t => t.id === id)?.text).join(' '); const correctAnswer = effectiveSpeechMode ? currentExercise.originalSentence : currentExercise.targetTranslation; const res = await checkAnswerWithAI(currentCourse.localName, ans, correctAnswer, user.subscription === 'max'); if (res.isFallback && !isCustomApiKeySkipped() && user.subscription !== 'super' && user.subscription !== 'max') setShowLimitModal(true); if (res.isCorrect) { playSound('correct'); setFeedback({ status: 'correct', message: res.feedback }); setUser(u => ({ ...u, xp: u.xp + xpGain, gems: u.gems + gemGain })); checkAndAwardDailyChallenge(currentExercise.type); awardLessonStreak(); } else { playSound('wrong'); setFeedback({ status: 'wrong', message: `${t('correctAnswer')} ${correctAnswer}` }); if (user.subscription === 'free') setUser(u => ({ ...u, energy: Math.max(0, u.energy - 1) })); } } catch (e: any) { console.error(e); const isOfflineErr = !isAppOnlineNow() || isNetworkDisconnectError(e) || String(e?.message || '').includes('Нет подключения к интернету'); if (isOfflineErr) { notifyNetworkOffline(); setToast(OFFLINE_INTERNET_REQUIRED_MESSAGE); } else { setToast("Ошибка проверки"); } } finally { setLoading(false); } };
-  const handleContinueAfterLesson = () => {
+  const checkDrawingAnswer = async () => { if (!currentExercise || !currentExercise.drawingData || !canvasRef.current) return; if (!isAppOnlineNow()) { playSound('wrong'); notifyNetworkOffline(); setToast(user.language === 'ru' ? `📡 ${OFFLINE_INTERNET_REQUIRED_MESSAGE}` : '📡 No internet connection. DuoWindo6601 requires internet.'); return; } playSound('click'); setLoading(true); try { const imageBase64 = canvasRef.current.toDataURL('image/png').split(',')[1]; const result = await checkDrawing(imageBase64, currentExercise.drawingData.character, user.language); const effDiff = currentExercise?.difficultyLevel || user.difficultyLevel || 'hard'; const xpEarn = effDiff === 'hard' ? 35 : effDiff === 'medium' ? 28 : 20; if (result.isFallback && !isCustomApiKeySkipped() && user.subscription !== 'super' && user.subscription !== 'max') setShowLimitModal(true); if (result.isCorrect) { playSound('correct'); setFeedback({ status: 'correct', message: result.feedback }); setUser(u => ({ ...u, xp: u.xp + xpEarn })); checkAndAwardDailyChallenge('drawing'); awardLessonStreak(); } else { playSound('wrong'); setFeedback({ status: 'wrong', message: result.feedback }); if (user.subscription === 'free') setUser(u => ({ ...u, energy: Math.max(0, u.energy - 1) })); } } catch (e: any) { console.error(e); playSound('error'); const isOfflineErr = !isAppOnlineNow() || isNetworkDisconnectError(e) || String(e?.message || '').includes('Нет подключения к интернету'); if (isOfflineErr) { notifyNetworkOffline(); setToast(OFFLINE_INTERNET_REQUIRED_MESSAGE); } else { setToast(user.language === 'ru' ? 'Ошибка проверки рисунка' : 'Drawing check error'); } } finally { setLoading(false); } };
+  const checkAnswer = async (spokenText?: string) => { if (!currentExercise) return; if (!isAppOnlineNow()) { playSound('wrong'); notifyNetworkOffline(); setToast(user.language === 'ru' ? `📡 ${OFFLINE_INTERNET_REQUIRED_MESSAGE}` : '📡 No internet connection. DuoWindo6601 requires internet.'); return; } const effectiveDifficulty = currentExercise?.difficultyLevel || user.difficultyLevel || 'hard'; const isHardMode = effectiveDifficulty === 'hard'; const isMediumMode = effectiveDifficulty === 'medium'; const xpGain = isHardMode ? 35 : isMediumMode ? 28 : 20; const gemGain = isHardMode ? 10 : isMediumMode ? 7 : 5; if (isRecording) { setIsRecording(false); if (recognitionRef.current) recognitionRef.current.stop(); if (timerRef.current) clearTimeout(timerRef.current); } if (!spokenText && currentExercise.type !== 'ishihara') playSound('click'); if (currentExercise.type === 'ishihara') { const correct = currentExercise.targetTranslation; const userAnswer = ishiharaInput.trim(); if (userAnswer === correct) { playSound('correct'); setFeedback({ status: 'correct', message: "Correct! You have good color vision for this plate." }); setUser(u => ({ ...u, xp: u.xp + (isHardMode ? 30 : 15) })); checkAndAwardDailyChallenge('ishihara'); awardLessonStreak(); } else { playSound('wrong'); setFeedback({ status: 'wrong', message: `Incorrect. The number was ${correct}.` }); if (user.subscription === 'free') setUser(u => ({ ...u, energy: Math.max(0, u.energy - 1) })); } return; } if (currentExercise.type === 'reading') { setLoading(true); try { if (currentExercise.readingData?.mode === 'write') { const ans = readingInput; if (!ans.trim()) { playSound('error'); setToast(user.language === 'ru' ? 'Введите текст ответа!' : 'Please write an answer!'); return; } const res = await checkAnswerWithAI(currentCourse.localName, ans, currentExercise.readingData.prompt || "Write something relevant", user.subscription === 'max'); if (res.isFallback && !isCustomApiKeySkipped() && user.subscription !== 'super' && user.subscription !== 'max') setShowLimitModal(true); if (res.isCorrect) { playSound('correct'); setFeedback({ status: 'correct', message: res.feedback }); setUser(u => ({ ...u, xp: u.xp + xpGain, gems: u.gems + gemGain })); checkAndAwardDailyChallenge('reading'); awardLessonStreak(); } else { playSound('wrong'); setFeedback({ status: 'wrong', message: res.feedback }); if (user.subscription === 'free') setUser(u => ({ ...u, energy: Math.max(0, u.energy - 1) })); } return; } else { const tempText = currentExercise.readingData?.text || ''; const blanksCount = (tempText.match(/___/g) || []).length; if (selectedWordIds.length !== blanksCount) { playSound('error'); setToast(user.language === 'ru' ? 'Заполните все пропуски!' : 'Fill all blanks!'); return; } const correctWords = (currentExercise.readingData?.blanks || []).map(b => String(b?.word || '')); const userWords = selectedWordIds.map(id => String(availableTokens.find(t => t.id === id)?.text || '')); const isCorrect = correctWords.length > 0 && correctWords.every((w, i) => w.toLowerCase() === (userWords[i] || '').toLowerCase()); if (isCorrect) { playSound('correct'); setFeedback({ status: 'correct', message: user.language === 'ru' ? 'Отлично!' : 'Perfect!' }); setUser(u => ({ ...u, xp: u.xp + xpGain })); checkAndAwardDailyChallenge('reading'); awardLessonStreak(); } else { playSound('wrong'); setFeedback({ status: 'wrong', message: `${t('correctAnswer')} ${currentExercise.targetTranslation || correctWords.join(', ')}` }); if (user.subscription === 'free') setUser(u => ({ ...u, energy: Math.max(0, u.energy - 1) })); } return; } } catch (e: any) { console.error(e); playSound('error'); const isOfflineErr = !isAppOnlineNow() || isNetworkDisconnectError(e) || String(e?.message || '').includes('Нет подключения к интернету'); if (isOfflineErr) { notifyNetworkOffline(); setToast(OFFLINE_INTERNET_REQUIRED_MESSAGE); } else { setToast(user.language === 'ru' ? 'Ошибка проверки чтения' : 'Reading check error'); } return; } finally { setLoading(false);  } } setLoading(true); try { const effectiveSpeechMode = currentExercise.type === 'speech' && currentCourse.id !== 'tlh'; let ans = ""; if (typeof spokenText === 'string') ans = spokenText; else if (effectiveSpeechMode) { if (transcriptRef.current.trim()) ans = transcriptRef.current; else if (!recognitionRef.current) ans = currentExercise.originalSentence; else { setLoading(false); playSound('error'); setToast(t('t_speech_empty')); return; } } else ans = selectedWordIds.map(id => availableTokens.find(t => t.id === id)?.text).join(' '); const correctAnswer = effectiveSpeechMode ? currentExercise.originalSentence : currentExercise.targetTranslation; const res = await checkAnswerWithAI(currentCourse.localName, ans, correctAnswer, user.subscription === 'max'); if (res.isFallback && !isCustomApiKeySkipped() && user.subscription !== 'super' && user.subscription !== 'max') setShowLimitModal(true); if (res.isCorrect) { playSound('correct'); setFeedback({ status: 'correct', message: res.feedback }); setUser(u => ({ ...u, xp: u.xp + xpGain, gems: u.gems + gemGain })); checkAndAwardDailyChallenge(currentExercise.type); awardLessonStreak(); } else { playSound('wrong'); setFeedback({ status: 'wrong', message: `${t('correctAnswer')} ${correctAnswer}` }); if (user.subscription === 'free') setUser(u => ({ ...u, energy: Math.max(0, u.energy - 1) })); } } catch (e: any) { console.error(e); playSound('error'); const isOfflineErr = !isAppOnlineNow() || isNetworkDisconnectError(e) || String(e?.message || '').includes('Нет подключения к интернету'); if (isOfflineErr) { notifyNetworkOffline(); setToast(OFFLINE_INTERNET_REQUIRED_MESSAGE); } else { setToast("Ошибка проверки"); } } finally { setLoading(false); } };
+  const handleContinueAfterLesson = (wasSkipped: boolean = false) => {
     playSound('click');
     const speechLangId = (NON_LANGUAGE_IDS.includes(currentCourse.id) || isBetaNonLanguageCourse(currentCourse.id)) ? (user.language || 'ru') : currentCourse.id;
 
-    // If answer was wrong, re-append exercise to queue for end-of-lesson mastery (Duolingo signature pattern)
-    if (feedback.status === 'wrong' && currentExercise) {
-      setLessonSessionQueue(prev => [...prev, { ...currentExercise, id: crypto.randomUUID() }]);
-    } else if (feedback.status === 'correct') {
-      setLessonCorrectAnswers(prev => prev + 1);
+    if (currentExercise?.type === 'chess' && feedback.status === 'idle') {
+      initChessGame(chessOpponent);
+      return;
     }
 
-    // Check if next exercise exists in the session queue
-    if (lessonSessionIndex + 1 < lessonSessionQueue.length) {
-      const nextIdx = lessonSessionIndex + 1;
+    const baseQueue = lessonSessionQueue.length > 0
+      ? [...lessonSessionQueue]
+      : (currentExercise ? [currentExercise] : []);
+    let updatedQueue = baseQueue;
+
+    if (!wasSkipped && feedback.status === 'wrong' && currentExercise && updatedQueue.length < 10) {
+      const retryExercise = { ...currentExercise, id: crypto.randomUUID() };
+      updatedQueue = [...updatedQueue, retryExercise];
+    } else if (!wasSkipped && feedback.status === 'correct') {
+      setLessonCorrectAnswers(prev => prev + 1);
+    }
+    setLessonSessionQueue(updatedQueue);
+
+    const nextIdx = lessonSessionIndex + 1;
+    if (nextIdx < updatedQueue.length) {
+      const nextEx = updatedQueue[nextIdx];
       setLessonSessionIndex(nextIdx);
-      const nextEx = lessonSessionQueue[nextIdx];
       setCurrentExercise(nextEx);
+      setAvailableTokens(wordsToTokens(nextEx.wordBank));
+      if (nextEx.type === 'drawing') {
+        setShowTrace(true);
+      }
+      if (nextEx.type === 'listening' && nextEx.originalSentence) {
+        speakText(nextEx.originalSentence, speechLangId, false, user.preferredVoice, user.voiceProvider);
+      }
+      setLoading(false);
       setFeedback({ status: 'idle', message: '' });
       setSelectedWordIds([]);
       setReadingInput("");
@@ -7751,14 +7888,12 @@ const getTodayChallenge = () => {
       setPaths([]);
       setExplanation('');
       setShowExplanationModal(false);
-      setAvailableTokens(wordsToTokens(nextEx.wordBank));
-      if (nextEx.type === 'listening' && nextEx.originalSentence) {
-        speakText(nextEx.originalSentence, speechLangId, false, user.preferredVoice, user.voiceProvider);
-      }
     } else {
-      // Completed all exercises in the lesson!
-      playSound('success');
+      playSound('celebrate');
       triggerHapticFeedback('success');
+      try {
+        confetti({ particleCount: 95, spread: 75, origin: { y: 0.6 } });
+      } catch {}
       awardLessonStreak();
       const effDiff = currentExercise?.difficultyLevel || user.difficultyLevel || 'hard';
       const reward = getLessonCompletionReward(effDiff);
@@ -7768,12 +7903,15 @@ const getTodayChallenge = () => {
         gems: u.gems + reward.gems,
         completedLessons: [...(u.completedLessons || []), `lesson_${currentCourse.id}_${Date.now()}`]
       }));
+      setLoading(false);
+      setFeedback({ status: 'idle', message: '' });
       setLessonSessionFinished(true);
     }
   };
 
-  const handleLessonDifficultySwitch = (lvl: 'easy' | 'medium' | 'hard') => {
-    if (lvl === (currentExercise?.difficultyLevel || user.difficultyLevel)) return;
+  const handleLessonDifficultySwitch = (lvl: 'easy' | 'medium' | 'hard', forceRestart: boolean = false) => {
+    const activeLvl = currentExercise?.difficultyLevel || user.difficultyLevel || 'hard';
+    if (!forceRestart && lvl === activeLvl) return;
     playSound('select');
     triggerHapticFeedback('light');
     setUser(u => ({ ...u, difficultyLevel: lvl }));
@@ -7786,22 +7924,52 @@ const getTodayChallenge = () => {
     const reward = getLessonCompletionReward(lvl);
     setToast(
       user.language === 'ru'
-        ? (lvl === 'hard' ? '🔥 Сложный уровень: углубленные многострочные задания (+35 XP)' : lvl === 'medium' ? '⚡ Средний уровень: структурированные задания (+28 XP)' : '🌱 Лёгкий уровень: базовые упражнения (+20 XP)')
+        ? (lvl === 'hard'
+            ? '🔥 Сложный уровень: углубленные многострочные задания (+35 XP)'
+            : lvl === 'medium'
+            ? '⚡ Средний уровень: структурированные задания (+28 XP)'
+            : '🌱 Лёгкий уровень: базовые упражнения (+20 XP)')
         : reward.labelEn
     );
 
-    // Build new exercises for the new difficulty
+    if (currentCourse.id === 'math') {
+      setLessonSessionFinished(false);
+      void startMathTraining(mathGrade, mathTopic, lvl);
+      return;
+    }
+
+    if (currentExercise?.type === 'chess' && currentExercise.chessData && !forceRestart) {
+      setCurrentExercise(prev => prev && prev.chessData ? {
+        ...prev,
+        difficultyLevel: lvl,
+        chessData: {
+          ...prev.chessData,
+          difficulty: lvl === 'hard' ? 'grandmaster' : lvl === 'medium' ? 'intermediate' : 'beginner'
+        }
+      } : prev);
+      return;
+    }
+
+    const baseType: Exercise['type'] =
+      currentExercise?.type === 'listening'
+        ? 'listening'
+        : currentExercise?.type === 'speech' && currentCourse.id !== 'tlh'
+        ? 'speech'
+        : 'translation';
     const newQueue = buildCourseLessonQueue({
       course: currentCourse,
-      exerciseType: currentExercise?.type || 'translation',
+      exerciseType: baseType,
       difficulty: lvl,
       userLanguage: user.language
     });
 
+    const newEx = newQueue[0];
     setLessonSessionQueue(newQueue);
     setLessonSessionIndex(0);
     setLessonSessionFinished(false);
-    const newEx = newQueue[0];
+    setLessonCorrectAnswers(0);
+    setLessonLoading(false);
+    setLoading(false);
     setCurrentExercise(newEx);
     setFeedback({ status: 'idle', message: '' });
     setSelectedWordIds([]);
@@ -7811,6 +7979,10 @@ const getTodayChallenge = () => {
     setExplanation('');
     setShowExplanationModal(false);
     setAvailableTokens(wordsToTokens(newEx.wordBank));
+    const speechLangId = (NON_LANGUAGE_IDS.includes(currentCourse.id) || isBetaNonLanguageCourse(currentCourse.id)) ? (user.language || 'ru') : currentCourse.id;
+    if (newEx.type === 'listening' && newEx.originalSentence) {
+      speakText(newEx.originalSentence, speechLangId, false, user.preferredVoice, user.voiceProvider);
+    }
   };
   const openLettersSubTab = (tab: 'letters' | 'words' | 'illusion' | 'audio') => {
     if (!isAppOnlineNow()) {
@@ -7829,7 +8001,12 @@ const getTodayChallenge = () => {
     setLettersTabRequest({ tab, nonce: Date.now() });
     setScreen(AppScreen.ALPHABET);
   };
-  const handleSkip = () => { playSound('click'); setToast(t('t_skip')); handleContinueAfterLesson(); };
+  const handleSkip = () => {
+    playSound('click');
+    setLoading(false);
+    setToast(t('t_skip'));
+    handleContinueAfterLesson(true);
+  };
   const toggleRecording = () => { playSound('click'); if (currentCourse.id === 'tlh') { setIsRecording(false); return; } if (isRecording) { setIsRecording(false); if (recognitionRef.current) recognitionRef.current.stop(); if (timerRef.current) clearTimeout(timerRef.current); if (currentExercise?.type === 'roleplay') setTimeout(() => { if (transcriptRef.current) handleRoleplaySend(transcriptRef.current); }, 500); else if (screen === AppScreen.VIDEO_CALL) setTimeout(() => { if (transcriptRef.current) handleVideoCallSend(transcriptRef.current); }, 500); else if (!recognitionRef.current) checkAnswer(currentExercise?.originalSentence); else setTimeout(() => checkAnswer(), 200); } else { transcriptRef.current = ""; if (recognitionRef.current) { setIsRecording(true); try { recognitionRef.current.start(); } catch (e) { console.error("Rec start error", e); setIsRecording(false); } } else { setIsRecording(false); setToast(user.language === 'ru' ? '🎙️ Голосовой ввод недоступен в этом браузере — введите ответ текстом' : '🎙️ Speech recognition unavailable in this browser — please type your response'); } } };
   const upgradeSubscription = (tier: SubscriptionTier) => {
     if (isIncognitoUser) {
@@ -8001,10 +8178,23 @@ const getTodayChallenge = () => {
     const isSimulatingMobile = simulatorMode !== 'none' || isNativeApp;
 
     return (
-      <div className={simulatorMode === 'none' 
-        ? `${isLightMode ? 'bg-[#F0F2F5] text-slate-900' : (user.nightMode ? 'bg-[#08080d] brightness-95 text-white' : 'bg-duo-dark text-white')} min-h-screen flex flex-col lg:flex-row font-din selection:bg-duo-blue/30 overflow-x-hidden w-full transition-colors duration-500`
-        : `w-full h-full ${isLightMode ? 'bg-[#F0F2F5] text-slate-900' : (user.nightMode ? 'bg-[#08080d] brightness-95 text-white' : 'bg-duo-dark text-white')} flex flex-col font-din selection:bg-duo-blue/30 overflow-y-auto no-scrollbar relative transition-colors duration-500`
-      }>
+      <div
+        onClickCapture={(e) => {
+          const btn = (e.target as HTMLElement | null)?.closest('button, [role="button"]');
+          if (!btn) return;
+          if ((btn as HTMLButtonElement).disabled || btn.getAttribute('aria-disabled') === 'true') return;
+          // Play subtle click after event handler tick if handler didn't already fire a specific sound
+          setTimeout(() => {
+            if (Date.now() - getLastSoundTimestamp() > 65) {
+              playSound('button_press');
+            }
+          }, 0);
+        }}
+        className={simulatorMode === 'none' 
+          ? `${isLightMode ? 'bg-[#F0F2F5] text-slate-900' : (user.nightMode ? 'bg-[#08080d] brightness-95 text-white' : 'bg-duo-dark text-white')} min-h-screen flex flex-col lg:flex-row font-din selection:bg-duo-blue/30 overflow-x-hidden w-full transition-colors duration-500`
+          : `w-full h-full ${isLightMode ? 'bg-[#F0F2F5] text-slate-900' : (user.nightMode ? 'bg-[#08080d] brightness-95 text-white' : 'bg-duo-dark text-white')} flex flex-col font-din selection:bg-duo-blue/30 overflow-y-auto no-scrollbar relative transition-colors duration-500`
+        }
+      >
       {/* SIDEBAR */}
       <aside className={isSimulatingMobile ? "hidden" : `hidden lg:flex flex-col w-64 fixed left-0 h-full border-r ${isLightMode ? 'border-slate-200 bg-white shadow-sm' : 'border-gray-800 bg-duo-dark'} p-6 z-50 overflow-y-auto no-scrollbar transition-colors`}>
         <div className="flex items-center justify-between mb-8">
@@ -11643,6 +11833,10 @@ const getTodayChallenge = () => {
                             onClick={() => { 
                                 playSound('click'); 
                                 if (lessonBackupExercise && isAppOnlineNow()) {
+                                    setLessonSessionFinished(false);
+                                    setLessonLoading(false);
+                                    setLoading(false);
+                                    setFeedback({ status: 'idle', message: '' });
                                     setCurrentExercise(lessonBackupExercise);
                                     setScreen(AppScreen.LESSON);
                                     setLessonBackupExercise(null);
@@ -11881,6 +12075,10 @@ const getTodayChallenge = () => {
                         onClick={() => { 
                             playSound('click'); 
                             if (lessonBackupExercise && isAppOnlineNow()) {
+                                setLessonSessionFinished(false);
+                                setLessonLoading(false);
+                                setLoading(false);
+                                setFeedback({ status: 'idle', message: '' });
                                 setCurrentExercise(lessonBackupExercise);
                                 setScreen(AppScreen.LESSON);
                                 setLessonBackupExercise(null);
@@ -14108,6 +14306,15 @@ const getTodayChallenge = () => {
                   const botOpp = { name: 'DuoWindo6601', elo: 1500, avatar: '🦉', isBot: true };
                   setChessOpponent(botOpp);
                   initChessGame(botOpp);
+                  setLessonSessionQueue([]);
+                  setLessonSessionIndex(0);
+                  setLessonSessionFinished(false);
+                  setLessonCorrectAnswers(0);
+                  setLessonLoading(false);
+                  setLoading(false);
+                  setFeedback({ status: 'idle', message: '' });
+                  setExplanation('');
+                  setShowExplanationModal(false);
                   setCurrentExercise({
                     id: crypto.randomUUID(),
                     type: 'chess',
@@ -14133,6 +14340,15 @@ const getTodayChallenge = () => {
                   setChessMode('pve');
                   const botOpp = { name: 'DuoWindo6601', elo: 1500, avatar: '🦉', isBot: true };
                   setChessOpponent(botOpp);
+                  setLessonSessionQueue([]);
+                  setLessonSessionIndex(0);
+                  setLessonSessionFinished(false);
+                  setLessonCorrectAnswers(0);
+                  setLessonLoading(false);
+                  setLoading(false);
+                  setFeedback({ status: 'idle', message: '' });
+                  setExplanation('');
+                  setShowExplanationModal(false);
 
                   if (startFen && startFen !== INITIAL_BOARD_FEN) {
                     setChessFen(startFen);
@@ -14208,6 +14424,10 @@ const getTodayChallenge = () => {
               setFeedback={setFeedback}
               setExplanation={setExplanation}
               setShowExplanationModal={setShowExplanationModal}
+              setLessonSessionQueue={setLessonSessionQueue}
+              setLessonSessionIndex={setLessonSessionIndex}
+              setLessonSessionFinished={setLessonSessionFinished}
+              setLessonCorrectAnswers={setLessonCorrectAnswers}
               speakText={(text, courseId, slow) => speakText(text, courseId, slow, user.preferredVoice, user.voiceProvider)}
               courses={COURSES}
               onSwitchCourse={(course) => { selectCourseSafely(course); }}
@@ -16270,8 +16490,97 @@ const getTodayChallenge = () => {
         );
       })()}
 
+      {/* LESSON COMPLETE CELEBRATION OVERLAY */}
+      {screen === AppScreen.LESSON && lessonSessionFinished && !lessonLoading && (() => {
+        const effDiff = currentExercise?.difficultyLevel || user.difficultyLevel || 'hard';
+        const reward = getLessonCompletionReward(effDiff);
+        const totalDone = Math.max(1, lessonSessionQueue.length);
+        const categoryBadge = isBetaNonLanguageCourse(currentCourse.id)
+          ? lessonUi.catBetaNonLang
+          : currentCourse.isBeta
+          ? lessonUi.catBetaLang
+          : NON_LANGUAGE_IDS.includes(currentCourse.id)
+          ? lessonUi.catNonLang
+          : lessonUi.catLang;
+
+        return (
+          <div className="fixed inset-0 z-[110] bg-duo-dark flex flex-col items-center justify-center p-4 md:p-6 animate-in fade-in duration-300 font-din overflow-y-auto">
+            <div className="max-w-lg w-full bg-duo-card border-2 border-emerald-500/50 rounded-3xl p-6 md:p-8 shadow-2xl text-center space-y-5 relative overflow-hidden">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-xs font-black uppercase tracking-wider">
+                <span>🏆</span>
+                <span>{categoryBadge}</span>
+              </div>
+
+              <div className="flex justify-center">
+                <Mascot emotion="dance" className="w-32 h-32 md:w-36 md:h-36 drop-shadow-[0_12px_20px_rgba(0,0,0,0.65)]" variant={currentCourse.mascotVariant || 'default'} />
+              </div>
+
+              <div>
+                <h2 className="text-2xl md:text-3xl font-black text-white">
+                  {user.language === 'ru' ? 'Урок завершён!' : 'Lesson Complete!'}
+                </h2>
+                <p className="text-sm font-bold text-gray-300 mt-1">
+                  {currentCourse.localName || currentCourse.name} • {effDiff === 'hard' ? lessonUi.hard : effDiff === 'medium' ? lessonUi.medium : lessonUi.easy}
+                </p>
+              </div>
+
+              <div className="grid grid-cols-3 gap-3">
+                <div className="bg-amber-500/15 border border-amber-500/40 rounded-2xl p-3">
+                  <div className="text-xl md:text-2xl font-black text-amber-300">+{reward.xp}</div>
+                  <div className="text-[11px] font-black uppercase text-amber-200/80">XP</div>
+                </div>
+                <div className="bg-sky-500/15 border border-sky-500/40 rounded-2xl p-3">
+                  <div className="text-xl md:text-2xl font-black text-sky-300">+{reward.gems} 💎</div>
+                  <div className="text-[11px] font-black uppercase text-sky-200/80">{user.language === 'ru' ? 'Алмазы' : 'Gems'}</div>
+                </div>
+                <div className="bg-emerald-500/15 border border-emerald-500/40 rounded-2xl p-3">
+                  <div className="text-xl md:text-2xl font-black text-emerald-300">{Math.max(1, lessonCorrectAnswers)}/{totalDone}</div>
+                  <div className="text-[11px] font-black uppercase text-emerald-200/80">{user.language === 'ru' ? 'Заданий' : 'Tasks'}</div>
+                </div>
+              </div>
+
+              <div className="bg-gray-900/70 border border-gray-700/80 rounded-2xl p-3.5 space-y-2.5">
+                <p className="text-xs font-black uppercase tracking-wider text-gray-300">
+                  {user.language === 'ru' ? 'Пройти ещё раз на другой сложности:' : 'Replay with difficulty:'}
+                </p>
+                <div className="grid grid-cols-3 gap-2">
+                  {(['easy', 'medium', 'hard'] as const).map((lvl) => (
+                    <button
+                      key={lvl}
+                      type="button"
+                      onClick={() => handleLessonDifficultySwitch(lvl, true)}
+                      className={`py-2 px-2 rounded-xl text-xs font-black transition-all cursor-pointer border ${
+                        lvl === effDiff
+                          ? 'bg-emerald-500/25 border-emerald-400 text-emerald-200'
+                          : 'bg-gray-800 hover:bg-gray-700 border-gray-600 text-gray-200'
+                      }`}
+                    >
+                      {lvl === 'easy' ? `🌱 ${lessonUi.easy}` : lvl === 'medium' ? `⚡ ${lessonUi.medium}` : `🔥 ${lessonUi.hard}`}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  playSound('click');
+                  setLessonSessionFinished(false);
+                  setCurrentExercise(null);
+                  setFeedback({ status: 'idle', message: '' });
+                  setScreen(AppScreen.PATH);
+                }}
+                className="w-full py-4 bg-duo-green hover:brightness-110 text-white font-black rounded-2xl border-b-4 border-duo-greenDark active:border-b-0 active:translate-y-1 transition-all uppercase text-base tracking-wider shadow-xl shadow-duo-green/20 cursor-pointer"
+              >
+                {lessonUi.continueBtn}
+              </button>
+            </div>
+          </div>
+        );
+      })()}
+
       {/* LESSON OVERLAY */}
-      {screen === AppScreen.LESSON && currentExercise && !lessonLoading && (
+      {screen === AppScreen.LESSON && currentExercise && !lessonLoading && !lessonSessionFinished && (
         <div className="fixed inset-0 z-[100] bg-duo-dark flex flex-col p-4 md:p-6 animate-in fade-in duration-300 font-din h-[100dvh]">
            <div className="max-w-4xl mx-auto w-full flex flex-col h-full relative">
              <div className="flex items-center justify-between mb-4 flex-shrink-0">
@@ -16352,28 +16661,33 @@ const getTodayChallenge = () => {
                    );
                })() : currentExercise.type === 'ishihara' ? (
                    <div className="flex-1 text-center font-bold text-gray-400 uppercase tracking-widest text-xs md:text-sm truncate px-2">Ishihara Test</div>
-               ) : currentExercise.type !== 'roleplay' ? (
-                  <div className="flex-1 mx-3 md:mx-6 h-4 md:h-5 bg-gray-800/90 border border-gray-700/80 rounded-full p-0.5 relative overflow-hidden shadow-inner flex items-center">
-                    <div 
-                      className={`h-full rounded-full transition-all duration-700 ease-out relative overflow-hidden ${
-                        feedback.status === 'correct' 
-                          ? 'bg-gradient-to-r from-yellow-400 via-amber-400 to-green-500 shadow-[0_0_12px_rgba(34,197,94,0.7)]' 
-                          : feedback.status === 'wrong'
-                          ? 'bg-gradient-to-r from-yellow-500 to-red-500'
-                          : 'bg-gradient-to-r from-yellow-400 to-amber-500'
-                      }`} 
-                      style={{ width: `${feedback.status === 'correct' ? 100 : feedback.status === 'wrong' ? 30 : selectedWordIds.length > 0 ? Math.min(95, Math.max(10, Math.round((selectedWordIds.length / Math.max(1, availableTokens.length)) * 100))) : 45}%` }}
-                    >
-                      <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/30 to-transparent animate-[shimmer_2s_infinite]" />
-                      {feedback.status === 'correct' && (
-                        <div className="absolute inset-0 bg-white/25 animate-pulse" />
-                      )}
+               ) : currentExercise.type !== 'roleplay' ? (() => {
+                  const totalSteps = Math.max(1, lessonSessionQueue.length);
+                  const completedSteps = Math.min(totalSteps, lessonSessionIndex + (feedback.status === 'correct' ? 1 : 0));
+                  const progressPct = Math.max(10, Math.min(100, Math.round((completedSteps / totalSteps) * 100)));
+                  return (
+                    <div className="flex-1 mx-3 md:mx-6 h-5 md:h-6 bg-gray-800/90 border border-gray-700/80 rounded-full p-0.5 relative overflow-hidden shadow-inner flex items-center">
+                      <div
+                        className={`h-full rounded-full transition-all duration-500 ease-out relative overflow-hidden ${
+                          feedback.status === 'correct'
+                            ? 'bg-gradient-to-r from-yellow-400 via-amber-400 to-green-500 shadow-[0_0_12px_rgba(34,197,94,0.7)]'
+                            : feedback.status === 'wrong'
+                            ? 'bg-gradient-to-r from-yellow-500 to-red-500'
+                            : 'bg-gradient-to-r from-yellow-400 to-amber-500'
+                        }`}
+                        style={{ width: `${progressPct}%` }}
+                      >
+                        <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/30 to-transparent animate-[shimmer_2s_infinite]" />
+                        {feedback.status === 'correct' && (
+                          <div className="absolute inset-0 bg-white/25 animate-pulse" />
+                        )}
+                      </div>
+                      <span className="absolute inset-0 flex items-center justify-center text-[10px] md:text-xs font-black text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)] pointer-events-none z-10 tracking-wider">
+                        {Math.min(lessonSessionIndex + 1, totalSteps)} / {totalSteps} • {progressPct}%
+                      </span>
                     </div>
-                    <span className="absolute inset-0 flex items-center justify-center text-[10px] md:text-xs font-black text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)] pointer-events-none z-10 tracking-wider">
-                      {feedback.status === 'correct' ? 100 : feedback.status === 'wrong' ? 30 : selectedWordIds.length > 0 ? Math.min(95, Math.max(10, Math.round((selectedWordIds.length / Math.max(1, availableTokens.length)) * 100))) : 45}%
-                    </span>
-                  </div>
-               ) : (
+                  );
+               })() : (
                   <div className="flex-1 text-center font-bold text-gray-400 uppercase tracking-widest text-xs md:text-sm truncate px-2">Roleplay: {currentExercise.originalSentence}</div>
                )}
                {currentExercise.type !== 'chess' ? (
@@ -16406,30 +16720,7 @@ const getTodayChallenge = () => {
                                  <button
                                    key={lvl}
                                    type="button"
-                                   onClick={() => {
-                                     if (lvl === activeDiff) return;
-                                     playSound('select');
-                                     setUser(u => ({ ...u, difficultyLevel: lvl }));
-                                     setMathDifficulty(lvl);
-                                     try { localStorage.setItem('duo_math_difficulty_6601', lvl); } catch {}
-                                     setToast(
-                                       lvl === 'hard'
-                                         ? `🔥 ${lessonUi.hard} (+35 XP)`
-                                         : lvl === 'medium'
-                                         ? `⚡ ${lessonUi.medium} (+28 XP)`
-                                         : `🌱 ${lessonUi.easy} (+20 XP)`
-                                     );
-                                     if (currentCourse.id === 'math') {
-                                       void startMathTraining(mathGrade, mathTopic, lvl);
-                                     } else {
-                                       const isNonLang = NON_LANGUAGE_IDS.includes(currentCourse.id) || isBetaNonLanguageCourse(currentCourse.id);
-                                       void startTraining(
-                                         currentExercise.type,
-                                         isNonLang ? `AI_PRACTICE:${currentCourse.localName}` : undefined,
-                                         lvl
-                                       );
-                                     }
-                                   }}
+                                   onClick={() => handleLessonDifficultySwitch(lvl)}
                                    className={`px-2 py-1 rounded-lg text-[10px] md:text-[11px] font-black uppercase tracking-wider transition-all cursor-pointer flex items-center gap-1 ${
                                      isActive ? activeCls : 'text-gray-400 hover:text-white'
                                    }`}
@@ -17456,33 +17747,76 @@ const getTodayChallenge = () => {
 
               <div className="mt-auto pt-4 border-t-2 border-gray-800 flex items-center justify-between gap-4 relative z-20 flex-shrink-0">
                 {feedback.status === 'idle' ? (
-                  <>
-                    <button onClick={handleSkip} disabled={loading} className="px-4 py-3 md:px-8 md:py-4 rounded-xl md:rounded-2xl font-bold text-gray-400 hover:text-white transition-colors uppercase tracking-wider text-sm md:text-base disabled:opacity-40">{lessonUi.skip}</button>
-                    <button 
-                      disabled={loading || (selectedWordIds.length === 0 && !(currentExercise.type === 'speech' && !isKlingonCourse) && currentExercise.type !== 'drawing' && !(currentExercise.type === 'ishihara' && ishiharaInput))} 
-                      onClick={() => { 
-                        if (loading) return; 
-                        if (currentExercise.type === 'drawing') checkDrawingAnswer(); 
-                        else if (selectedWordIds.length > 0 || (currentExercise.type === 'speech' && !isKlingonCourse) || currentExercise.type === 'ishihara') checkAnswer(); 
-                      }} 
-                      className={`w-full py-4 md:py-7 rounded-2xl md:rounded-[2.5rem] font-bold text-xl md:text-2xl transition-all uppercase tracking-widest shadow-2xl active:translate-y-2 active:border-b-0 ${
-                        loading 
-                          ? 'bg-duo-green/60 border-b-4 border-duo-greenDark text-white cursor-wait'
-                          : selectedWordIds.length > 0 || (currentExercise.type === 'speech' && !isKlingonCourse) || currentExercise.type === 'drawing' || (currentExercise.type === 'ishihara' && ishiharaInput) 
-                          ? 'bg-duo-green border-b-8 border-duo-greenDark text-white' 
-                          : 'bg-gray-800 text-gray-600 cursor-not-allowed'
-                      }`}
-                    >
-                      {loading ? (
-                        <span className="flex items-center justify-center space-x-3">
-                          <span className="w-5 h-5 md:w-6 md:h-6 border-3 border-white border-t-transparent rounded-full animate-spin inline-block"></span>
-                          <span>{lessonUi.checking}</span>
-                        </span>
-                      ) : (
-                        lessonUi.check
-                      )}
-                    </button>
-                  </>
+                  currentExercise.type === 'chess' ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playSound('click');
+                          initChessGame(chessOpponent);
+                          setFeedback({ status: 'idle', message: '' });
+                        }}
+                        className="px-4 py-3 md:px-6 md:py-4 rounded-xl md:rounded-2xl font-bold bg-gray-800 hover:bg-gray-700 text-gray-200 transition-colors uppercase tracking-wider text-xs md:text-sm cursor-pointer"
+                      >
+                        🔄 {user.language === 'ru' ? 'Новая партия' : 'New Game'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playSound('click');
+                          setShowQuitModal(true);
+                        }}
+                        className="w-full py-3.5 md:py-5 rounded-2xl md:rounded-3xl font-black text-sm md:text-lg bg-emerald-600/20 hover:bg-emerald-600/35 border-2 border-emerald-500/50 text-emerald-200 transition-all uppercase tracking-wider cursor-pointer"
+                      >
+                        🏁 {user.language === 'ru' ? 'К пути обучения' : 'Back to Path'}
+                      </button>
+                    </>
+                  ) : currentExercise.type === 'roleplay' ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={handleSkip}
+                        className="px-4 py-3 md:px-8 md:py-4 rounded-xl md:rounded-2xl font-bold text-gray-300 hover:text-white bg-gray-800/80 hover:bg-gray-700 transition-colors uppercase tracking-wider text-sm md:text-base cursor-pointer"
+                      >
+                        {lessonUi.skip}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleContinueAfterLesson(false)}
+                        className="w-full py-4 md:py-6 rounded-2xl md:rounded-3xl font-black text-base md:text-xl bg-duo-green hover:brightness-110 border-b-4 border-duo-greenDark text-white transition-all uppercase tracking-wider shadow-xl active:translate-y-1 cursor-pointer"
+                      >
+                        ✅ {lessonUi.continueBtn}
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <button type="button" onClick={handleSkip} className="px-4 py-3 md:px-8 md:py-4 rounded-xl md:rounded-2xl font-bold text-gray-300 hover:text-white transition-colors uppercase tracking-wider text-sm md:text-base cursor-pointer">{lessonUi.skip}</button>
+                      <button 
+                        disabled={loading || (selectedWordIds.length === 0 && !(currentExercise.type === 'speech' && !isKlingonCourse) && currentExercise.type !== 'drawing' && !(currentExercise.type === 'ishihara' && ishiharaInput))} 
+                        onClick={() => { 
+                          if (loading) return; 
+                          if (currentExercise.type === 'drawing') checkDrawingAnswer(); 
+                          else if (selectedWordIds.length > 0 || (currentExercise.type === 'speech' && !isKlingonCourse) || currentExercise.type === 'ishihara') checkAnswer(); 
+                        }} 
+                        className={`w-full py-4 md:py-7 rounded-2xl md:rounded-[2.5rem] font-bold text-xl md:text-2xl transition-all uppercase tracking-widest shadow-2xl active:translate-y-2 active:border-b-0 ${
+                          loading 
+                            ? 'bg-duo-green/60 border-b-4 border-duo-greenDark text-white cursor-wait'
+                            : selectedWordIds.length > 0 || (currentExercise.type === 'speech' && !isKlingonCourse) || currentExercise.type === 'drawing' || (currentExercise.type === 'ishihara' && ishiharaInput) 
+                            ? 'bg-duo-green border-b-8 border-duo-greenDark text-white' 
+                            : 'bg-gray-800 text-gray-600 cursor-not-allowed'
+                        }`}
+                      >
+                        {loading ? (
+                          <span className="flex items-center justify-center space-x-3">
+                            <span className="w-5 h-5 md:w-6 md:h-6 border-3 border-white border-t-transparent rounded-full animate-spin inline-block"></span>
+                            <span>{lessonUi.checking}</span>
+                          </span>
+                        ) : (
+                          lessonUi.check
+                        )}
+                      </button>
+                    </>
+                  )
                 ) : (
                   <motion.div 
                     initial={{ opacity: 0, y: 30 }}
@@ -17534,56 +17868,66 @@ const getTodayChallenge = () => {
                       </div>
                     </div>
 
-                    {/* Post-lesson bonus practice modes */}
-                    <div className="pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-[11px] font-black uppercase tracking-wider text-gray-300">
-                        {lessonUi.bonusPractice}
-                      </span>
-                      <div className="flex flex-wrap items-center gap-2">
-                        {currentCourse.id === 'art' && (
+                    {/* Show next-question progress hint during multi-question session, and post-lesson bonus modes on final question */}
+                    {(lessonSessionIndex + 1 >= Math.max(1, lessonSessionQueue.length) && feedback.status !== 'wrong') ? (
+                      <div className="pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-[11px] font-black uppercase tracking-wider text-gray-300">
+                          {lessonUi.bonusPractice}
+                        </span>
+                        <div className="flex flex-wrap items-center gap-2">
+                          {currentCourse.id === 'art' && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                playSound('click');
+                                setFeedback({ status: 'idle', message: '' });
+                                setCurrentExercise(null);
+                                setArtInitialTab('studio');
+                                setScreen(AppScreen.ALPHABET);
+                              }}
+                              className="px-3 py-2 rounded-xl bg-amber-600/30 hover:bg-amber-600/50 border border-amber-400/60 text-amber-200 font-black text-xs transition-all cursor-pointer flex items-center gap-1.5"
+                            >
+                              <span>🎨</span>
+                              <span>{lessonUi.artStudioBtn}</span>
+                            </button>
+                          )}
+                          {!isSpecialNonLanguage(currentCourse.id) && (
+                            <button
+                              type="button"
+                              onClick={() => openLettersSubTab('words')}
+                              className="px-3 py-2 rounded-xl bg-emerald-600/25 hover:bg-emerald-600/40 border border-emerald-500/60 text-emerald-200 font-black text-xs transition-all cursor-pointer flex items-center gap-1.5"
+                            >
+                              <span>📖</span>
+                              <span>{lessonUi.wordsBtn}</span>
+                            </button>
+                          )}
                           <button
                             type="button"
-                            onClick={() => {
-                              playSound('click');
-                              setFeedback({ status: 'idle', message: '' });
-                              setCurrentExercise(null);
-                              setArtInitialTab('studio');
-                              setScreen(AppScreen.ALPHABET);
-                            }}
-                            className="px-3 py-2 rounded-xl bg-amber-600/30 hover:bg-amber-600/50 border border-amber-400/60 text-amber-200 font-black text-xs transition-all cursor-pointer flex items-center gap-1.5"
+                            onClick={() => openLettersSubTab('illusion')}
+                            className="px-3 py-2 rounded-xl bg-purple-600/25 hover:bg-purple-600/40 border border-purple-500/60 text-purple-200 font-black text-xs transition-all cursor-pointer flex items-center gap-1.5"
                           >
-                            <span>🎨</span>
-                            <span>{lessonUi.artStudioBtn}</span>
+                            <span>🌀</span>
+                            <span>{lessonUi.soundIllusion}</span>
                           </button>
-                        )}
-                        {!isSpecialNonLanguage(currentCourse.id) && (
                           <button
                             type="button"
-                            onClick={() => openLettersSubTab('words')}
-                            className="px-3 py-2 rounded-xl bg-emerald-600/25 hover:bg-emerald-600/40 border border-emerald-500/60 text-emerald-200 font-black text-xs transition-all cursor-pointer flex items-center gap-1.5"
+                            onClick={() => openLettersSubTab('audio')}
+                            className="px-3 py-2 rounded-xl bg-sky-600/25 hover:bg-sky-600/40 border border-sky-500/60 text-sky-200 font-black text-xs transition-all cursor-pointer flex items-center gap-1.5"
                           >
-                            <span>📖</span>
-                            <span>{lessonUi.wordsBtn}</span>
+                            <span>🎧</span>
+                            <span>{lessonUi.audioHeardBtn}</span>
                           </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => openLettersSubTab('illusion')}
-                          className="px-3 py-2 rounded-xl bg-purple-600/25 hover:bg-purple-600/40 border border-purple-500/60 text-purple-200 font-black text-xs transition-all cursor-pointer flex items-center gap-1.5"
-                        >
-                          <span>🌀</span>
-                          <span>{lessonUi.soundIllusion}</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => openLettersSubTab('audio')}
-                          className="px-3 py-2 rounded-xl bg-sky-600/25 hover:bg-sky-600/40 border border-sky-500/60 text-sky-200 font-black text-xs transition-all cursor-pointer flex items-center gap-1.5"
-                        >
-                          <span>🎧</span>
-                          <span>{lessonUi.audioHeardBtn}</span>
-                        </button>
+                        </div>
                       </div>
-                    </div>
+                    ) : (
+                      <div className="pt-2 border-t border-white/10 text-xs font-bold text-gray-300 flex items-center justify-between">
+                        <span>
+                          {user.language === 'ru'
+                            ? `Задание ${Math.min(lessonSessionIndex + 1, Math.max(1, lessonSessionQueue.length))} из ${Math.max(1, lessonSessionQueue.length)} — нажмите «${lessonUi.continueBtn}» для следующего вопроса`
+                            : `Question ${Math.min(lessonSessionIndex + 1, Math.max(1, lessonSessionQueue.length))} of ${Math.max(1, lessonSessionQueue.length)} — press "${lessonUi.continueBtn}" for next`}
+                        </span>
+                      </div>
+                    )}
                   </motion.div>
                 )}
               </div>
@@ -17938,7 +18282,7 @@ const getTodayChallenge = () => {
           {/* HEADER BAR */}
           <div className="w-full max-w-2xl flex items-center justify-between py-2 border-b border-gray-800/80 mb-4">
             <button 
-              onClick={() => setShowExplanationModal(false)}
+              onClick={() => { playSound('click'); setShowExplanationModal(false); }}
               className="p-3 bg-gray-800 hover:bg-gray-700 text-gray-300 hover:text-white rounded-2xl border border-gray-700 transition-all font-bold flex items-center space-x-2"
             >
               <span className="text-xl">←</span>
@@ -17954,7 +18298,7 @@ const getTodayChallenge = () => {
             </div>
 
             <button 
-              onClick={() => setShowExplanationModal(false)}
+              onClick={() => { playSound('click'); setShowExplanationModal(false); }}
               className="p-2.5 text-gray-400 hover:text-white rounded-2xl bg-gray-800/80 hover:bg-gray-700"
             >
               <CloseIcon className="w-5 h-5"/>
@@ -18041,7 +18385,7 @@ const getTodayChallenge = () => {
           {/* BOTTOM FULL WIDTH ACTION BUTTON */}
           <div className="w-full max-w-2xl pt-2">
             <button 
-              onClick={() => setShowExplanationModal(false)}
+              onClick={() => { playSound('click'); setShowExplanationModal(false); }}
               className="w-full py-4 md:py-5 bg-[#1cb0f6] hover:bg-[#189ddc] border-b-4 border-[#1482b8] active:border-b-0 active:translate-y-1 text-white font-black text-center text-base md:text-lg uppercase rounded-2xl shadow-xl shadow-sky-500/20 transition-all"
             >
               {user.language === 'ru' ? 'ПРОДОЛЖИТЬ УРОК' : 'CONTINUE LESSON'}
@@ -18053,14 +18397,14 @@ const getTodayChallenge = () => {
       {showLimitModal && (
         <div className="fixed inset-0 z-[200] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in">
           <div className="bg-duo-card border-2 border-gray-700 rounded-3xl p-6 md:p-8 max-w-lg w-full shadow-2xl relative text-center">
-            <button onClick={() => setShowLimitModal(false)} className="absolute top-4 right-4 text-gray-400 hover:text-white p-2"><CloseIcon className="w-6 h-6"/></button>
+            <button onClick={() => { playSound('click'); setShowLimitModal(false); }} className="absolute top-4 right-4 text-gray-400 hover:text-white p-2"><CloseIcon className="w-6 h-6"/></button>
             <h3 className="text-2xl font-black text-white mb-2">⚡ {user.language === 'ru' ? 'Достигнут лимит ИИ' : 'Limit Reached'}</h3>
             <p className="text-gray-300 font-bold text-sm mb-6">
               {user.language === 'ru' 
                 ? 'Временное ограничение частоты запросов к ИИ. Попробуйте снова через минуту (работает с VPN и без VPN).' 
                 : 'Temporary AI rate limit reached. Please try again in a minute (works with or without VPN).'}
             </p>
-            <button onClick={() => setShowLimitModal(false)} className="w-full py-3.5 bg-duo-green hover:brightness-110 text-white font-black rounded-2xl border-b-4 border-duo-greenDark active:border-b-0 active:translate-y-1 transition-all uppercase text-sm shadow-lg">
+            <button onClick={() => { playSound('click'); setShowLimitModal(false); }} className="w-full py-3.5 bg-duo-green hover:brightness-110 text-white font-black rounded-2xl border-b-4 border-duo-greenDark active:border-b-0 active:translate-y-1 transition-all uppercase text-sm shadow-lg">
               {user.language === 'ru' ? 'ПОНЯТНО' : 'OK'}
             </button>
           </div>

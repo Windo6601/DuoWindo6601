@@ -38,7 +38,8 @@ export const AudioWhatHeardQuiz: React.FC<AudioWhatHeardQuizProps> = ({
   isLightMode = false,
 }) => {
   const isRu = (user.language || 'ru') !== 'en';
-  const difficultyLevel: 'easy' | 'hard' = user.difficultyLevel === 'hard' ? 'hard' : 'easy';
+  const difficultyLevel: 'easy' | 'medium' | 'hard' =
+    user.difficultyLevel === 'easy' ? 'easy' : user.difficultyLevel === 'medium' ? 'medium' : 'hard';
 
   // Match exercises for the active course cleanly, order by difficulty, and ensure >= 4 exercises
   const exercises: WhatYouHeardExercise[] = useMemo(() => {
@@ -48,6 +49,9 @@ export const AudioWhatHeardQuiz: React.FC<AudioWhatHeardQuizProps> = ({
     );
 
     const sortByDifficulty = (list: WhatYouHeardExercise[]) => {
+      if (difficultyLevel === 'medium') {
+        return [...list];
+      }
       return [...list].sort((a, b) => {
         const aHard = a.difficulty === 'hard' ? 1 : 0;
         const bHard = b.difficulty === 'hard' ? 1 : 0;
@@ -117,7 +121,7 @@ export const AudioWhatHeardQuiz: React.FC<AudioWhatHeardQuizProps> = ({
     }
   };
 
-  const handleSwitchDifficulty = (level: 'easy' | 'hard') => {
+  const handleSwitchDifficulty = (level: 'easy' | 'medium' | 'hard') => {
     if (!requireOnline()) return;
     playSound('select');
     if (level === 'hard') setIsSlowMode(false);
@@ -153,7 +157,7 @@ export const AudioWhatHeardQuiz: React.FC<AudioWhatHeardQuizProps> = ({
     if (!requireOnline()) return;
     setSelectedChoice(choice);
     const isCorrect = choice === currentExercise.correctOptionId;
-    const xpReward = difficultyLevel === 'hard' ? 35 : 20;
+    const xpReward = difficultyLevel === 'hard' ? 35 : difficultyLevel === 'medium' ? 28 : 20;
 
     if (isCorrect) {
       playSound('correct');
@@ -242,6 +246,15 @@ export const AudioWhatHeardQuiz: React.FC<AudioWhatHeardQuizProps> = ({
                 }`}
               >
                 🌱 {isRu ? 'Лёгкий' : 'Easy'}
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSwitchDifficulty('medium')}
+                className={`px-3 py-1.5 rounded-xl text-[11px] font-black uppercase tracking-wider transition-all cursor-pointer ${
+                  difficultyLevel === 'medium' ? 'bg-amber-500 text-slate-950 shadow' : 'text-gray-400 hover:text-white'
+                }`}
+              >
+                ⚡ {isRu ? 'Средний' : 'Medium'}
               </button>
               <button
                 type="button"
@@ -466,6 +479,19 @@ export const AudioWhatHeardQuiz: React.FC<AudioWhatHeardQuizProps> = ({
           })}
         </div>
 
+        {feedbackStatus === 'idle' && (
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={handleNextExercise}
+              className="px-4 py-2 bg-gray-800 hover:bg-gray-700 text-gray-300 hover:text-white font-black text-xs uppercase tracking-wider rounded-xl border border-gray-700 cursor-pointer active:scale-95 flex items-center gap-1.5"
+            >
+              <span>⏭️</span>
+              <span>{isRu ? 'Пропустить' : 'Skip'}</span>
+            </button>
+          </div>
+        )}
+
         {/* Feedback & Acoustic Breakdown Panel */}
         {feedbackStatus !== 'idle' && (
           <div className="space-y-4 animate-in slide-in-from-bottom-2">
@@ -481,7 +507,7 @@ export const AudioWhatHeardQuiz: React.FC<AudioWhatHeardQuizProps> = ({
                 <div>
                   <span className="font-black text-sm block">
                     {feedbackStatus === 'correct'
-                      ? (isRu ? `Правильно! Вы точно распознали звук (+${difficultyLevel === 'hard' ? 35 : 20} XP)` : `Correct! Precise hearing (+${difficultyLevel === 'hard' ? 35 : 20} XP)`)
+                      ? (isRu ? `Правильно! Вы точно распознали звук (+${difficultyLevel === 'hard' ? 35 : difficultyLevel === 'medium' ? 28 : 20} XP)` : `Correct! Precise hearing (+${difficultyLevel === 'hard' ? 35 : difficultyLevel === 'medium' ? 28 : 20} XP)`)
                       : (isRu ? 'Не совсем так, но это отличная тренировка слуха!' : 'Not quite, but great ear training!')}
                   </span>
                   <span className="text-xs opacity-90">

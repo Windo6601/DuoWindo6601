@@ -38,6 +38,10 @@ interface DuoWindo6601PracticeHubProps {
   setFeedback: (fb: any) => void;
   setExplanation: (exp: any) => void;
   setShowExplanationModal: (show: boolean) => void;
+  setLessonSessionQueue?: React.Dispatch<React.SetStateAction<Exercise[]>>;
+  setLessonSessionIndex?: React.Dispatch<React.SetStateAction<number>>;
+  setLessonSessionFinished?: React.Dispatch<React.SetStateAction<boolean>>;
+  setLessonCorrectAnswers?: React.Dispatch<React.SetStateAction<number>>;
   speakText?: (text: string, courseId: string, slow?: boolean) => void;
   courses?: Course[];
   onSwitchCourse?: (course: Course) => void;
@@ -61,6 +65,10 @@ export const DuoWindo6601PracticeHub: React.FC<DuoWindo6601PracticeHubProps> = (
   setFeedback,
   setExplanation,
   setShowExplanationModal,
+  setLessonSessionQueue,
+  setLessonSessionIndex,
+  setLessonSessionFinished,
+  setLessonCorrectAnswers,
   speakText,
   courses,
   onSwitchCourse,
@@ -86,7 +94,7 @@ export const DuoWindo6601PracticeHub: React.FC<DuoWindo6601PracticeHubProps> = (
   // Online-only enforcement helper
   const ensureOnline = (): boolean => {
     if (!isAppOnlineNow()) {
-      playSound('wrong');
+      playSound('error');
       notifyNetworkOffline();
       setToast(OFFLINE_INTERNET_REQUIRED_MESSAGE);
       return false;
@@ -130,18 +138,30 @@ export const DuoWindo6601PracticeHub: React.FC<DuoWindo6601PracticeHubProps> = (
   // Handler: Mistakes practice
   const handlePracticeSingleMistake = (targetMistake: Exercise) => {
     if (!ensureOnline()) return;
-    playSound('click');
-    const safeMistake: Exercise =
-      currentCourse.id === 'tlh' && targetMistake.type === 'speech'
+    playSound('screen_transition');
+    const normalizeMistake = (m: Exercise): Exercise =>
+      currentCourse.id === 'tlh' && m.type === 'speech'
         ? {
-            ...targetMistake,
+            ...m,
             type: 'listening',
             wordBank:
-              targetMistake.wordBank && targetMistake.wordBank.length > 0
-                ? targetMistake.wordBank
-                : (targetMistake.originalSentence || '').split(/\s+/).filter(Boolean),
+              m.wordBank && m.wordBank.length > 0
+                ? m.wordBank
+                : (m.originalSentence || '').split(/\s+/).filter(Boolean),
           }
-        : targetMistake;
+        : m;
+    const safeMistake = normalizeMistake(targetMistake);
+    const otherMistakes = (user.mistakes || [])
+      .filter(m => m.id !== targetMistake.id)
+      .slice(0, 4)
+      .map(normalizeMistake);
+    const mistakeQueue = [safeMistake, ...otherMistakes];
+
+    if (setLessonSessionQueue) setLessonSessionQueue(mistakeQueue);
+    if (setLessonSessionIndex) setLessonSessionIndex(0);
+    if (setLessonSessionFinished) setLessonSessionFinished(false);
+    if (setLessonCorrectAnswers) setLessonCorrectAnswers(0);
+
     setCurrentExercise(safeMistake);
     setAvailableTokens((safeMistake.wordBank || []).map(w => ({ id: crypto.randomUUID(), text: w })));
     setSelectedWordIds([]);

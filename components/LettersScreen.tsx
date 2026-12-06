@@ -739,6 +739,29 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
       });
     }
 
+    // Guarantee at least 4 exercises in any course/alphabet so a lesson never finishes in 1 step
+    let padIdx = 0;
+    while (exercises.length < 4 && currentLetters.length > 0) {
+      const padItem = shuffled[padIdx % shuffled.length] || targetCharItem;
+      const padDistractors = currentLetters.filter(l => l.char !== padItem.char).slice(0, distractorSlice);
+      const padOptions = [
+        { id: `opt_pad_${padIdx}_1`, text: padItem.char, sound: padItem.sound, isCorrect: true },
+        ...padDistractors.map((d, i) => ({ id: `opt_pad_${padIdx}_d_${i}`, text: d.char, sound: d.sound, isCorrect: false }))
+      ].sort(() => 0.5 - Math.random());
+
+      exercises.push({
+        id: `ex_pad_${padIdx}`,
+        type: padIdx % 2 === 0 ? 'select_sound' : 'listen_choice',
+        title: padIdx % 2 === 0
+          ? `${locSelectSound[currentLang] || locSelectSound['ru']} "${padItem.translit || padItem.sound || padItem.name || padItem.char}"`
+          : (locWhatHear[currentLang] || locWhatHear['ru']),
+        targetChar: padItem.char,
+        targetSound: padItem.sound || padItem.translit || padItem.name,
+        options: padOptions
+      });
+      padIdx += 1;
+    }
+
     setLessonQueue(exercises);
     setCurrentExerciseIdx(0);
     setSelectedOptionId(null);
@@ -936,6 +959,8 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
   const handleContinueExercise = () => {
     if (!requireOnline()) return;
     playSound('click');
+    setFeedbackStatus('idle');
+    setSelectedOptionId(null);
     if (currentExerciseIdx + 1 < lessonQueue.length) {
       setCurrentExerciseIdx(prev => prev + 1);
     } else {
@@ -956,7 +981,13 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
     if (!requireOnline()) return;
     playSound('click');
     triggerHapticFeedback('light');
-    handleContinueExercise();
+    setFeedbackStatus('idle');
+    setSelectedOptionId(null);
+    if (currentExerciseIdx + 1 < lessonQueue.length) {
+      setCurrentExerciseIdx(prev => prev + 1);
+    } else {
+      handleContinueExercise();
+    }
   };
 
   // Format Dual Case for card (keep Klingon case-sensitive characters single, e.g. Q vs q)

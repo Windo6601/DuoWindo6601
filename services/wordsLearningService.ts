@@ -319,11 +319,13 @@ export const getCourseLetterWords = (courseId: string): LetterWordItem[] => {
 export const generateWordExercise = (
   courseId: string,
   targetWord?: LetterWordItem,
-  difficultyLevel: 'easy' | 'hard' = 'easy'
+  difficultyLevel: 'easy' | 'medium' | 'hard' = 'easy'
 ): WordQuizExercise => {
   const words = getCourseLetterWords(courseId);
   const candidatePool = difficultyLevel === 'hard'
     ? words.filter(w => w.word.length >= 5)
+    : difficultyLevel === 'medium'
+    ? words.filter(w => w.word.length >= 4 && w.word.length <= 8)
     : words.filter(w => w.word.length <= 6);
   const effectivePool = candidatePool.length > 0 ? candidatePool : words;
   const selected = targetWord || effectivePool[Math.floor(Math.random() * effectivePool.length)];
@@ -334,7 +336,7 @@ export const generateWordExercise = (
 
   if (type === 'assemble_word') {
     const letters = [...selected.lettersBreakdown];
-    const extraCount = difficultyLevel === 'hard' ? 5 : 2;
+    const extraCount = difficultyLevel === 'hard' ? 5 : difficultyLevel === 'medium' ? 3 : 2;
     const baseDistractors = selected.distractorLetters || ['о', 'а', 'т', 'е', 'с'];
     const fallbackPool = courseId === 'tlh'
       ? ['tlh', 'ch', 'gh', 'ng', 'q', 'Q', 'D', 'H', 'S', '’', 'a', 'e', 'I', 'o', 'u']
@@ -351,16 +353,20 @@ export const generateWordExercise = (
       targetWord: selected,
       promptRu: difficultyLevel === 'hard'
         ? `🔥 Сложный уровень: соберите слово «${selected.word}» (перевод: ${selected.translationRu}):`
+        : difficultyLevel === 'medium'
+        ? `⚡ Средний уровень: соберите слово «${selected.word}» (${selected.translationRu}):`
         : `🌱 Лёгкий уровень: соберите слово «${selected.word}» по буквам:`,
       promptEn: difficultyLevel === 'hard'
         ? `🔥 Hard level: assemble the word "${selected.word}":`
+        : difficultyLevel === 'medium'
+        ? `⚡ Medium level: assemble the word "${selected.word}":`
         : `🌱 Easy level: assemble the word "${selected.word}" from letters:`,
       scrambledLetters: pool
     };
   }
 
   // Multiple choice options (listen_word or word_meaning)
-  const distractorCount = difficultyLevel === 'hard' ? 4 : 2;
+  const distractorCount = difficultyLevel === 'hard' ? 4 : difficultyLevel === 'medium' ? 3 : 2;
   const otherWords = words.filter(w => w.word !== selected.word);
   const distractors = otherWords.sort(() => Math.random() - 0.5).slice(0, distractorCount);
   const optionsPool = [selected, ...distractors].sort(() => Math.random() - 0.5);
@@ -373,6 +379,8 @@ export const generateWordExercise = (
     promptRu: type === 'listen_word'
       ? (difficultyLevel === 'hard'
           ? '🔥 Сложный уровень: послушайте и выберите точное слово:'
+          : difficultyLevel === 'medium'
+          ? '⚡ Средний уровень: послушайте и выберите подходящее слово:'
           : '🌱 Лёгкий уровень: послушайте произношение и выберите слово:')
       : `Что означает слово «${selected.word}»?`,
     promptEn: type === 'listen_word'
@@ -381,7 +389,11 @@ export const generateWordExercise = (
     options: optionsPool.map(w => ({
       id: w.id,
       text: type === 'word_meaning' ? w.translationRu : w.word,
-      sub: difficultyLevel === 'hard' ? undefined : (type === 'word_meaning' ? w.word : w.translationRu),
+      sub: difficultyLevel === 'hard'
+        ? undefined
+        : difficultyLevel === 'medium' && type === 'word_meaning'
+        ? undefined
+        : (type === 'word_meaning' ? w.word : w.translationRu),
       isCorrect: w.word === selected.word
     }))
   };

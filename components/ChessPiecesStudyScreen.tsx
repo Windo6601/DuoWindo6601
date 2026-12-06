@@ -1084,7 +1084,8 @@ export const ChessPiecesStudyScreen: React.FC<ChessPiecesStudyProps> = ({
   // Move to next exercise in lesson
   const handleNextLessonExercise = () => {
     playSound('click');
-    if (currentLessonIdx + 1 < lessonQueue.length && lessonHearts > 0) {
+    if (lessonHearts <= 0) return;
+    if (currentLessonIdx + 1 < lessonQueue.length) {
       const nextIdx = currentLessonIdx + 1;
       setCurrentLessonIdx(nextIdx);
       setLessonFeedback('idle');
@@ -1562,6 +1563,19 @@ export const ChessPiecesStudyScreen: React.FC<ChessPiecesStudyProps> = ({
               </p>
             </div>
 
+            {lessonFeedback === 'idle' && (
+              <div className="flex justify-end pt-1">
+                <button
+                  type="button"
+                  onClick={handleNextLessonExercise}
+                  className="px-5 py-2.5 rounded-2xl font-black text-xs uppercase tracking-wider transition-all cursor-pointer bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700 shadow flex items-center gap-1.5"
+                >
+                  <span>⏭️</span>
+                  <span>{isRu ? 'ПРОПУСТИТЬ' : 'SKIP'}</span>
+                </button>
+              </div>
+            )}
+
             {/* Bottom Feedback Banner Drawer */}
             {lessonFeedback !== 'idle' && (
               <div className={`p-5 rounded-3xl border-2 animate-in fade-in slide-in-from-bottom-3 ${
@@ -1596,15 +1610,23 @@ export const ChessPiecesStudyScreen: React.FC<ChessPiecesStudyProps> = ({
                       {isRu ? 'ДАЛЕЕ' : 'CONTINUE'}
                     </button>
                   ) : (
-                    <button
-                      onClick={() => {
-                        setLessonFeedback('idle');
-                        setShowHintInLesson(true);
-                      }}
-                      className="px-5 py-2.5 rounded-2xl font-black text-xs uppercase tracking-wider shrink-0 transition-all cursor-pointer shadow-lg bg-amber-600 hover:bg-amber-500 text-white border-b-4 border-amber-800"
-                    >
-                      {isRu ? 'ПОКАЗАТЬ ХОД' : 'SHOW HINT'}
-                    </button>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        onClick={handleNextLessonExercise}
+                        className="px-4 py-2.5 rounded-2xl font-black text-xs uppercase tracking-wider transition-all cursor-pointer shadow bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600"
+                      >
+                        {isRu ? 'ПРОПУСТИТЬ' : 'SKIP'}
+                      </button>
+                      <button
+                        onClick={() => {
+                          setLessonFeedback('idle');
+                          setShowHintInLesson(true);
+                        }}
+                        className="px-5 py-2.5 rounded-2xl font-black text-xs uppercase tracking-wider transition-all cursor-pointer shadow-lg bg-amber-600 hover:bg-amber-500 text-white border-b-4 border-amber-800"
+                      >
+                        {isRu ? 'ПОКАЗАТЬ ХОД' : 'SHOW HINT'}
+                      </button>
+                    </div>
                   )}
                 </div>
               </div>
@@ -2426,17 +2448,26 @@ export const ChessPiecesStudyScreen: React.FC<ChessPiecesStudyProps> = ({
                   </button>
 
                   {!isAnswerSubmitted ? (
-                    <button
-                      disabled={selectedOption === null}
-                      onClick={handleQuizSubmit}
-                      className={`px-6 py-2.5 rounded-xl font-black text-sm transition-all cursor-pointer ${
-                        selectedOption !== null
-                          ? 'bg-[#58CC02] hover:bg-[#46A302] text-white shadow-lg border-b-4 border-[#46A302]'
-                          : 'bg-slate-800 text-slate-500 cursor-not-allowed opacity-60'
-                      }`}
-                    >
-                      {isRu ? 'ПРОВЕРИТЬ ОТВЕТ' : 'CHECK ANSWER'}
-                    </button>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={handleNextQuestion}
+                        className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white font-bold text-xs transition-all cursor-pointer"
+                      >
+                        {isRu ? 'Пропустить ⏭️' : 'Skip ⏭️'}
+                      </button>
+                      <button
+                        disabled={selectedOption === null}
+                        onClick={handleQuizSubmit}
+                        className={`px-6 py-2.5 rounded-xl font-black text-sm transition-all cursor-pointer ${
+                          selectedOption !== null
+                            ? 'bg-[#58CC02] hover:bg-[#46A302] text-white shadow-lg border-b-4 border-[#46A302]'
+                            : 'bg-slate-800 text-slate-500 cursor-not-allowed opacity-60'
+                        }`}
+                      >
+                        {isRu ? 'ПРОВЕРИТЬ ОТВЕТ' : 'CHECK ANSWER'}
+                      </button>
+                    </div>
                   ) : (
                     <button
                       onClick={handleNextQuestion}

@@ -1268,6 +1268,47 @@ export const buildCourseLessonQueue = (options: LessonQueueOptions): Exercise[] 
     }
   }
 
+  // Ensure every word needed to build `target` is present in `wordBank` with exact required multiplicity
+  const ensureCompleteWordBank = (target: string, bank: string[]): string[] => {
+    const cleanBank = (Array.isArray(bank) ? bank : [])
+      .map(w => String(w ?? '').trim())
+      .filter(Boolean);
+    const targetWords = String(target || '')
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean);
+
+    const bankCounts = new Map<string, number>();
+    for (const w of cleanBank) {
+      bankCounts.set(w, (bankCounts.get(w) || 0) + 1);
+    }
+
+    const targetCounts = new Map<string, number>();
+    for (const tw of targetWords) {
+      targetCounts.set(tw, (targetCounts.get(tw) || 0) + 1);
+    }
+
+    const merged = [...cleanBank];
+    targetCounts.forEach((needed, word) => {
+      const existing = bankCounts.get(word) || 0;
+      for (let i = existing; i < needed; i++) {
+        merged.push(word);
+      }
+    });
+
+    return merged.sort(() => 0.5 - Math.random());
+  };
+
+  // Curated queue items only carry text/wordBank (no drawingData/readingData/illusionData/chessData),
+  // so their exercise type must be 'translation' or 'listening' (playable with wordBank).
+  const isSpecialInteractiveType =
+    options.exerciseType === 'drawing' ||
+    options.exerciseType === 'reading' ||
+    options.exerciseType === 'illusion' ||
+    options.exerciseType === 'roleplay' ||
+    options.exerciseType === 'ishihara' ||
+    options.exerciseType === 'chess';
+
   // Shuffle source list slightly to avoid repeating in identical order
   const shuffled = [...sourceList].sort(() => 0.5 - Math.random());
 
@@ -1279,8 +1320,11 @@ export const buildCourseLessonQueue = (options: LessonQueueOptions): Exercise[] 
     if (exercises.some(e => e.originalSentence === item.original)) continue;
 
     // Assign appropriate exercise type (alternate translation and listening for language courses)
-    let type: Exercise['type'] = options.exerciseType || 'translation';
-    if (!course.isNonLanguage && courseId !== 'tlh' && courseId !== 'chess' && courseId !== 'math' && courseId !== 'art') {
+    let type: Exercise['type'] = isSpecialInteractiveType
+      ? 'translation'
+      : (options.exerciseType === 'speech' ? 'translation' : (options.exerciseType || 'translation'));
+
+    if (!isSpecialInteractiveType && !course.isNonLanguage && courseId !== 'tlh' && courseId !== 'chess' && courseId !== 'math' && courseId !== 'art' && courseId !== 'coding' && courseId !== 'music') {
       // Alternate between translation and listening
       type = exercises.length % 2 === 1 ? 'listening' : 'translation';
     }
@@ -1290,7 +1334,7 @@ export const buildCourseLessonQueue = (options: LessonQueueOptions): Exercise[] 
       type,
       originalSentence: item.original,
       targetTranslation: item.target,
-      wordBank: item.bank,
+      wordBank: ensureCompleteWordBank(item.target, item.bank),
       difficultyLevel: difficulty
     });
   }
@@ -1300,10 +1344,10 @@ export const buildCourseLessonQueue = (options: LessonQueueOptions): Exercise[] 
     const fallbackItem = sourceList[exercises.length % sourceList.length];
     exercises.push({
       id: cryptoId(),
-      type: options.exerciseType || 'translation',
+      type: 'translation',
       originalSentence: fallbackItem.original,
       targetTranslation: fallbackItem.target,
-      wordBank: fallbackItem.bank,
+      wordBank: ensureCompleteWordBank(fallbackItem.target, fallbackItem.bank),
       difficultyLevel: difficulty
     });
   }
