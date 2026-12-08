@@ -304,6 +304,7 @@ export function resolveSpeechGenCisVoice(rawLang: string, preferredVoice?: strin
   if (lang === 'ru' || ['be', 'ky', 'tg', 'cv', 'tt', 'tab'].includes(lang)) {
     return custom === 'Nikolai' ? 'Nikolai' : 'Nikolai HD';
   }
-  return CIS_SPEECHGEN_VOICE_MAP[lang]?.voice || (custom && custom !== 'auto' ? custom : 'VoiceStudio');
+  if (lang === 'en') return 'Matthew plus';
+  return CIS_SPEECHGEN_VOICE_MAP[lang]?.voice || (custom && custom !== 'auto' ? custom : 'Matthew plus');
 }
 

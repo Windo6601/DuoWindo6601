@@ -275,8 +275,8 @@ const CURATED_COURSE_WORDS: Record<string, LetterWordItem[]> = {
 /**
  * Extracts and prepares words for any course, falling back to alphabetData items
  */
-export const getCourseLetterWords = (courseId: string): LetterWordItem[] => {
-  const cleanId = (courseId || 'ru').toLowerCase();
+export const getCourseLetterWords = (courseId: string, userLanguage: string = 'ru'): LetterWordItem[] => {
+  const cleanId = (courseId || (userLanguage === 'ru' ? 'ru' : 'en')).toLowerCase();
   
   if (CURATED_COURSE_WORDS[cleanId] && CURATED_COURSE_WORDS[cleanId].length > 0) {
     return CURATED_COURSE_WORDS[cleanId];
@@ -285,23 +285,26 @@ export const getCourseLetterWords = (courseId: string): LetterWordItem[] => {
   // Extract from CIS_ALPHABET_DATA if available
   const catList = CIS_ALPHABET_DATA[cleanId];
   if (catList && catList.length > 0) {
+    const isRuUi = (userLanguage || 'ru').toLowerCase() === 'ru';
     const extracted: LetterWordItem[] = [];
     catList.forEach((cat) => {
       cat.items.forEach((it, idx) => {
         if (typeof it !== 'string' && it.word && it.word.trim()) {
           const w = it.word.trim();
           const cleanChars = Array.from(w);
+          const trans = it.translation || `${it.char} — ${w}`;
           extracted.push({
             id: `${cleanId}_gen_${idx}`,
             char: it.char,
             word: w,
-            translationRu: it.translation || `${it.char} — ${w}`,
-            translationEn: it.translation || `${it.char} — ${w}`,
+            translationRu: trans,
+            translationEn: trans,
             translit: it.translit || it.name,
             lettersBreakdown: cleanChars,
-            distractorLetters: ['а', 'о', 'е', 'т', 'с'],
+            distractorLetters: isRuUi ? ['а', 'о', 'е', 'т', 'с'] : ['e', 'a', 'o', 's', 't'],
             soundPronunciation: w,
-            definitionRu: `Слово на букву «${it.char}»`
+            definitionRu: isRuUi ? `Слово на букву «${it.char}»` : `Word for letter "${it.char}"`,
+            definitionEn: `Word for letter "${it.char}"`
           });
         }
       });
@@ -309,8 +312,10 @@ export const getCourseLetterWords = (courseId: string): LetterWordItem[] => {
     if (extracted.length > 0) return extracted;
   }
 
-  // Default to Russian / English words
-  return CURATED_COURSE_WORDS.ru;
+  // Default based on active user interface language (never force Russian when UI is non-Russian)
+  return (userLanguage || 'ru').toLowerCase() === 'ru'
+    ? CURATED_COURSE_WORDS.ru
+    : CURATED_COURSE_WORDS.en;
 };
 
 /**
@@ -319,9 +324,11 @@ export const getCourseLetterWords = (courseId: string): LetterWordItem[] => {
 export const generateWordExercise = (
   courseId: string,
   targetWord?: LetterWordItem,
-  difficultyLevel: 'easy' | 'medium' | 'hard' = 'easy'
+  difficultyLevel: 'easy' | 'medium' | 'hard' = 'easy',
+  userLanguage: string = 'ru'
 ): WordQuizExercise => {
-  const words = getCourseLetterWords(courseId);
+  const isRuUi = (userLanguage || 'ru').toLowerCase() === 'ru';
+  const words = getCourseLetterWords(courseId, userLanguage);
   const candidatePool = difficultyLevel === 'hard'
     ? words.filter(w => w.word.length >= 5)
     : difficultyLevel === 'medium'
@@ -337,14 +344,18 @@ export const generateWordExercise = (
   if (type === 'assemble_word') {
     const letters = [...selected.lettersBreakdown];
     const extraCount = difficultyLevel === 'hard' ? 5 : difficultyLevel === 'medium' ? 3 : 2;
-    const baseDistractors = selected.distractorLetters || ['о', 'а', 'т', 'е', 'с'];
+    const baseDistractors = selected.distractorLetters || (isRuUi ? ['о', 'а', 'т', 'е', 'с'] : ['e', 'a', 'o', 's', 't']);
     const fallbackPool = courseId === 'tlh'
       ? ['tlh', 'ch', 'gh', 'ng', 'q', 'Q', 'D', 'H', 'S', '’', 'a', 'e', 'I', 'o', 'u']
-      : ['а', 'о', 'е', 'и', 'к', 'м', 'н', 'р', 'с', 'т', 'e', 'a', 'o', 's', 'n', 'r'];
+      : isRuUi
+        ? ['а', 'о', 'е', 'и', 'к', 'м', 'н', 'р', 'с', 'т', 'e', 'a', 'o', 's', 'n', 'r']
+        : ['e', 'a', 'o', 'i', 's', 'n', 'r', 't', 'l', 'd', 'c', 'm'];
     const combinedDistractors = [...baseDistractors, ...fallbackPool.filter(f => !letters.includes(f))].slice(0, extraCount);
     const pool = [...letters, ...combinedDistractors]
       .map(letter => ({ id: crypto.randomUUID(), letter }))
       .sort(() => Math.random() - 0.5);
+
+    const displayTranslation = isRuUi ? selected.translationRu : (selected.translationEn || selected.translationRu);
 
     return {
       id: crypto.randomUUID(),
@@ -357,9 +368,9 @@ export const generateWordExercise = (
         ? `⚡ Средний уровень: соберите слово «${selected.word}» (${selected.translationRu}):`
         : `🌱 Лёгкий уровень: соберите слово «${selected.word}» по буквам:`,
       promptEn: difficultyLevel === 'hard'
-        ? `🔥 Hard level: assemble the word "${selected.word}":`
+        ? `🔥 Hard level: assemble the word "${selected.word}" (${displayTranslation}):`
         : difficultyLevel === 'medium'
-        ? `⚡ Medium level: assemble the word "${selected.word}":`
+        ? `⚡ Medium level: assemble the word "${selected.word}" (${displayTranslation}):`
         : `🌱 Easy level: assemble the word "${selected.word}" from letters:`,
       scrambledLetters: pool
     };
@@ -384,17 +395,24 @@ export const generateWordExercise = (
           : '🌱 Лёгкий уровень: послушайте произношение и выберите слово:')
       : `Что означает слово «${selected.word}»?`,
     promptEn: type === 'listen_word'
-      ? 'Listen to the audio and select the matching word:'
+      ? (difficultyLevel === 'hard'
+          ? '🔥 Hard level: listen and select the exact word:'
+          : difficultyLevel === 'medium'
+          ? '⚡ Medium level: listen and select the matching word:'
+          : '🌱 Easy level: listen to the pronunciation and choose the word:')
       : `What does the word "${selected.word}" mean?`,
-    options: optionsPool.map(w => ({
-      id: w.id,
-      text: type === 'word_meaning' ? w.translationRu : w.word,
-      sub: difficultyLevel === 'hard'
-        ? undefined
-        : difficultyLevel === 'medium' && type === 'word_meaning'
-        ? undefined
-        : (type === 'word_meaning' ? w.word : w.translationRu),
-      isCorrect: w.word === selected.word
-    }))
+    options: optionsPool.map(w => {
+      const localMeaning = isRuUi ? w.translationRu : (w.translationEn || w.translationRu);
+      return {
+        id: w.id,
+        text: type === 'word_meaning' ? localMeaning : w.word,
+        sub: difficultyLevel === 'hard'
+          ? undefined
+          : difficultyLevel === 'medium' && type === 'word_meaning'
+          ? undefined
+          : (type === 'word_meaning' ? w.word : localMeaning),
+        isCorrect: w.word === selected.word
+      };
+    })
   };
 };

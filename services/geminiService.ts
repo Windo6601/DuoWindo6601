@@ -1444,6 +1444,25 @@ export const speakText = async (
   }
 
   if (provider === 'speechgen') {
+    const normSpeechLang = normalizeCourseLangCode(effectiveLang);
+    const isSpeechGenNativeOrEn =
+      normSpeechLang === 'cu' ||
+      CIS_SPEECHGEN_LANGS.has(normSpeechLang) ||
+      ['be', 'ky', 'tg', 'cv', 'tt', 'tab', 'en'].includes(normSpeechLang);
+    if (!isSpeechGenNativeOrEn) {
+      if (isAppOnlineNow()) {
+        try {
+          await speakWithGoogleServerTts(cleanText, effectiveLang, slow);
+          return;
+        } catch {}
+        try {
+          await speakWithFishAudio(cleanText, effectiveLang, slow, 's2.1-pro-free');
+          return;
+        } catch {}
+      }
+      await speakWithOfflineVoice(cleanText, effectiveLang, slow);
+      return;
+    }
     const prefs = getSelectedSpeechGenPrefs();
     const cisOrPreferredVoice = resolveSpeechGenCisVoice(effectiveLang, prefs.voice);
     try {
@@ -1794,6 +1813,7 @@ export const SPEAKER_LANG_NAMES: Record<string, string> = {
   es: 'Español (Spanish)',
   ja: '日本語 (Japanese)',
   zh: '中文 (Chinese)',
+  zs: '中文 (Chinese)',
   ar: 'العربية (Arabic)',
   pt: 'Português (Portuguese)',
   it: 'Italiano (Italian)',
@@ -1813,6 +1833,10 @@ export const SPEAKER_LANG_NAMES: Record<string, string> = {
   uk: 'Українська (Ukrainian)',
   be: 'Беларуская (Belarusian)',
   mo: 'Limba moldovenească / Română (Moldavian)',
+  ro: 'Română (Romanian)',
+  nl: 'Nederlands (Dutch)',
+  cs: 'Čeština (Czech)',
+  el: 'Ελληνικά (Greek)',
   lt: 'Lietuvių (Lithuanian)',
   lv: 'Latviešu (Latvian)',
   et: 'Eesti (Estonian)',
@@ -1839,7 +1863,11 @@ export const SPEAKER_LANG_NAMES: Record<string, string> = {
 };
 
 export const getSpeakerLanguageName = (userLanguage: string = 'ru'): string => {
-  return SPEAKER_LANG_NAMES[userLanguage] || 'русский язык (Russian)';
+  const raw = String(userLanguage || '').trim();
+  if (!raw) return 'English';
+  const lower = raw.toLowerCase();
+  if (lower === 'ru' || lower === 'russian') return 'русский язык (Russian)';
+  return SPEAKER_LANG_NAMES[raw] || SPEAKER_LANG_NAMES[lower] || 'English';
 };
 
 export const generateExercise = async (
@@ -1854,16 +1882,27 @@ export const generateExercise = async (
   const model = (difficultyLevel === 'hard' || isPro) ? MODEL_PRO : MODEL_FREE;
   const topic = (customTopic && customTopic.trim()) ? customTopic : TOPICS[Math.floor(Math.random() * TOPICS.length)];
   const nonce = `${Date.now()}-${Math.floor(Math.random() * 100000)}`;
+  const uiCode = (userLanguage || 'ru').trim().toLowerCase();
+  const isRuUi = uiCode === 'ru' || uiCode === 'russian';
 
-  const difficultyInstruction = difficultyLevel === 'hard'
-    ? 'УРОВЕНЬ СЛОЖНОСТИ: СЛОЖНЫЙ УРОВЕНЬ (Hard B2–C1 / Олимпиадный / Профессиональный). ОБЯЗАТЕЛЬНО создавай ДЛИННЫЕ, многострочные, содержательные и глубокие задания ровно в 3–4 логические строки, разделённые переносом строки \\n (не менее 25–45 слов в originalSentence со сложноподчинёнными конструкциями, условиями, аргументацией или многошаговой задачей, и полный развёрнутый перевод/ответ targetTranslation). КАТЕГОРИЧЕСКИ ЗАПРЕЩЕНО выдавать короткие простые фразы в 1 строчку или на 4–8 слов!'
-    : difficultyLevel === 'medium'
-    ? 'УРОВЕНЬ СЛОЖНОСТИ: СРЕДНИЙ УРОВЕНЬ (Medium B1 / Продвинутый базовый). Создавай развёрнутые предложения или структурированные задачи (1–2 строки, 14–22 слова в originalSentence со сложносочинёнными и сложноподчинёнными оборотами, и 10–18 слов в targetTranslation).'
-    : 'УРОВЕНЬ СЛОЖНОСТИ: ЛЁГКИЙ УРОВЕНЬ (Easy A1–A2 / Базовый). Создавай понятные, естественные базовые фразы или простые задачи (1 строка, 5–10 слов в originalSentence и 4–9 слов в targetTranslation) с повседневной лексикой и без лишних перегрузок.';
+  const difficultyInstruction = isRuUi
+    ? (difficultyLevel === 'hard'
+      ? 'УРОВЕНЬ СЛОЖНОСТИ: СЛОЖНЫЙ УРОВЕНЬ (Hard B2–C1 / Олимпиадный / Профессиональный). ОБЯЗАТЕЛЬНО создавай ДЛИННЫЕ, многострочные, содержательные и глубокие задания ровно в 3–4 логические строки, разделённые переносом строки \\n (не менее 25–45 слов в originalSentence со сложноподчинёнными конструкциями, условиями, аргументацией или многошаговой задачей, и полный развёрнутый перевод/ответ targetTranslation). КАТЕГОРИЧЕСКИ ЗАПРЕЩЕНО выдавать короткие простые фразы в 1 строчку или на 4–8 слов!'
+      : difficultyLevel === 'medium'
+      ? 'УРОВЕНЬ СЛОЖНОСТИ: СРЕДНИЙ УРОВЕНЬ (Medium B1 / Продвинутый базовый). Создавай развёрнутые предложения или структурированные задачи (1–2 строки, 14–22 слова в originalSentence со сложносочинёнными и сложноподчинёнными оборотами, и 10–18 слов в targetTranslation).'
+      : 'УРОВЕНЬ СЛОЖНОСТИ: ЛЁГКИЙ УРОВЕНЬ (Easy A1–A2 / Базовый). Создавай понятные, естественные базовые фразы или простые задачи (1 строка, 5–10 слов в originalSentence и 4–9 слов в targetTranslation) с повседневной лексикой и без лишних перегрузок.')
+    : (difficultyLevel === 'hard'
+      ? 'DIFFICULTY: HARD (B2–C1 / Olympiad / Professional). MUST create LONG, multi-line, rich tasks formatted across 3–4 lines separated by \\n (at least 25–45 words in originalSentence with subordinate clauses, conditions, reasoning, or multi-step logic, and a full detailed targetTranslation). NEVER return a short 1-line or 4–8 word stub!'
+      : difficultyLevel === 'medium'
+      ? 'DIFFICULTY: MEDIUM (Intermediate B1). Create structured sentences or problems (1–2 lines, 14–22 words in originalSentence and 10–18 words in targetTranslation).'
+      : 'DIFFICULTY: EASY (Beginner A1–A2). Create clear, natural everyday phrases or simple tasks (1 line, 5–10 words in originalSentence and 4–9 words in targetTranslation).');
 
   const translationLangName = getSpeakerLanguageName(userLanguage);
-  const strictNonRuRule = userLanguage && userLanguage !== 'ru'
+  const strictNonRuRule = !isRuUi
     ? `\nCRITICAL OUTPUT LANGUAGE RULE: Output 100% of "originalSentence", "targetTranslation", and EVERY item in "wordBank" STRICTLY in ${translationLangName} (ISO code: ${userLanguage}). NEVER include any Russian words or Russian sentences.`
+    : '';
+  const strictTranslationNonRuRule = !isRuUi
+    ? `\nCRITICAL TRANSLATION LANGUAGE RULE: Write 100% of "targetTranslation" and EVERY item in "wordBank" STRICTLY in ${translationLangName} (ISO code: ${userLanguage}). NEVER use Russian words in "targetTranslation" or "wordBank", and NEVER put Russian text inside "originalSentence".`
     : '';
 
   const isChuvash = subjectId === 'cv' || subjectId === 'rf-chuvash' || cleanTargetSubject.toLowerCase().includes('чуваш') || cleanTargetSubject.toLowerCase().includes('chuvash');
@@ -1872,7 +1911,8 @@ export const generateExercise = async (
 
   let prompt = '';
   if (subjectId === 'tlh') {
-    prompt = `Ты создаешь упражнение для курса КЛИНГОНСКОГО ЯЗЫКА (tlhIngan Hol / Klingon language, орфография tlh_Latn по словарю PanderMusubi/klingon и hol.kag.org).
+    prompt = isRuUi
+      ? `Ты создаешь упражнение для курса КЛИНГОНСКОГО ЯЗЫКА (tlhIngan Hol / Klingon language, орфография tlh_Latn по словарю PanderMusubi/klingon и hol.kag.org).
 ${difficultyInstruction}
 Тип упражнения: "${effectiveType}" (режим речи отключён; используются перевод и аудирование).
 Обязательно используй строгую каноническую клингонскую орфографию (чувствительную к регистру: D, H, I, Q, S — заглавные; ch, gh, ng, tlh, ’ — канонические графемы; реальные слова вроде nuqneH, Qapla’, tlhIngan Hol, batlh, Duj, HoD, SuvwI’, HIja’, ghobe’, qatlho’, jIyaj, bIQ, Soj, paq, logh).
@@ -1882,17 +1922,26 @@ ${difficultyInstruction}
 - originalSentence: аутентичная фраза СТРОГО на клингонском (tlhIngan Hol, tlh_Latn) без перевода в скобках.
 - targetTranslation: точный перевод СТРОГО на ${translationLangName}.
 - wordBank: массив отдельных слов из targetTranslation плюс 3-4 дистрактора на ${translationLangName}.
-Код уникальности: ${nonce}.`;
+Код уникальности: ${nonce}.`
+      : `Create an authentic exercise for the KLINGON LANGUAGE course (tlhIngan Hol, canonical tlh_Latn case-sensitive orthography: D, H, I, Q, S uppercase; ch, gh, ng, tlh, ’ graphemes; real words like nuqneH, Qapla’, tlhIngan Hol, batlh, Duj, HoD, SuvwI’, HIja’, ghobe’, qatlho’, jIyaj, bIQ, Soj, paq, logh).
+${difficultyInstruction}
+Exercise type: "${effectiveType}". Topic: ${topic}.${strictTranslationNonRuRule}
+Strict JSON:
+- "originalSentence": authentic Klingon phrase (tlhIngan Hol) with NO translation in parentheses and NO Russian.
+- "targetTranslation": accurate translation STRICTLY in ${translationLangName}.
+- "wordBank": tokens from targetTranslation plus 3–4 plausible distractors STRICTLY in ${translationLangName}.
+Unique nonce: ${nonce}.`;
   } else if (subjectId === 'cu') {
     const topicLower = String(topic || '').toLowerCase();
     const isProtoTopic = topicLower.includes('праслав') || topicLower.includes('proto');
     const isOcsTopic = topicLower.includes('старослав') || topicLower.includes('46 букв') || topicLower.includes('кириллиц') || topicLower.includes('ocs');
-    const stageDirective = isProtoTopic
-      ? 'Ступень курса: ПРАСЛАВЯНСКИЙ ЯЗЫК (*praslověnьskъ). Используй аутентичные праславянские реконструкции с астериском и знаками *ъ, *ь, *ě, *ǫ, *ę (например: *gordъ, *světъ, *slovo, *věra, *rǫka, *pętь, *zemja, *bogъ) и простые учебные сочетания праславянских корней.'
-      : isOcsTopic
-        ? 'Ступень курса: СТАРОСЛАВЯНСКИЙ ЯЗЫК (IX–XI вв., старославянская кириллица из 46 букв). Используй древние старославянские формы с юсами и ранней кириллицей (Ѧ, Ѫ, Ѩ, Ѭ, Ѣ, Ꙁ, Ꙇ, Ѿ, Ꙗ, Ь, Ъ, например: Ꙇскони бѣ слово, мѫдръ, пѧть, ꙁємлꙗ, чловѣкъ, градъ).'
-        : 'Ступень курса: ЦЕРКОВНОСЛАВЯНСКИЙ ЯЗЫК (Словѣ́ньскїй ꙗ҆зы́къ, синодальный извод с диакритикой Ponomar). Используй подлинную церковнославянскую орфографию (ѣ, і/ї, ѳ, ѵ, ѿ, ѡ, ꙋ, ударения/придыхания, титла вроде Бг҃ъ, Гд҇ь, сло́во, вѣ́ра, жи́знь, свѣ́тъ, нача́ло, сла́ва, а҆́збꙋка).';
-    prompt = `Ты создаешь упражнение для Бета-курса СЛАВЯНСКОЙ ТРАДИЦИИ (Праславянский → Старославянский → Церковнославянский язык).
+    if (isRuUi) {
+      const stageDirective = isProtoTopic
+        ? 'Ступень курса: ПРАСЛАВЯНСКИЙ ЯЗЫК (*praslověnьskъ). Используй аутентичные праславянские реконструкции с астериском и знаками *ъ, *ь, *ě, *ǫ, *ę (например: *gordъ, *světъ, *slovo, *věra, *rǫka, *pętь, *zemja, *bogъ) и простые учебные сочетания праславянских корней.'
+        : isOcsTopic
+          ? 'Ступень курса: СТАРОСЛАВЯНСКИЙ ЯЗЫК (IX–XI вв., старославянская кириллица из 46 букв). Используй древние старославянские формы с юсами и ранней кириллицей (Ѧ, Ѫ, Ѩ, Ѭ, Ѣ, Ꙁ, Ꙇ, Ѿ, Ꙗ, Ь, Ъ, например: Ꙇскони бѣ слово, мѫдръ, пѧть, ꙁємлꙗ, чловѣкъ, градъ).'
+          : 'Ступень курса: ЦЕРКОВНОСЛАВЯНСКИЙ ЯЗЫК (Словѣ́ньскїй ꙗ҆зы́къ, синодальный извод с диакритикой Ponomar). Используй подлинную церковнославянскую орфографию (ѣ, і/ї, ѳ, ѵ, ѿ, ѡ, ꙋ, ударения/придыхания, титла вроде Бг҃ъ, Гд҇ь, сло́во, вѣ́ра, жи́знь, свѣ́тъ, нача́ло, сла́ва, а҆́збꙋка).';
+      prompt = `Ты создаешь упражнение для Бета-курса СЛАВЯНСКОЙ ТРАДИЦИИ (Праславянский → Старославянский → Церковнославянский язык).
 ${difficultyInstruction}
 ${stageDirective}
 Тема урока: ${topic}. Тип упражнения: "${effectiveType}".
@@ -1902,8 +1951,25 @@ ${stageDirective}
 - targetTranslation: точный перевод СТРОГО на ${translationLangName}.
 - wordBank: массив отдельных слов из targetTranslation плюс 3-4 дистрактора на ${translationLangName}.
 Код уникальности: ${nonce}.`;
+    } else {
+      const stageDirectiveEn = isProtoTopic
+        ? 'Stage: PROTO-SLAVIC (*praslověnьskъ) using authentic asterisk reconstructions (*gordъ, *světъ, *slovo, *věra, *rǫka, *zemja).'
+        : isOcsTopic
+          ? 'Stage: OLD CHURCH SLAVONIC (IX–XI c., 46-letter Cyrillic) with archaic letters (Ѧ, Ѫ, Ѣ, Ꙁ, Ꙇ, Ѿ, Ꙗ).'
+          : 'Stage: CHURCH SLAVONIC (Словѣ́ньскїй ꙗ҆зы́къ, Synodal orthography with ѣ, і/ї, ѳ, ѵ, ѿ, ꙋ, Ponomar diacritics).';
+      prompt = `Create an authentic exercise for Beta Course SLAVIC TRADITION (Church Slavonic / Old Church Slavonic / Proto-Slavic).
+${difficultyInstruction}
+${stageDirectiveEn}
+Topic: ${topic}. Exercise type: "${effectiveType}".${strictTranslationNonRuRule}
+Strict JSON:
+- "originalSentence": authentic phrase STRICTLY in the selected Slavonic stage (with NO modern translation in parentheses).
+- "targetTranslation": accurate translation STRICTLY in ${translationLangName}.
+- "wordBank": words from targetTranslation plus 3–4 distractors STRICTLY in ${translationLangName}.
+Unique nonce: ${nonce}.`;
+    }
   } else if (isChuvash) {
-    prompt = `Ты создаешь упражнение для курса ЧУВАШСКОГО ЯЗЫКА (Чӑвашла / Chuvash language).
+    prompt = isRuUi
+      ? `Ты создаешь упражнение для курса ЧУВАШСКОГО ЯЗЫКА (Чӑвашла / Chuvash language).
 ${difficultyInstruction}
 Упражнение должно быть ИСКЛЮЧИТЕЛЬНО на ЧУВАШСКОМ и ${translationLangName} языках.
 Тема урока: ${topic}. Тип упражнения: "${effectiveType}".
@@ -1913,9 +1979,19 @@ ${difficultyInstruction}
 - originalSentence: фраза СТРОГО на чувашском языке (Чӑвашла).
 - targetTranslation: правильный перевод СТРОГО на ${translationLangName}.
 - wordBank: массив отдельных слов из targetTranslation плюс 3-4 похожих слова-дистрактора на ${translationLangName}.
-Код уникальности: ${nonce}.`;
+Код уникальности: ${nonce}.`
+      : `Create an exercise for the CHUVASH LANGUAGE course (Чӑвашла / Chuvash).
+${difficultyInstruction}
+Topic: ${topic}. Exercise type: "${effectiveType}".${strictTranslationNonRuRule}
+Must use authentic Chuvash letters Ӑ, Ӗ, Ҫ, Ӳ (e.g., ырӑ кун, салам, тавах, эпӗ, эсир, вӗренетӗп, юлташ, шкул, кӗнеке, шыв).
+Strict JSON:
+- "originalSentence": authentic phrase STRICTLY in Chuvash (Чӑвашла).
+- "targetTranslation": accurate translation STRICTLY in ${translationLangName}.
+- "wordBank": words from targetTranslation plus 3–4 distractors STRICTLY in ${translationLangName}.
+Unique nonce: ${nonce}.`;
   } else if (subjectId === 'hv') {
-    prompt = `Ты создаешь упражнение для Бета-курса ВЫСОКОГО ВАЛИРИЙСКОГО ЯЗЫКА (Valyrio / High Valyrian, орфография Дэвида Дж. Питерсона).
+    prompt = isRuUi
+      ? `Ты создаешь упражнение для Бета-курса ВЫСОКОГО ВАЛИРИЙСКОГО ЯЗЫКА (Valyrio / High Valyrian, орфография Дэвида Дж. Питерсона).
 ${difficultyInstruction}
 Тема урока: ${topic}. Тип упражнения: "${effectiveType}".
 Используй аутентичную валирийскую лексику и грамматику (Rytsas, Kirimvose, Valar morghulis, Valar dohaeris, Valyrio udrāzmī, zaldrīzes, dāria, issa, kostilus, se, hen, issi, ēza, ñuha).
@@ -1924,7 +2000,15 @@ ${difficultyInstruction}
 - originalSentence: аутентичная фраза СТРОГО на высоком валирийском языке (Valyrio) без русского или английского текста и без перевода в скобках.
 - targetTranslation: точный перевод СТРОГО на ${translationLangName}.
 - wordBank: массив отдельных слов из targetTranslation плюс 3-4 дистрактора на ${translationLangName}.
-Код уникальности: ${nonce}.`;
+Код уникальности: ${nonce}.`
+      : `Create an authentic exercise for Beta Course HIGH VALYRIAN (Valyrio, David J. Peterson orthography: Rytsas, Kirimvose, Valar morghulis, Valar dohaeris, Valyrio udrāzmī, zaldrīzes, dāria, issa, kostilus, se, hen, issi, ēza, ñuha).
+${difficultyInstruction}
+Topic: ${topic}. Exercise type: "${effectiveType}".${strictTranslationNonRuRule}
+Strict JSON:
+- "originalSentence": authentic phrase STRICTLY in High Valyrian (Valyrio) with NO translation in parentheses and NO Russian.
+- "targetTranslation": accurate translation STRICTLY in ${translationLangName}.
+- "wordBank": words from targetTranslation plus 3–4 distractors STRICTLY in ${translationLangName}.
+Unique nonce: ${nonce}.`;
   } else if (subjectId === 'math') {
     prompt = `Generate a unique math problem for school course "Mathematics (Grades 1–11)" strictly in ${translationLangName}.${strictNonRuRule}
 ${difficultyLevel === 'hard'
@@ -1970,24 +2054,45 @@ ${difficultyInstruction}
 - "wordBank": tokens of targetTranslation + 3–4 plausible distractors in ${translationLangName}.
 Unique nonce: ${nonce}.`;
   } else if (isLanguage) {
-    const isSameLang = subjectId === userLanguage;
-    prompt = isSameLang
-      ? `Сгенерируй УНИКАЛЬНОЕ упражнение типа "${type}" на языке "${cleanTargetSubject}" (код: ${subjectId}). Тема: ${topic}.
+    const isSameLang = subjectId === userLanguage || (subjectId === 'zh' && uiCode === 'zs');
+    const courseLangLabel = SPEAKER_LANG_NAMES[subjectId] || cleanTargetSubject;
+    if (isRuUi) {
+      prompt = isSameLang
+        ? `Сгенерируй УНИКАЛЬНОЕ упражнение типа "${effectiveType}" на языке "${cleanTargetSubject}" (код: ${subjectId}). Тема: ${topic}.
 ${difficultyInstruction}
 Поскольку изучаемый язык совпадает с языком интерфейса (${translationLangName}):
 - "originalSentence": ${difficultyLevel === 'hard' ? 'длинный многострочный (3 строки через \\n, 24–40 слов) сложный текст или конструкция на языке ' : difficultyLevel === 'medium' ? 'развёрнутое предложение среднего уровня (1–2 строки, 14–22 слова) на языке ' : 'естественное простое предложение (5–10 слов) на языке '}${cleanTargetSubject}.
 - "targetTranslation": синонимичная перефразировка или точное объяснение смысла предложения на ${translationLangName}.
 - "wordBank": массив отдельных слов для составления "targetTranslation" + 3-4 дистрактора.
 Код уникальности: ${nonce}.`
-      : `Сгенерируй СЛУЧАЙНОЕ, УНИКАЛЬНОЕ И РАЗНООБРАЗНОЕ упражнение типа "${type}" для изучения языка: "${cleanTargetSubject}" (код курса: ${subjectId}). Тема: ${topic}.
+        : `Сгенерируй СЛУЧАЙНОЕ, УНИКАЛЬНОЕ И РАЗНООБРАЗНОЕ упражнение типа "${effectiveType}" для изучения языка: "${cleanTargetSubject}" (код курса: ${subjectId}). Тема: ${topic}.
 ${difficultyInstruction}
-Изучаемый язык курса: ${getSpeakerLanguageName(subjectId) !== 'русский язык (Russian)' || subjectId === 'ru' ? getSpeakerLanguageName(subjectId) : cleanTargetSubject}.
+Изучаемый язык курса: ${courseLangLabel}.
 Язык интерфейса/перевода обучающегося: ${translationLangName}.
 СТРОГОЕ ПРАВИЛО НАПРАВЛЕНИЯ:
-- Поле "originalSentence" ДОЛЖНО быть написано на 100% ТОЛЬКО на изучаемом языке ("${cleanTargetSubject}", код: ${subjectId}) с использованием его подлинного алфавита/письменности! КАТЕГОРИЧЕСКИ ЗАПРЕЩЕНО вставлять русские или английские заголовки, пояснения, мета-описания вроде «Модуль» или перевод в скобках внутри "originalSentence"!
+- Поле "originalSentence" ДОЛЖНО быть написано на 100% ТОЛЬКО на изучаемом языке ("${courseLangLabel}", код: ${subjectId}) с использованием его подлинного алфавита/письменности! КАТЕГОРИЧЕСКИ ЗАПРЕЩЕНО вставлять русские или английские заголовки, пояснения, мета-описания вроде «Модуль» или перевод в скобках внутри "originalSentence"!
 - Поле "targetTranslation" ДОЛЖНО быть точным полным переводом (${difficultyLevel === 'hard' ? 'длинный многосоставный перевод из 18–32 слов' : difficultyLevel === 'medium' ? 'развёрнутый перевод среднего уровня из 11–18 слов' : 'точный перевод из 5–10 слов'}), написанным ТОЛЬКО на языке пользователя (${translationLangName}).
 - Поле "wordBank" ДОЛЖНО содержать ВСЕ слова из "targetTranslation" + 3-4 правдоподобных слова-дистрактора на языке пользователя (${translationLangName}).
 НЕ меняй языки местами! Код уникальности: ${nonce}.`;
+    } else {
+      prompt = isSameLang
+        ? `Generate a UNIQUE exercise of type "${effectiveType}" in language "${courseLangLabel}" (code: ${subjectId}). Topic: ${topic}.${strictNonRuRule}
+${difficultyInstruction}
+Since the target language matches the UI language (${translationLangName}):
+- "originalSentence": authentic natural text strictly in ${courseLangLabel} (${difficultyLevel === 'hard' ? '3 lines separated by \\n, 24–40 words' : difficultyLevel === 'medium' ? '1–2 lines, 14–22 words' : '1 line, 5–10 words'}).
+- "targetTranslation": natural paraphrase or clear meaning explanation STRICTLY in ${translationLangName}.
+- "wordBank": words from targetTranslation + 3–4 plausible distractors STRICTLY in ${translationLangName}.
+Unique nonce: ${nonce}.`
+        : `Generate a RANDOM, UNIQUE exercise of type "${effectiveType}" for learning the language "${courseLangLabel}" (course code: ${subjectId}). Topic: ${topic}.${strictTranslationNonRuRule}
+${difficultyInstruction}
+Target language being learned: ${courseLangLabel} (code: ${subjectId}).
+Student's interface & translation language: ${translationLangName} (ISO code: ${userLanguage}).
+STRICT DIRECTION RULE:
+- "originalSentence": MUST be written 100% ONLY in the target course language (${courseLangLabel}, code: ${subjectId}) using its authentic native script! NEVER insert Russian words, headers, or parenthetical translations inside "originalSentence".
+- "targetTranslation": MUST be an accurate complete translation (${difficultyLevel === 'hard' ? '18–32 words' : difficultyLevel === 'medium' ? '11–18 words' : '5–10 words'}) written STRICTLY in ${translationLangName} (NO Russian unless ${translationLangName} is Russian).
+- "wordBank": ALL words of "targetTranslation" + 3–4 plausible distractors written STRICTLY in ${translationLangName}.
+Unique nonce: ${nonce}.`;
+    }
   } else {
     prompt = `Generate a new UNIQUE task for subject "${cleanTargetSubject}" strictly in ${translationLangName}.${strictNonRuRule} ${difficultyInstruction}
 - "originalSentence": ${difficultyLevel === 'hard' ? 'multi-line complex scenario (3 lines with \\n, 24–40 words)' : difficultyLevel === 'medium' ? 'medium-level question (1–2 lines, 14–22 words)' : 'simple question (5–10 words)'} 100% in ${translationLangName}.
@@ -2024,8 +2129,12 @@ Unique nonce: ${nonce}.`;
     let orig = String(data?.originalSentence || '').trim();
     let trans = String(data?.targetTranslation || '').trim();
 
-    const isCyrillicUi = ['ru', 'kk', 'uk', 'be', 'ky', 'tg', 'cu'].includes(userLanguage || 'ru');
-    const hasCyrillicLeak = !isLanguage && !isCyrillicUi && /[А-Яа-яЁё]/.test(`${orig} ${trans}`);
+    const CYRILLIC_COURSES = new Set(['ru', 'uk', 'be', 'kk', 'ky', 'tg', 'tt', 'cv', 'cu', 'tab', 'rf-chuvash', 'rf-tatar']);
+    const sLower = (subjectId || '').toLowerCase();
+    const isCyrillicCourse = CYRILLIC_COURSES.has(sLower) || sLower.startsWith('rf-');
+    const isCyrillicUi = ['ru', 'kk', 'uk', 'be', 'ky', 'tg', 'cu'].includes(uiCode);
+    const leakText = !isLanguage || !isCyrillicCourse ? `${orig} ${trans}` : trans;
+    const hasCyrillicLeak = !isCyrillicUi && /[А-Яа-яЁё]/.test(leakText);
 
     if (
       hasCyrillicLeak ||
@@ -2033,12 +2142,13 @@ Unique nonce: ${nonce}.`;
         (isHardOutputTooShort(orig, 18, 110) || isCannedConversationStub(orig)))
     ) {
       const retryReason = hasCyrillicLeak
-        ? `CRITICAL: Your previous output contained Russian/Cyrillic text! Rewrite 100% of "originalSentence", "targetTranslation", and "wordBank" strictly in ${translationLangName} (${userLanguage}) with ZERO Russian words.`
+        ? `CRITICAL: Your previous output contained Russian/Cyrillic text! Rewrite with ZERO Russian words. Keep "originalSentence" strictly in ${isLanguage ? (SPEAKER_LANG_NAMES[subjectId] || cleanTargetSubject) : translationLangName}, and write "targetTranslation" and "wordBank" 100% strictly in ${translationLangName} (${userLanguage}).`
         : 'IMPORTANT: The previous response was too short! Write "originalSentence" in 3–4 full lines separated by \\n (at least 25–45 words) and provide a complete detailed "targetTranslation"!';
       const retryData = await requestExercise(MODEL_PRO, retryReason);
       const retryOrig = String(retryData?.originalSentence || '').trim();
       const retryTrans = String(retryData?.targetTranslation || '').trim();
-      if (retryOrig && retryTrans && (!hasCyrillicLeak || !/[А-Яа-яЁё]/.test(`${retryOrig} ${retryTrans}`))) {
+      const retryLeakText = !isLanguage || !isCyrillicCourse ? `${retryOrig} ${retryTrans}` : retryTrans;
+      if (retryOrig && retryTrans && (!hasCyrillicLeak || !/[А-Яа-яЁё]/.test(retryLeakText))) {
         data = retryData;
         orig = retryOrig;
         trans = retryTrans;
@@ -2083,17 +2193,20 @@ export const checkAnswerWithAI = async (
   subject: string,
   userAnswer: string,
   correctAnswer: string,
-  isMax: boolean = false
+  isMax: boolean = false,
+  userLanguage: string = 'ru'
 ): Promise<{ isCorrect: boolean; feedback: string; isFallback?: boolean }> => {
   assertOnlineOrThrow();
+  const isRuUi = (userLanguage || 'ru').trim().toLowerCase() === 'ru';
+  const uiLangName = getSpeakerLanguageName(userLanguage);
 
   // Simple exact check first (online-only)
-  if (!userAnswer) return { isCorrect: false, feedback: "No answer provided" };
+  if (!userAnswer) return { isCorrect: false, feedback: isRuUi ? "Ответ не введён" : "No answer provided" };
   const normUser = userAnswer.trim().toLowerCase().replace(/[.,!?;]/g, '');
   const normCorrect = correctAnswer.trim().toLowerCase().replace(/[.,!?;]/g, '');
   
   if (normUser === normCorrect) {
-      return { isCorrect: true, feedback: "Верно!" };
+      return { isCorrect: true, feedback: isRuUi ? "Верно!" : "Correct!" };
   }
 
   try {
@@ -2106,7 +2219,7 @@ export const checkAnswerWithAI = async (
         The target correct answer is: "${correctAnswer}".
         My answer was: "${userAnswer}".
         Is my answer correct or mathematically/semantically equivalent? (Allow small typos, spacing, or formatting differences).
-        Return JSON: { "isCorrect": boolean, "feedback": string (in Russian or English) }`,
+        Return JSON: { "isCorrect": boolean, "feedback": string (write feedback strictly in ${uiLangName}${!isRuUi ? ', NEVER in Russian' : ''}) }`,
         config: {
           responseMimeType: "application/json",
           responseSchema: {
@@ -2124,7 +2237,9 @@ export const checkAnswerWithAI = async (
     if (typeof result?.isCorrect === 'boolean') {
       return {
         isCorrect: result.isCorrect,
-        feedback: String(result.feedback || (result.isCorrect ? "Верно!" : `Правильный ответ: ${correctAnswer}`)),
+        feedback: String(result.feedback || (result.isCorrect
+          ? (isRuUi ? "Верно!" : "Correct!")
+          : (isRuUi ? `Правильный ответ: ${correctAnswer}` : `Correct answer: ${correctAnswer}`))),
         isFallback: false
       };
     }
@@ -2137,7 +2252,9 @@ export const checkAnswerWithAI = async (
     const isCorrect = normUser === normCorrect || (normCorrect.includes(normUser) && normUser.length >= 3);
     return { 
         isCorrect, 
-        feedback: isCorrect ? "Правильно!" : `Правильный ответ: ${correctAnswer}`, 
+        feedback: isCorrect
+          ? (isRuUi ? "Правильно!" : "Correct!")
+          : (isRuUi ? `Правильный ответ: ${correctAnswer}` : `Correct answer: ${correctAnswer}`),
         isFallback: false 
     };
   }
@@ -2415,19 +2532,33 @@ export const startRoleplay = async (
     const isArabic = sId === 'ar' || cleanSubject.toLowerCase().includes('араб') || cleanSubject.toLowerCase().includes('arabic');
     const isChuvash = sId === 'cv' || sId === 'rf-chuvash' || cleanSubject.toLowerCase().includes('чуваш') || cleanSubject.toLowerCase().includes('chuvash');
 
-    const chuvashScenarios = [
-        "Саламлашу тата паллашу (Знакомство и приветствие)",
-        "Шкулта тата кӗнекесар библиотекара (В школе и библиотеке)",
-        "Апатланни тата чей ӗҫни (За чаем и угощением)",
-        "Тӑван ялти пурнӑҫ (В родной деревне)"
-    ];
+    const chuvashScenarios = isRuUi
+      ? [
+          "Саламлашу тата паллашу (Знакомство и приветствие)",
+          "Шкулта тата кӗнекесар библиотекара (В школе и библиотеке)",
+          "Апатланни тата чей ӗҫни (За чаем и угощением)",
+          "Тӑван ялти пурнӑҫ (В родной деревне)"
+        ]
+      : [
+          "Саламлашу тата паллашу (Greetings & Introductions)",
+          "Шкулта тата кӗнекесарта (At School & Library)",
+          "Апатланни тата чей ӗҫни (Tea & Mealtime)",
+          "Тӑван ялти пурнӑҫ (Life in the Village)"
+        ];
 
-    const arabicScenarios = [
-        "في المقهى (Заказ в арабском кафе)",
-        "التعارف والتحية (Знакомство и приветствие)",
-        "في السوق والتبضع (В магазине и на рынке)",
-        "السفر في المطار (Путешествие и аэропорт)"
-    ];
+    const arabicScenarios = isRuUi
+      ? [
+          "في المقهى (Заказ в арабском кафе)",
+          "التعارف والتحية (Знакомство и приветствие)",
+          "في السوق والتبضع (В магазине и на рынке)",
+          "السفر في المطار (Путешествие и аэропорт)"
+        ]
+      : [
+          "في المقهى (Ordering at an Arabic Café)",
+          "التعارف والتحية (Introductions & Greetings)",
+          "في السوق والتبضع (Shopping at the Market)",
+          "السفر في المطار (Travel & Airport)"
+        ];
 
     const scenario = isChuvash
         ? chuvashScenarios[Math.floor(Math.random() * chuvashScenarios.length)]
@@ -2449,10 +2580,10 @@ export const startRoleplay = async (
         const prompt = isNonLang
             ? `You are an expert, friendly ${cleanSubject} tutor in an interactive dialogue. Communicate strictly in ${uiLangName}. ${lengthRule}`
             : isChuvash
-                ? `Ты дружелюбный, эрудированный собеседник на ЧУВАШСКОМ ЯЗЫКЕ (Чӑвашла). Тема: "${scenario}". Напиши развёрнутое, живое и содержательное приветствие из ${difficultyLevel === 'hard' ? '4–6 сложных предложений в 2 абзаца (через \\n\\n)' : difficultyLevel === 'medium' ? '3–4 полных предложений' : '2–3 простых предложений'} на правильном чувашском языке (с буквами Ӑ, Ӗ, Ҫ, Ӳ), в скобках добавь перевод на ${uiLangName} и задай интересный вопрос. НИКАКОГО АНГЛИЙСКОГО БЕЗ НЕОБХОДИМОСТИ!`
+                ? `You are an articulate native Chuvash (Чӑвашла) conversation tutor. Scenario: "${scenario}". ${lengthRule} Write a vivid, natural Chuvash greeting using authentic Chuvash letters (Ӑ, Ӗ, Ҫ, Ӳ), with translation strictly in ${uiLangName} in parentheses, and ask an engaging question.${!isRuUi ? ' NEVER use Russian.' : ''}`
                 : isArabic
-                    ? `You are an AI Arabic conversation partner in a roleplay. Scenario: "${scenario}". Greet the student in rich, natural Arabic (with translation in ${uiLangName} in parentheses). When mentioning numbers or prices, display dual numerals: Western/European digits on the left and Eastern Arabic digits on the right (e.g. 1 / ١, 5 / ٥, 10 / ١٠). Do not replace modern European digits. ${lengthRule}`
-                    : `Act as an articulate native tutor who speaks ${cleanSubject} (course code: ${subjectId}). Start a rich, immersive, multi-paragraph conversation STRICTLY in ${cleanSubject} about a concrete realistic scenario. ${lengthRule} STRICT PROHIBITION: NEVER write short generic one-line English greeting stubs or offer generic help; dive straight into a vivid topic and invite the student to reply in detail in ${cleanSubject}.`;
+                    ? `You are an AI Arabic conversation partner in a roleplay. Scenario: "${scenario}". Greet the student in rich, natural Arabic (with translation in ${uiLangName} in parentheses). When mentioning numbers or prices, display dual numerals: Western/European digits on the left and Eastern Arabic digits on the right (e.g. 1 / ١, 5 / ٥, 10 / ١٠). Do not replace modern European digits. ${lengthRule}${!isRuUi ? ' NEVER use Russian.' : ''}`
+                    : `Act as an articulate native tutor who speaks ${cleanSubject} (course code: ${subjectId}). Start a rich, immersive, multi-paragraph conversation STRICTLY in ${cleanSubject} about a concrete realistic scenario. ${lengthRule} STRICT PROHIBITION: NEVER write short generic one-line English greeting stubs or offer generic help; dive straight into a vivid topic and invite the student to reply in detail in ${cleanSubject}.${!isRuUi ? ` For any side translation or hint, use strictly ${uiLangName} and NEVER use Russian.` : ''}`;
 
         const response = await ai.models.generateContent({
           model: targetModel,
@@ -2505,8 +2636,9 @@ export const replyToRoleplay = async (
     assertOnlineOrThrow();
     const cleanSubject = sanitizeSubjectName(subject);
     const sId = (subjectId || '').toLowerCase();
+    const isRuUi = (userLanguage || 'ru').trim().toLowerCase() === 'ru';
     if (sId === 'tlh') {
-        throw new Error(userLanguage === 'en' ? 'Roleplays are restricted for Beta Klingon!' : 'Roleplays ограничены для Бета-курса клингонского языка!');
+        throw new Error(!isRuUi ? 'Roleplays are restricted for Beta Klingon!' : 'Roleplays ограничены для Бета-курса клингонского языка!');
     }
     const isNonLang = ['math', 'music', 'chess', 'coding', 'art', 'logic', 'physics', 'astronomy', 'finance'].includes(sId) || /матем|музык|шахмат|программ|рисован|каллиграф|логик|физик|астроном|финанс/i.test(subject);
     const uiLangName = getSpeakerLanguageName(userLanguage);
@@ -2524,12 +2656,12 @@ export const replyToRoleplay = async (
         const ai = createGenAiClient();
         const context = history.map(m => `${m.role}: ${m.text}`).join('\n');
         const roleInstruction = isNonLang
-          ? `You are a knowledgeable ${cleanSubject} tutor. Respond directly to what the user said strictly in ${uiLangName}. ${replyDepthRule}`
+          ? `You are a knowledgeable ${cleanSubject} tutor. Respond directly to what the user said strictly in ${uiLangName}. ${replyDepthRule}${!isRuUi ? ' NEVER use Russian.' : ''}`
           : isChuvash
-            ? `You are a warm, articulate Chuvash language tutor from Cheboksary. Reply in rich natural Chuvash (Чӑвашла) using letters Ӑ, Ӗ, Ҫ, Ӳ with translation in ${uiLangName} in parentheses. ${replyDepthRule} NEVER USE ENGLISH UNLESS UI LANGUAGE IS ENGLISH.`
+            ? `You are a warm, articulate Chuvash language tutor from Cheboksary. Reply in rich natural Chuvash (Чӑвашла) using letters Ӑ, Ӗ, Ҫ, Ӳ with translation in ${uiLangName} in parentheses. ${replyDepthRule}${!isRuUi ? ' NEVER use Russian.' : ''}`
             : isArabic
-              ? `You are an articulate Arabic language tutor. Reply in rich natural Arabic with RTL formatting. If numbers, prices or counts are mentioned, use dual Arabic numerals: European/Western digits on the left and Eastern Arabic digits on the right (e.g. 1 / ١, 5 / ٥, 10 / ١٠). Do not break modern digits. ${replyDepthRule} If user made a mistake in Arabic, provide a detailed grammar correction in ${uiLangName}.`
-              : `You are a native tutor in ${cleanSubject}. Reply naturally, richly, and directly to what the user just said STRICTLY in ${cleanSubject}. ${replyDepthRule} STRICT PROHIBITION: NEVER respond with generic one-line English praise or canned filler; always develop the topic in depth in ${cleanSubject}. If the user made any grammar, tense, or vocabulary mistake, explain it thoroughly in "correction" (in ${uiLangName}).`;
+              ? `You are an articulate Arabic language tutor. Reply in rich natural Arabic with RTL formatting. If numbers, prices or counts are mentioned, use dual Arabic numerals: European/Western digits on the left and Eastern Arabic digits on the right (e.g. 1 / ١, 5 / ٥, 10 / ١٠). Do not break modern digits. ${replyDepthRule} If user made a mistake in Arabic, provide a detailed grammar correction in ${uiLangName}.${!isRuUi ? ' NEVER use Russian.' : ''}`
+              : `You are a native tutor in ${cleanSubject}. Reply naturally, richly, and directly to what the user just said STRICTLY in ${cleanSubject}. ${replyDepthRule} STRICT PROHIBITION: NEVER respond with generic one-line English praise or canned filler; always develop the topic in depth in ${cleanSubject}. If the user made any grammar, tense, or vocabulary mistake, explain it thoroughly in "correction" (in ${uiLangName}${!isRuUi ? ', NEVER in Russian' : ''}).`;
 
         const prompt = `${context}\nUser: ${userMessageText}\n${roleInstruction}\n${DUOLINGO_FAMILY_SAFE_AI_RULE}${extraRule ? `\n${extraRule}` : ''}\nReturn valid JSON: { "text": "...", "correction": "..." }`;
 
@@ -2742,9 +2874,10 @@ const MINIMAL_PAIRS_BANK: Record<string, Array<{ wordA: string; wordB: string; d
     ]
 };
 
-const getCuratedIllusion = (subject: string, subjectId: string): { soundText: string; optionA: string; optionB: string; correctOption: 'A' | 'B'; explanation: string } => {
+const getCuratedIllusion = (subject: string, subjectId: string, userLanguage: string = 'ru'): { soundText: string; optionA: string; optionB: string; correctOption: 'A' | 'B'; explanation: string } => {
     const sId = (subjectId || '').toLowerCase();
     const sName = sanitizeSubjectName(subject).toLowerCase();
+    const isRuUi = (userLanguage || 'ru').trim().toLowerCase() === 'ru';
 
     let langKey = '';
     if (MINIMAL_PAIRS_BANK[sId]) langKey = sId;
@@ -2789,13 +2922,16 @@ const getCuratedIllusion = (subject: string, subjectId: string): { soundText: st
         optionA: optA,
         optionB: optB,
         correctOption,
-        explanation: item.diffRu
+        explanation: isRuUi ? item.diffRu : (item.diffEn || item.diffRu)
     };
 };
 
-export const generateIllusion = async (subject: string, subjectId: string): Promise<Exercise> => {
+export const generateIllusion = async (subject: string, subjectId: string, userLanguage: string = 'ru'): Promise<Exercise> => {
     assertOnlineOrThrow();
     const cleanSubject = sanitizeSubjectName(subject);
+    const uiCode = (userLanguage || 'ru').trim().toLowerCase();
+    const isRuUi = uiCode === 'ru' || uiCode === 'russian';
+    const uiLangName = getSpeakerLanguageName(userLanguage);
     try {
         const data = await fetchWithTimeout(callGeminiWithRetry(async () => {
             const ai = createGenAiClient();
@@ -2808,7 +2944,7 @@ IMPORTANT RULES:
 - Choose one of them as 'soundText' (which the audio will pronounce).
 - Set 'optionA' and 'optionB' to the two words.
 - Set 'correctOption' to "A" or "B" depending on which one matches 'soundText'.
-- Provide a helpful, clear linguistic explanation in Russian highlighting the acoustic difference to listen for.
+- Provide a helpful, clear linguistic explanation STRICTLY in ${uiLangName} highlighting the acoustic difference to listen for.${!isRuUi ? ' NEVER write any Russian words in "explanation".' : ''}
 Return valid JSON.`,
                 config: {
                     responseMimeType: "application/json",
@@ -2824,11 +2960,16 @@ Return valid JSON.`,
 
         const badWordRegex = /^(test|toast|sample|hello|dummy)$/i;
         if (!data || !data.soundText || !data.optionA || !data.optionB || badWordRegex.test(String(data.soundText)) || badWordRegex.test(String(data.optionA)) || badWordRegex.test(String(data.optionB))) {
-            const curated = getCuratedIllusion(cleanSubject, subjectId);
+            const curated = getCuratedIllusion(cleanSubject, subjectId, userLanguage);
             return { id: crypto.randomUUID(), type: 'illusion', originalSentence: "Sound Illusion", targetTranslation: "", wordBank: [], illusionData: curated };
         }
 
+        const isCyrillicUi = ['ru', 'kk', 'uk', 'be', 'ky', 'tg', 'cu'].includes(uiCode);
+        const rawExpl = String(data.explanation || '').trim();
         const validCorrect: 'A' | 'B' = (data.correctOption === 'B' || data.correctOption === 'b') ? 'B' : 'A';
+        const safeExpl = (!isCyrillicUi && /[А-Яа-яЁё]/.test(rawExpl)) || !rawExpl
+          ? getCuratedIllusion(cleanSubject, subjectId, userLanguage).explanation
+          : rawExpl;
         return {
             id: crypto.randomUUID(),
             type: 'illusion',
@@ -2840,7 +2981,7 @@ Return valid JSON.`,
                 optionA: String(data.optionA),
                 optionB: String(data.optionB),
                 correctOption: validCorrect,
-                explanation: String(data.explanation || "Обратите внимание на тонкие различия в произношении звуков.")
+                explanation: safeExpl || (isRuUi ? "Обратите внимание на тонкие различия в произношении звуков." : "Pay close attention to the subtle phonetic contrast.")
             }
         };
     } catch (e) {
@@ -2848,7 +2989,7 @@ Return valid JSON.`,
             notifyNetworkOffline();
             throw new Error(OFFLINE_INTERNET_REQUIRED_MESSAGE);
         }
-        throw e instanceof Error ? e : new Error('Ошибка генерации звуковой иллюзии');
+        throw e instanceof Error ? e : new Error(isRuUi ? 'Ошибка генерации звуковой иллюзии' : 'Sound illusion generation failed');
     }
 };
 
@@ -3159,6 +3300,8 @@ export const generateReading = async (
     const topic = TOPICS[Math.floor(Math.random() * TOPICS.length)];
     const cleanSubject = sanitizeSubjectName(subject);
     const sId = (subjectId || '').toLowerCase();
+    const uiCode = (userLanguage || 'ru').trim().toLowerCase();
+    const isRuUi = uiCode === 'ru' || uiCode === 'russian';
     const uiLangName = getSpeakerLanguageName(userLanguage);
     const isNonLang = ['math', 'music', 'chess', 'coding', 'art', 'logic', 'physics', 'astronomy', 'finance'].includes(sId) || /матем|музык|шахмат|программ|рисован|каллиграф|логик|физик|астроном|финанс/i.test(subject);
     const isRf = sId.startsWith('rf-') || sId === 'cv' || subject.toLowerCase().includes('республик') || subject.toLowerCase().includes('чуваш') || subject.toLowerCase().includes('татар') || subject.toLowerCase().includes('башкир');
@@ -3177,21 +3320,35 @@ export const generateReading = async (
               ? 'развёрнутый многострочный текст среднего уровня (2–3 абзаца, разделённых \\n\\n, 5–7 полноценных предложений со сложносочинёнными конструкциями)'
               : 'понятный учебный текст базового уровня (2 абзаца, разделённых \\n\\n, 3–4 простых предложения)';
             const blanksCountRu = isHard ? '5–7 ключевых слов' : isMedium ? '4–5 ключевых слов' : '2–3 ключевых слова';
+            const sentenceSpecEn = isHard
+              ? 'a LONG, rich, complex multi-paragraph passage (3–4 full paragraphs separated by \\n\\n, 8–12 detailed sentences)'
+              : isMedium
+              ? 'a well-developed intermediate text (2–3 paragraphs separated by \\n\\n, 5–7 structured sentences)'
+              : 'a clear accessible beginner passage (2 paragraphs separated by \\n\\n, 3–4 simple sentences)';
+            const blanksCountEn = isHard ? '5–7 key words' : isMedium ? '4–5 key words' : '2–3 key words';
 
             prompt = isNonLang
-                ? `Создай подробное упражнение на чтение с пропусками по предмету "${cleanSubject}" (тема: "${topic}", уровень: ${difficultyLevel}) строго на языке: ${uiLangName}.
-                Напиши ${sentenceSpecRu}, выделив ${blanksCountRu} для пропусков "___". НЕ делай короткий обрывок!
-                Верни JSON: title, text (многоабзацный текст через \\n\\n с маркерами "___"), blanks ([{ id: "b1", word: "..." }]), wordBank (все правильные слова + 3–5 дистракторов).`
+                ? (isRuUi
+                  ? `Создай подробное упражнение на чтение с пропусками по предмету "${cleanSubject}" (тема: "${topic}", уровень: ${difficultyLevel}) строго на языке: ${uiLangName}.
+                  Напиши ${sentenceSpecRu}, выделив ${blanksCountRu} для пропусков "___". НЕ делай короткий обрывок!
+                  Верни JSON: title, text (многоабзацный текст через \\n\\n с маркерами "___"), blanks ([{ id: "b1", word: "..." }]), wordBank (все правильные слова + 3–5 дистракторов).`
+                  : `Create a detailed fill-in-the-blanks reading exercise for subject "${cleanSubject}" (topic: "${topic}", difficulty: ${difficultyLevel}) 100% STRICTLY in ${uiLangName} (code: ${userLanguage}). NEVER write any Russian text.
+                  Write ${sentenceSpecEn} in ${uiLangName} and replace ${blanksCountEn} with "___".
+                  Return JSON: title (in ${uiLangName}), text (multi-paragraph passage in ${uiLangName} with \\n\\n and "___"), blanks ([{ id: "b1", word: "..." }]), wordBank (all correct words + 3–5 distractors strictly in ${uiLangName}).`)
                 : isRf
-                ? `Создай развёрнутое упражнение на чтение для курса "${cleanSubject}" (уровень: ${difficultyLevel}) на тему: "${topic}".
-                Напиши ${sentenceSpecRu} на целевом языке или языке региона. Заголовок и пояснения — на ${uiLangName}.
-                Выдели ${blanksCountRu} для пропусков ("___").
-                Верни JSON:
-                - title: Выразительный заголовок.
-                - text: Многоабзацный текст (через \\n\\n), где пропущенные слова заменены на "___".
-                - blanks: Массив объектов { id: "b1", word: "правильноеСлово" } по порядку пропусков.
-                - wordBank: Массив строк, включающий все правильные слова и 3–5 правдоподобных дистракторов.`
-                : `Generate a ${isHard ? 'LONG, rich, complex multi-paragraph' : isMedium ? 'well-developed intermediate B1' : 'clear, accessible A1-A2'} reading comprehension exercise STRICTLY in ${cleanSubject} (code: ${subjectId}) about ${topic}.
+                ? (isRuUi
+                  ? `Создай развёрнутое упражнение на чтение для курса "${cleanSubject}" (уровень: ${difficultyLevel}) на тему: "${topic}".
+                  Напиши ${sentenceSpecRu} на целевом языке или языке региона. Заголовок и пояснения — на ${uiLangName}.
+                  Выдели ${blanksCountRu} для пропусков ("___").
+                  Верни JSON:
+                  - title: Выразительный заголовок.
+                  - text: Многоабзацный текст (через \\n\\n), где пропущенные слова заменены на "___".
+                  - blanks: Массив объектов { id: "b1", word: "правильноеСлово" } по порядку пропусков.
+                  - wordBank: Массив строк, включающий все правильные слова и 3–5 правдоподобных дистракторов.`
+                  : `Create a detailed fill-in-the-blanks reading exercise for the regional course "${cleanSubject}" (difficulty: ${difficultyLevel}) about "${topic}".
+                  Write ${sentenceSpecEn} in the target language, and titles STRICTLY in ${uiLangName} (NEVER Russian unless ${uiLangName} is Russian). Replace ${blanksCountEn} with "___".
+                  Return JSON: title, text (with \\n\\n and "___"), blanks ([{ id: "b1", word: "exactWord" }]), wordBank (all correct words + 3–5 distractors).`)
+                : `Generate a ${isHard ? 'LONG, rich, complex multi-paragraph' : isMedium ? 'well-developed intermediate B1' : 'clear, accessible A1-A2'} reading comprehension exercise STRICTLY in ${cleanSubject} (code: ${subjectId}) about ${topic}.${!isRuUi ? ' NEVER include any Russian words.' : ''}
                 Create a detailed text (${isHard ? '3–4 full paragraphs separated by \\n\\n, 8–12 complex multi-clause sentences with advanced B2–C1 vocabulary' : isMedium ? '2–3 paragraphs separated by \\n\\n, 5–7 structured B1 sentences' : '2 short paragraphs separated by \\n\\n, 3–4 everyday A1-A2 sentences'}) in ${cleanSubject}.
                 Identify ${isHard ? '5–7' : isMedium ? '4–5' : '2–3'} key words to be replaced with exact placeholder "___".
                 Return JSON with:
@@ -3215,24 +3372,41 @@ export const generateReading = async (
               : isMedium
               ? 'развёрнутый многострочный контекст среднего уровня (2 абзаца через \\n\\n, 4–6 предложений)'
               : 'короткий понятный контекст базового уровня (2–3 простых предложения)';
+            const contextSpecEn = isHard
+              ? 'a detailed multi-paragraph literary or analytical passage (3 paragraphs separated by \\n\\n, 7–10 complex sentences)'
+              : isMedium
+              ? 'a well-developed intermediate context (2 paragraphs separated by \\n\\n, 4–6 sentences)'
+              : 'a clear beginner context (2–3 simple sentences)';
 
             prompt = isNonLang
-                ? `Создай письменное задание по предмету "${cleanSubject}" (тема: "${topic}", уровень: ${difficultyLevel}) строго на языке: ${uiLangName}.
-                Верни JSON:
-                - title: Выразительный заголовок.
-                - text: ${contextSpecRu}.
-                - prompt: Задание для письменного ответа на ${uiLangName} (${isHard ? '5–8 развёрнутых предложений с аргументацией и примерами' : isMedium ? '3–5 структурированных предложений' : '2–3 простых предложения'}).`
+                ? (isRuUi
+                  ? `Создай письменное задание по предмету "${cleanSubject}" (тема: "${topic}", уровень: ${difficultyLevel}) строго на языке: ${uiLangName}.
+                  Верни JSON:
+                  - title: Выразительный заголовок.
+                  - text: ${contextSpecRu}.
+                  - prompt: Задание для письменного ответа на ${uiLangName} (${isHard ? '5–8 развёрнутых предложений с аргументацией и примерами' : isMedium ? '3–5 структурированных предложений' : '2–3 простых предложения'}).`
+                  : `Create a reading & writing task for subject "${cleanSubject}" (topic: "${topic}", difficulty: ${difficultyLevel}) 100% STRICTLY in ${uiLangName} (code: ${userLanguage}). NEVER output any Russian text.
+                  Return JSON:
+                  - title: descriptive title strictly in ${uiLangName}.
+                  - text: ${contextSpecEn} strictly in ${uiLangName}.
+                  - prompt: writing task instruction strictly in ${uiLangName} (${isHard ? '5–8 detailed sentences with reasoning' : isMedium ? '3–5 structured sentences' : '2–3 simple sentences'}).`)
                 : isRf
-                ? `Создай творческое задание по письму для курса "${cleanSubject}" (уровень: ${difficultyLevel}) на тему: "${topic}".
-                Верни JSON:
-                - title: Выразительный заголовок.
-                - text: ${contextSpecRu} на целевом языке.
-                - prompt: Детальное задание на языке ${uiLangName}, требующее ${isHard ? 'развёрнутого эссе из 5–8 предложений на целевом языке' : isMedium ? 'ответа из 3–5 предложений' : 'простого ответа из 2–3 предложений'}.`
-                : `Generate a ${isHard ? 'rich, complex' : isMedium ? 'structured intermediate' : 'clear beginner'} creative writing and reading prompt in ${cleanSubject} (code: ${subjectId}) about ${topic}.
+                ? (isRuUi
+                  ? `Создай творческое задание по письму для курса "${cleanSubject}" (уровень: ${difficultyLevel}) на тему: "${topic}".
+                  Верни JSON:
+                  - title: Выразительный заголовок.
+                  - text: ${contextSpecRu} на целевом языке.
+                  - prompt: Детальное задание на языке ${uiLangName}, требующее ${isHard ? 'развёрнутого эссе из 5–8 предложений на целевом языке' : isMedium ? 'ответа из 3–5 предложений' : 'простого ответа из 2–3 предложений'}.`
+                  : `Create a creative reading & writing prompt for "${cleanSubject}" (difficulty: ${difficultyLevel}) about "${topic}".
+                  Return JSON:
+                  - title: vivid title in ${uiLangName} (NEVER Russian unless ${uiLangName} is Russian).
+                  - text: ${contextSpecEn} in the target language.
+                  - prompt: clear writing task strictly in ${uiLangName} asking for ${isHard ? '5–8 sentences' : isMedium ? '3–5 sentences' : '2–3 sentences'}.`)
+                : `Generate a ${isHard ? 'rich, complex' : isMedium ? 'structured intermediate' : 'clear beginner'} creative writing and reading prompt in ${cleanSubject} (code: ${subjectId}) about ${topic}.${!isRuUi ? ' NEVER include any Russian text.' : ''}
                 Return JSON with:
                 - title: A vivid title in ${cleanSubject}.
                 - text: ${isHard ? 'A long, immersive multi-paragraph passage or scenario (3 paragraphs separated by \\n\\n, 7–10 complex multi-clause sentences in ' + cleanSubject + ')' : isMedium ? 'A well-developed context (2 paragraphs separated by \\n\\n, 4–6 sentences in ' + cleanSubject + ')' : 'A friendly 2–3 sentence context in ' + cleanSubject}.
-                - prompt: A clear instruction (strictly in ${uiLangName}) asking the student to write ${isHard ? 'an extended, structured response (6–10 complex sentences in ' + cleanSubject + ' with arguments and specific details)' : isMedium ? 'a well-formed response (3–5 sentences in ' + cleanSubject + ')' : 'a short simple response (2–3 sentences in ' + cleanSubject + ')'}.`;
+                - prompt: A clear instruction (strictly in ${uiLangName}${!isRuUi ? ', NEVER Russian' : ''}) asking the student to write ${isHard ? 'an extended, structured response (6–10 complex sentences in ' + cleanSubject + ' with arguments and specific details)' : isMedium ? 'a well-formed response (3–5 sentences in ' + cleanSubject + ')' : 'a short simple response (2–3 sentences in ' + cleanSubject + ')'}.`;
             schema = {
                 type: Type.OBJECT,
                 properties: {
@@ -3259,11 +3433,20 @@ export const generateReading = async (
         };
 
         let data = await requestReadingJson();
-        if (isHard && data?.text && isHardOutputTooShort(String(data.text), 28, 160)) {
-            const retriedData = await requestReadingJson(
-                'CRITICAL RETRY: Your previous text was too short! Generate a LONG multi-paragraph passage (3–4 paragraphs separated by \\n\\n, at least 8 complex sentences and 80+ words).'
-            );
-            if (retriedData && typeof retriedData.text === 'string' && retriedData.text.trim().length > String(data.text).trim().length) {
+        const isCyrillicUi = ['ru', 'kk', 'uk', 'be', 'ky', 'tg', 'cu'].includes(uiCode);
+        const CYRILLIC_COURSE_IDS = new Set(['ru', 'uk', 'be', 'kk', 'ky', 'tg', 'tt', 'cv', 'cu', 'tab', 'rf-chuvash', 'rf-tatar']);
+        const isCyrillicCourse = !isNonLang && (CYRILLIC_COURSE_IDS.has(sId) || sId.startsWith('rf-'));
+        const leakCheckStr = isNonLang || !isCyrillicCourse
+          ? `${data?.title || ''} ${data?.text || ''} ${data?.prompt || ''}`
+          : `${data?.title || ''} ${data?.prompt || ''}`;
+        const hasReadingCyrillicLeak = !isCyrillicUi && /[А-Яа-яЁё]/.test(leakCheckStr);
+
+        if (hasReadingCyrillicLeak || (isHard && data?.text && isHardOutputTooShort(String(data.text), 28, 160))) {
+            const retryMsg = hasReadingCyrillicLeak
+              ? `CRITICAL RETRY: Your output contained Russian/Cyrillic text! Rewrite 100% with ZERO Russian words. Use strictly ${isNonLang ? uiLangName : cleanSubject} for "text"/"title" and strictly ${uiLangName} for "prompt".`
+              : 'CRITICAL RETRY: Your previous text was too short! Generate a LONG multi-paragraph passage (3–4 paragraphs separated by \\n\\n, at least 8 complex sentences and 80+ words).';
+            const retriedData = await requestReadingJson(retryMsg);
+            if (retriedData && typeof retriedData.text === 'string' && retriedData.text.trim().length > 0) {
                 data = retriedData;
             }
         }
@@ -3316,7 +3499,7 @@ export const generateReading = async (
                 title: String(data.title || cleanSubject),
                 text: data.text,
                 mode: 'write',
-                prompt: String(data.prompt || (userLanguage === 'ru' ? `Напишите развёрнутый ответ на ${cleanSubject} (6–10 предложений)` : `Write a detailed extended response in ${cleanSubject}`))
+                prompt: String(data.prompt || (isRuUi ? `Напишите развёрнутый ответ на ${cleanSubject} (6–10 предложений)` : `Write a detailed extended response in ${cleanSubject}`))
             }
         };
 
@@ -3325,7 +3508,7 @@ export const generateReading = async (
             notifyNetworkOffline();
             throw new Error(OFFLINE_INTERNET_REQUIRED_MESSAGE);
         }
-        throw e instanceof Error ? e : new Error('Ошибка генерации задания по чтению');
+        throw e instanceof Error ? e : new Error(isRuUi ? 'Ошибка генерации задания по чтению' : 'Reading exercise generation failed');
     }
 }
 
@@ -3456,12 +3639,16 @@ export interface ChessAiMoveAnalysis {
 export const analyzeChessPosition = async (
   fen: string,
   lastMove?: string,
-  history: string[] = []
+  history: string[] = [],
+  userLanguage: string = 'ru'
 ): Promise<ChessAiMoveAnalysis> => {
   assertOnlineOrThrow();
+  const isRuUi = (userLanguage || 'ru').trim().toLowerCase() === 'ru';
+  const uiLangName = getSpeakerLanguageName(userLanguage);
   try {
     const ai = createGenAiClient();
-    const prompt = `Ты — гроссмейстер и шахматный тренер DuoWindo6601.
+    const prompt = isRuUi
+      ? `Ты — гроссмейстер и шахматный тренер DuoWindo6601.
 Проанализируй текущую шахматную позицию.
 FEN: ${fen}
 Последний ход: ${lastMove || 'Начальная позиция'}
@@ -3474,6 +3661,19 @@ FEN: ${fen}
   "bestMove": "лучший ход в алгебраической нотации (например: e4, Nf3, O-O, Bxe7)",
   "explanation": "краткий понятный комментарий гроссмейстера на русском языке (2-3 предложения), почему ход хорош/плох и какая ключевая идея",
   "threats": "ключевая угроза или тактический мотив (связка, вилка, вскрытое нападение, давление на короля)"
+}`
+      : `You are DuoWindo6601 Grandmaster & Chess Coach. Analyze the current chess position strictly in ${uiLangName} (NEVER use Russian).
+FEN: ${fen}
+Last move: ${lastMove || 'Starting position'}
+History: ${history.slice(-10).join(' ')}
+
+Return ONLY valid JSON without markdown blocks:
+{
+  "eval": number from -15.0 to +15.0,
+  "classification": one of ["brilliant", "best", "excellent", "good", "inaccuracy", "mistake", "blunder"],
+  "bestMove": "best move in algebraic notation (e.g. e4, Nf3, O-O, Bxe7)",
+  "explanation": "2–3 concise sentences strictly in ${uiLangName} explaining why the move works and the main idea",
+  "threats": "main threat or tactical motif strictly in ${uiLangName}"
 }`;
 
     const response = await callGeminiWithRetry(async () => {
@@ -3490,7 +3690,7 @@ FEN: ${fen}
       eval: typeof parsed.eval === 'number' ? parsed.eval : 0,
       classification: parsed.classification || 'good',
       bestMove: parsed.bestMove || '',
-      explanation: parsed.explanation || 'Позиция требует аккуратной позиционной игры.',
+      explanation: parsed.explanation || (isRuUi ? 'Позиция требует аккуратной позиционной игры.' : 'Focus on central control and balanced piece development.'),
       threats: parsed.threats || ''
     };
   } catch (e) {
@@ -3503,14 +3703,15 @@ FEN: ${fen}
       eval: 0,
       classification: 'good',
       bestMove: '',
-      explanation: 'В этой позиции важно контролировать центр и гармонично развивать фигуры.'
+      explanation: isRuUi ? 'В этой позиции важно контролировать центр и гармонично развивать фигуры.' : 'Control the center and develop your pieces harmoniously.'
     };
   }
 };
 
 export const analyzeFullChessGameWithAI = async (
   moves: string[],
-  result?: string
+  result?: string,
+  userLanguage: string = 'ru'
 ): Promise<{
   whiteAccuracy: number;
   blackAccuracy: number;
@@ -3518,9 +3719,12 @@ export const analyzeFullChessGameWithAI = async (
   verdictRu: string;
 }> => {
   assertOnlineOrThrow();
+  const isRuUi = (userLanguage || 'ru').trim().toLowerCase() === 'ru';
+  const uiLangName = getSpeakerLanguageName(userLanguage);
   try {
     const ai = createGenAiClient();
-    const prompt = `Ты — главный шахматный аналитик и гроссмейстер DuoWindo6601.
+    const prompt = isRuUi
+      ? `Ты — главный шахматный аналитик и гроссмейстер DuoWindo6601.
 Проведи полный обзор шахматной партии.
 Ходы партии: ${moves.length > 0 ? moves.join(' ') : 'Партия без ходов'}
 Результат: ${result || 'Не завершена'}
@@ -3531,6 +3735,17 @@ export const analyzeFullChessGameWithAI = async (
   "blackAccuracy": целое число от 50 до 99 (процент точности черных),
   "summary": "Развернутый профессиональный разбор дебюта, миттельшпиля и эндшпиля на русском языке (3-4 абзаца с выделением сильных сторон и главных ошибок)",
   "verdictRu": "Краткий итоговый вердикт одной фразой"
+}`
+      : `You are DuoWindo6601 Chief Chess Analyst. Provide a complete game review strictly in ${uiLangName} (NEVER use Russian).
+Moves: ${moves.length > 0 ? moves.join(' ') : 'No moves played'}
+Result: ${result || 'In progress'}
+
+Return ONLY valid JSON without markdown blocks:
+{
+  "whiteAccuracy": integer from 50 to 99,
+  "blackAccuracy": integer from 50 to 99,
+  "summary": "Detailed opening, middlegame, and endgame analysis in 3–4 paragraphs strictly in ${uiLangName}",
+  "verdictRu": "Brief one-line final verdict strictly in ${uiLangName}"
 }`;
 
     const response = await callGeminiWithRetry(async () => {
@@ -3546,15 +3761,15 @@ export const analyzeFullChessGameWithAI = async (
     return {
       whiteAccuracy: typeof parsed.whiteAccuracy === 'number' ? parsed.whiteAccuracy : 82,
       blackAccuracy: typeof parsed.blackAccuracy === 'number' ? parsed.blackAccuracy : 79,
-      summary: parsed.summary || 'Партия прошла в острой борьбе с взаимными шансами на инициативу.',
-      verdictRu: parsed.verdictRu || 'Качественная боевая партия!'
+      summary: parsed.summary || (isRuUi ? 'Партия прошла в острой борьбе с взаимными шансами на инициативу.' : 'A sharp, competitive game with balanced initiative chances.'),
+      verdictRu: parsed.verdictRu || (isRuUi ? 'Качественная боевая партия!' : 'Well-fought strategic game!')
     };
   } catch (e) {
     if (isNetworkDisconnectError(e) || !isAppOnlineNow()) {
       notifyNetworkOffline();
       throw new Error(OFFLINE_INTERNET_REQUIRED_MESSAGE);
     }
-    throw e instanceof Error ? e : new Error('Ошибка анализа шахматной партии');
+    throw e instanceof Error ? e : new Error(isRuUi ? 'Ошибка анализа шахматной партии' : 'Chess game analysis error');
   }
 };
 
