@@ -1,4 +1,10 @@
-import { normalizeChurchSlavonicForTts, normalizeCourseLangCode, resolvePhoneticTtsTarget } from './multilingualTtsHelper';
+import {
+  normalizeChurchSlavonicForTts,
+  normalizeCourseLangCode,
+  resolvePhoneticTtsTarget,
+  NON_LANGUAGE_COURSE_IDS,
+  getActiveAppLanguage,
+} from './multilingualTtsHelper';
 import { playKlingonSpeech } from './klingonSpeechService';
 
 export type OfflineVoiceProfileId = 'classic' | 'warm' | 'bright' | 'deep';
@@ -412,12 +418,13 @@ const BCP47_LANG_MAP: Record<string, string> = {
   el: 'el-GR',
   vi: 'vi-VN',
   th: 'th-TH',
+  bn: 'bn-BD',
 };
 
 const SYSTEM_SUPPORTED_LANGS = new Set([
   'en', 'de', 'fr', 'es', 'ja', 'zh', 'ko', 'it', 'pt', 'ru', 'uk',
   'et', 'lv', 'lt', 'tr', 'ar', 'hu', 'fi', 'is', 'pl', 'eu', 'he',
-  'hi', 'sv', 'no', 'id', 'ro', 'nl', 'cs', 'el', 'vi', 'th',
+  'hi', 'sv', 'no', 'id', 'ro', 'nl', 'cs', 'el', 'vi', 'th', 'bn',
 ]);
 
 let sharedOfflineAudioCtx: AudioContext | null = null;
@@ -510,7 +517,7 @@ export interface OfflineSpeakOptions {
 
 export const speakWithOfflineVoice = async (
   rawText: string,
-  lang: string = 'ru',
+  lang?: string,
   slow: boolean = false,
   options?: OfflineSpeakOptions
 ): Promise<boolean> => {
@@ -523,10 +530,26 @@ export const speakWithOfflineVoice = async (
     .trim();
   if (!cleanText) return false;
 
-  const baseLang = normalizeCourseLangCode((lang || 'ru').toLowerCase());
+  const activeUiLang = getActiveAppLanguage();
+  const rawLower = (lang || activeUiLang || 'en').toLowerCase().trim();
+  const resolvedInputLang = NON_LANGUAGE_COURSE_IDS.has(rawLower)
+    ? (/[\u0400-\u052F]/.test(cleanText)
+        ? (['ru', 'uk', 'kk', 'be', 'ky', 'tg', 'tt', 'cv'].includes(activeUiLang) ? activeUiLang : 'ru')
+        : /[\u0600-\u06FF]/.test(cleanText)
+          ? 'ar'
+          : /[\u3040-\u30ff]/.test(cleanText)
+            ? 'ja'
+            : /[\u4e00-\u9fa5]/.test(cleanText)
+              ? 'zh'
+              : /[\uac00-\ud7af]/.test(cleanText)
+                ? 'ko'
+                : (activeUiLang !== 'ru' ? activeUiLang : 'en'))
+    : rawLower;
+
+  const baseLang = normalizeCourseLangCode(resolvedInputLang || activeUiLang || 'en');
 
   // 1. Klingon ('tlh'): 100% client-side SAM WAV synthesis works offline
-  if (baseLang === 'tlh' || lang.toLowerCase() === 'klingon') {
+  if (baseLang === 'tlh' || rawLower === 'klingon') {
     const ok = await playKlingonSpeech(cleanText, slow);
     if (ok) return true;
   }
@@ -548,7 +571,8 @@ export const speakWithOfflineVoice = async (
   const cfg = getOfflineVoiceConfig();
   const profileId = options?.profileId || cfg.profile;
   const profile = OFFLINE_VOICE_PROFILES.find((p) => p.id === profileId) || OFFLINE_VOICE_PROFILES[0];
-  const targetBcp47 = BCP47_LANG_MAP[routed.lang] || BCP47_LANG_MAP[effectiveLang] || routed.lang || 'ru-RU';
+  const fallbackUiBcp = BCP47_LANG_MAP[activeUiLang] || 'en-US';
+  const targetBcp47 = BCP47_LANG_MAP[routed.lang] || BCP47_LANG_MAP[effectiveLang] || routed.lang || fallbackUiBcp;
   const targetPrefix = targetBcp47.split('-')[0].toLowerCase();
 
   // Ensure the corresponding language offline voice pack is marked ready when used locally

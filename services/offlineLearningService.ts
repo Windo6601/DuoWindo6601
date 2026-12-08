@@ -213,7 +213,7 @@ export const downloadOfflineCategoryPack = (
         userLanguage,
       });
       lessonQueue.slice(0, 2).forEach((ex: Exercise) => {
-        saveLessonToCache(course.id, ex);
+        saveLessonToCache(course.id, ex, userLanguage);
         savedCount++;
       });
     }
@@ -225,7 +225,7 @@ export const downloadOfflineCategoryPack = (
         userLanguage,
       });
       if (drawingQueue[0]) {
-        saveLessonToCache(course.id, drawingQueue[0]);
+        saveLessonToCache(course.id, drawingQueue[0], userLanguage);
         savedCount++;
       }
     }

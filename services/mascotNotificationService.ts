@@ -25,7 +25,7 @@ export function getMascotMotivationalNotification(
 ): MascotNotificationMessage {
   const streak = user.streak || 0;
   const userName = user.name || (user.language === 'en' ? 'Learner' : 'Тимур');
-  const isRu = user.language !== 'en';
+  const isRu = user.language === 'ru';
   const timeOfDay = overrideTimeOfDay || getTimeOfDay();
 
   let title = '';

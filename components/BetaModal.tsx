@@ -145,7 +145,7 @@ export const BetaModal: React.FC<BetaModalProps> = ({
     }
   };
 
-  const isRu = user.language !== 'en';
+  const isRu = user.language === 'ru';
   const isBetaMember = Boolean(user.isBetaTester);
 
   if (!isBetaMember) {
@@ -307,7 +307,7 @@ export const BetaModal: React.FC<BetaModalProps> = ({
             <div className="flex items-center justify-between">
               <label className="text-xs font-black text-purple-300 uppercase tracking-wider flex items-center gap-2">
                 <span>🗣️</span>
-                <span>{user.language !== 'en' ? 'Курсы для тех, кто говорит по:' : 'Courses for those who speak:'}</span>
+                <span>{user.language === 'ru' ? 'Курсы для тех, кто говорит по:' : 'Courses for those who speak:'}</span>
               </label>
               <span className="text-[10px] text-gray-400 font-mono">
                 {speakerFilteredCatalog.length} направлений
@@ -822,17 +822,17 @@ export const BetaModal: React.FC<BetaModalProps> = ({
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
             <h4 className="font-black text-xs uppercase tracking-wider text-purple-300 flex items-center space-x-2">
               <span>🌐</span>
-              <span>Бета тестирование: Курс Язык & Переключить язык стран</span>
+              <span>{isRu ? 'Бета тестирование: Курс Язык & Переключить язык стран' : 'Beta Testing: Language Courses & Country Switcher'}</span>
             </h4>
             <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40">
-              🔒 15 заблокировано до 1 ноября 2026 г.
+              {isRu ? '🔒 15 заблокировано до 1 ноября 2026 г.' : '🔒 15 locked until Nov 1, 2026'}
             </span>
           </div>
 
           {/* Available Languages */}
           <div className="p-3 bg-sky-950/20 border border-sky-500/30 rounded-2xl">
             <span className="text-[11px] font-black uppercase tracking-wider text-sky-400 block mb-2">
-              ✨ Сейчас доступны для переключения:
+              {isRu ? '✨ Сейчас доступны для переключения:' : '✨ Available to switch now:'}
             </span>
             <div className="flex flex-wrap gap-1.5">
               {AVAILABLE_SWITCH_LANGUAGES.map(lang => (

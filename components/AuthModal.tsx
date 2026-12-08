@@ -172,7 +172,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [recaptchaToken, setRecaptchaToken] = useState<string | null>(null);
   const [recaptchaError, setRecaptchaError] = useState<string | null>(null);
 
-  const isRu = user.language !== 'en';
+  const isRu = user.language === 'ru';
   const isIframe = typeof window !== 'undefined' && window.self !== window.top;
   const incognitoClosed = isIncognitoLoginClosed();
   const daysUntilClosure = getDaysUntilIncognitoClosure();

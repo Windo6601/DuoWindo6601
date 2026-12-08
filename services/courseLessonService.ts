@@ -831,87 +831,117 @@ const BETA_NON_LANG_CURRICULUM: Record<string, Record<'easy' | 'medium' | 'hard'
 };
 
 // 3. BETA LANGUAGE COURSES (Church Slavonic 'cu', Klingon 'tlh', Chuvash 'cv')
-const BETA_LANG_CURRICULUM: Record<string, Record<'easy' | 'medium' | 'hard', Array<{ original: string; target: string; bank: string[] }>>> = {
+const BETA_LANG_CURRICULUM: Record<string, Record<'easy' | 'medium' | 'hard', CurriculumEntry[]>> = {
   cu: {
     easy: [
       {
         original: 'А҆́зъ є҆́смь',
         target: 'Я есмь (Я существую)',
-        bank: ['Я', 'есмь', '(Я', 'существую)', 'Ты', 'Мы', 'Слово']
+        targetEn: 'I am (I exist)',
+        bank: ['Я', 'есмь', '(Я', 'существую)', 'Ты', 'Мы', 'Слово'],
+        bankEn: ['I', 'am', '(I', 'exist)', 'You', 'We', 'Word']
       },
       {
         original: 'Сла́ва Бг҃у',
         target: 'Слава Богу',
-        bank: ['Слава', 'Богу', 'Господу', 'Мир', 'Век']
+        targetEn: 'Glory to God',
+        bank: ['Слава', 'Богу', 'Господу', 'Мир', 'Век'],
+        bankEn: ['Glory', 'to', 'God', 'Peace', 'World']
       },
       {
         original: 'Ми́ръ ва́мъ',
         target: 'Мир вам',
-        bank: ['Мир', 'вам', 'нам', 'дому', 'всегда']
+        targetEn: 'Peace to you',
+        bank: ['Мир', 'вам', 'нам', 'дому', 'всегда'],
+        bankEn: ['Peace', 'to', 'you', 'us', 'always']
       },
       {
         original: 'Вѣ́ра и҆ любо́вь',
         target: 'Вера и любовь',
-        bank: ['Вера', 'и', 'любовь', 'надежда', 'правда', 'свет']
+        targetEn: 'Faith and love',
+        bank: ['Вера', 'и', 'любовь', 'надежда', 'правда', 'свет'],
+        bankEn: ['Faith', 'and', 'love', 'hope', 'truth', 'light']
       },
       {
         original: 'Ꙇскони бѣ̀ Сло́во',
         target: 'В начале было Слово',
-        bank: ['В', 'начале', 'было', 'Слово', 'свет', 'дело', 'век']
+        targetEn: 'In the beginning was the Word',
+        bank: ['В', 'начале', 'было', 'Слово', 'свет', 'дело', 'век'],
+        bankEn: ['In', 'the', 'beginning', 'was', 'Word', 'light', 'world']
       }
     ],
     medium: [
       {
         original: 'Словѣ́ньскїй ꙗ҆зы́къ соединя́етъ дре́внїѧ ро́ды во є҆ди́но сло́во и҆ кни́жное уче́нїе.',
         target: 'Славянский язык объединяет древние народы в единое слово и книжное учение.',
-        bank: ['Славянский', 'язык', 'объединяет', 'древние', 'народы', 'в', 'единое', 'слово', 'и', 'книжное', 'учение.', 'разъединяет']
+        targetEn: 'The Slavonic language unites ancient peoples into a single word and bookish learning.',
+        bank: ['Славянский', 'язык', 'объединяет', 'древние', 'народы', 'в', 'единое', 'слово', 'и', 'книжное', 'учение.', 'разъединяет'],
+        bankEn: ['The', 'Slavonic', 'language', 'unites', 'ancient', 'peoples', 'into', 'a', 'single', 'word', 'and', 'bookish', 'learning.', 'divides']
       },
       {
         original: 'Ꙗ҆́кѡ просвѣти́ся свѣ́тъ и҆́стины во тмѣ̀, и҆ тма̀ є҆гѡ̀ не ѡ҆б̾ѧ́тъ николи́же.',
         target: 'Ибо воссиял свет истины во тьме, и тьма его не объяла никогда.',
-        bank: ['Ибо', 'воссиял', 'свет', 'истины', 'во', 'тьме,', 'и', 'тьма', 'его', 'не', 'объяла', 'никогда.', 'угас']
+        targetEn: 'For the light of truth shone in the darkness, and the darkness never overcame it.',
+        bank: ['Ибо', 'воссиял', 'свет', 'истины', 'во', 'тьме,', 'и', 'тьма', 'его', 'не', 'объяла', 'никогда.', 'угас'],
+        bankEn: ['For', 'the', 'light', 'of', 'truth', 'shone', 'in', 'darkness,', 'and', 'never', 'overcame', 'it.', 'faded']
       },
       {
         original: 'Въ нача́лѣ сотворѝ Бг҃ъ не́бо и҆ зе́млю: земля́ же бѣ̀ неви́дима и҆ неустрое́на.',
         target: 'В начале сотворил Бог небо и землю: земля же была невидима и неустроена.',
-        bank: ['В', 'начале', 'сотворил', 'Бог', 'небо', 'и', 'землю:', 'земля', 'же', 'была', 'невидима', 'неустроена.', 'вода']
+        targetEn: 'In the beginning God created heaven and earth: and the earth was invisible and unformed.',
+        bank: ['В', 'начале', 'сотворил', 'Бог', 'небо', 'и', 'землю:', 'земля', 'же', 'была', 'невидима', 'неустроена.', 'вода'],
+        bankEn: ['In', 'the', 'beginning', 'God', 'created', 'heaven', 'and', 'earth:', 'was', 'invisible', 'unformed.', 'water']
       },
       {
         original: 'Бл҃же́ни чи́стїи се́рдцемъ, ꙗ҆́кѡ ті́и Бг҃а у҆́зрятъ во вѣ́ки.',
         target: 'Блаженны чистые сердцем, ибо они Бога узрят во веки.',
-        bank: ['Блаженны', 'чистые', 'сердцем,', 'ибо', 'они', 'Бога', 'узрят', 'во', 'веки.', 'услышат']
+        targetEn: 'Blessed are the pure in heart, for they shall see God forever.',
+        bank: ['Блаженны', 'чистые', 'сердцем,', 'ибо', 'они', 'Бога', 'узрят', 'во', 'веки.', 'услышат'],
+        bankEn: ['Blessed', 'are', 'the', 'pure', 'in', 'heart,', 'for', 'they', 'shall', 'see', 'God', 'forever.', 'hear']
       },
       {
         original: 'Мѫ́дрость созида́етъ хра́мъ сво́й и҆ оу҆твержда́етъ стлъпы̀ седмочи́слєнныѧ.',
         target: 'Мудрость созидает храм свой и утверждает семь столпов.',
-        bank: ['Мудрость', 'созидает', 'храм', 'свой', 'и', 'утверждает', 'семь', 'столпов.', 'дом', 'город']
+        targetEn: 'Wisdom builds her temple and establishes seven pillars.',
+        bank: ['Мудрость', 'созидает', 'храм', 'свой', 'и', 'утверждает', 'семь', 'столпов.', 'дом', 'город'],
+        bankEn: ['Wisdom', 'builds', 'her', 'temple', 'and', 'establishes', 'seven', 'pillars.', 'house', 'city']
       }
     ],
     hard: [
       {
         original: 'И҆сконѝ бѣ̀ Сло́во, и҆ Сло́во бѣ̀ оу҆ Бг҃а, и҆ Бг҃ъ бѣ̀ Сло́во.',
         target: 'В начале было Слово, и Слово было у Бога, и Слово было Бог.',
-        bank: ['В', 'начале', 'было', 'Слово,', 'и', 'Слово', 'было', 'у', 'Бога,', 'и', 'Слово', 'было', 'Бог.', 'дело', 'свет']
+        targetEn: 'In the beginning was the Word, and the Word was with God, and the Word was God.',
+        bank: ['В', 'начале', 'было', 'Слово,', 'и', 'Слово', 'было', 'у', 'Бога,', 'и', 'Слово', 'было', 'Бог.', 'дело', 'свет'],
+        bankEn: ['In', 'the', 'beginning', 'was', 'Word,', 'and', 'with', 'God,', 'light']
       },
       {
         original: 'Гд҇ь крѣ́пость лю́демъ свои̑мъ да́стъ, Гд҇ь бл҃гослови́тъ лю́ди своѧ̑ ми́ромъ во вѣ́ки вѣкѡ́въ.',
         target: 'Господь силу народу Своему даст, Господь благословит народ Свой миром во веки веков.',
-        bank: ['Господь', 'силу', 'народу', 'Своему', 'даст,', 'Господь', 'благословит', 'народ', 'Свой', 'миром', 'во', 'веки', 'веков.']
+        targetEn: 'The Lord will give strength to His people; the Lord will bless His people with peace forever.',
+        bank: ['Господь', 'силу', 'народу', 'Своему', 'даст,', 'Господь', 'благословит', 'народ', 'Свой', 'миром', 'во', 'веки', 'веков.'],
+        bankEn: ['The', 'Lord', 'will', 'give', 'strength', 'to', 'His', 'people;', 'bless', 'with', 'peace', 'forever.']
       },
       {
         original: 'Пѧть та́лантовъ прїе́мый принесе́ другїѧ пѧть та́лантовъ, глаго́ля: Го́споди, пѧть та́лантовъ мѝ є҆сѝ да́лъ.',
         target: 'Получивший пять талантов принёс другие пять талантов, говоря: Господи, пять талантов Ты мне дал.',
-        bank: ['Получивший', 'пять', 'талантов', 'принёс', 'другие', 'пять', 'талантов,', 'говоря:', 'Господи,', 'пять', 'талантов', 'Ты', 'мне', 'дал.']
+        targetEn: 'He who received five talents brought five more talents, saying: Lord, You gave me five talents.',
+        bank: ['Получивший', 'пять', 'талантов', 'принёс', 'другие', 'пять', 'талантов,', 'говоря:', 'Господи,', 'пять', 'талантов', 'Ты', 'мне', 'дал.'],
+        bankEn: ['He', 'who', 'received', 'five', 'talents', 'brought', 'more', 'saying:', 'Lord,', 'You', 'gave', 'me', 'talents.']
       },
       {
         original: 'А҆́зъ бу́ки вѣ́ди глаго́ли добро́ є҆́сть жи́вѣте ѕѣлѡ̀, земля́, и҆́же и҆ ка́кѡ лю́дїе мы́слите.',
         target: 'Я буквы знаю, слово — добро есть; живите праведно, земля, и как люди мыслите.',
-        bank: ['Я', 'буквы', 'знаю,', 'слово', '—', 'добро', 'есть;', 'живите', 'праведно,', 'земля,', 'и', 'как', 'люди', 'мыслите.']
+        targetEn: 'I know letters, speaking is good; live uprightly on earth, and think as true people.',
+        bank: ['Я', 'буквы', 'знаю,', 'слово', '—', 'добро', 'есть;', 'живите', 'праведно,', 'земля,', 'и', 'как', 'люди', 'мыслите.'],
+        bankEn: ['I', 'know', 'letters,', 'speaking', 'is', 'good;', 'live', 'uprightly', 'on', 'earth,', 'and', 'think', 'as', 'true', 'people.']
       },
       {
         original: 'Оу҆чн҃ка́ же два̀ ше́дша ѡ҆брѣто́ста жрѣбѧ̀ привязано, и҆ ѿрѣши́вша приведо́ста ко Оу҆чи́телю.',
         target: 'Два же ученика, пойдя, нашли привязанного ослёнка и, отвязав, привели к Учителю.',
-        bank: ['Два', 'же', 'ученика,', 'пойдя,', 'нашли', 'привязанного', 'ослёнка', 'и,', 'отвязав,', 'привели', 'к', 'Учителю.']
+        targetEn: 'Then two disciples went, found the tied colt, untied it, and brought it to the Teacher.',
+        bank: ['Два', 'же', 'ученика,', 'пойдя,', 'нашли', 'привязанного', 'ослёнка', 'и,', 'отвязав,', 'привели', 'к', 'Учителю.'],
+        bankEn: ['Then', 'two', 'disciples', 'went,', 'found', 'the', 'tied', 'colt,', 'untied', 'it,', 'and', 'brought', 'to', 'Teacher.']
       }
     ]
   },
@@ -920,81 +950,111 @@ const BETA_LANG_CURRICULUM: Record<string, Record<'easy' | 'medium' | 'hard', Ar
       {
         original: 'nuqneH',
         target: 'Привет / Что тебе нужно?',
-        bank: ['Привет', '/', 'Что', 'тебе', 'нужно?', 'Пока', 'Спасибо']
+        targetEn: 'Hello / What do you want?',
+        bank: ['Привет', '/', 'Что', 'тебе', 'нужно?', 'Пока', 'Спасибо'],
+        bankEn: ['Hello', '/', 'What', 'do', 'you', 'want?', 'Goodbye', 'Thanks']
       },
       {
         original: 'Qapla’',
         target: 'Успех! (Победа!)',
-        bank: ['Успех!', '(Победа!)', 'Мир', 'Поражение', 'Привет']
+        targetEn: 'Success! (Victory!)',
+        bank: ['Успех!', '(Победа!)', 'Мир', 'Поражение', 'Привет'],
+        bankEn: ['Success!', '(Victory!)', 'Peace', 'Defeat', 'Hello']
       },
       {
         original: 'tlhIngan Hol vIghoj',
         target: 'Я учу клингонский язык',
-        bank: ['Я', 'учу', 'клингонский', 'язык', 'говорю', 'понимаю']
+        targetEn: 'I am learning Klingon',
+        bank: ['Я', 'учу', 'клингонский', 'язык', 'говорю', 'понимаю'],
+        bankEn: ['I', 'am', 'learning', 'Klingon', 'speaking', 'understanding']
       },
       {
         original: 'HIja’ / ghobe’',
         target: 'Да / Нет',
-        bank: ['Да', '/', 'Нет', 'Может', 'быть', 'Всегда']
+        targetEn: 'Yes / No',
+        bank: ['Да', '/', 'Нет', 'Может', 'быть', 'Всегда'],
+        bankEn: ['Yes', '/', 'No', 'Maybe', 'Always']
       },
       {
         original: 'qatlho’',
         target: 'Спасибо тебе',
-        bank: ['Спасибо', 'тебе', 'Пожалуйста', 'Прости', 'Привет']
+        targetEn: 'Thank you',
+        bank: ['Спасибо', 'тебе', 'Пожалуйста', 'Прости', 'Привет'],
+        bankEn: ['Thank', 'you', 'Please', 'Sorry', 'Hello']
       }
     ],
     medium: [
       {
         original: 'SuvwI’ vumtaH Dujvetlh HoD batlh je.',
         target: 'Воин трудится на том корабле вместе с капитаном с честью.',
-        bank: ['Воин', 'трудится', 'на', 'том', 'корабле', 'вместе', 'с', 'капитаном', 'с', 'честью.', 'летит']
+        targetEn: 'The warrior works on that ship together with the captain with honor.',
+        bank: ['Воин', 'трудится', 'на', 'том', 'корабле', 'вместе', 'с', 'капитаном', 'с', 'честью.', 'летит'],
+        bankEn: ['The', 'warrior', 'works', 'on', 'that', 'ship', 'together', 'with', 'captain', 'honor.', 'flies']
       },
       {
         original: 'bortaS bIr jablu’DI’ reH QaQqu’ nay’.',
         target: 'Месть — это блюдо, которое лучше подавать холодным.',
-        bank: ['Месть', '—', 'это', 'блюдо,', 'которое', 'лучше', 'подавать', 'холодным.', 'горячим', 'быстро']
+        targetEn: 'Revenge is a dish that is always best served cold.',
+        bank: ['Месть', '—', 'это', 'блюдо,', 'которое', 'лучше', 'подавать', 'холодным.', 'горячим', 'быстро'],
+        bankEn: ['Revenge', 'is', 'a', 'dish', 'that', 'always', 'best', 'served', 'cold.', 'hot']
       },
       {
         original: 'Heghlu’meH QaQ jajvam: batlh potlh law’ yIn potlh puS.',
         target: 'Сегодня хороший день, чтобы умереть: честь важнее жизни.',
-        bank: ['Сегодня', 'хороший', 'день,', 'чтобы', 'умереть:', 'честь', 'важнее', 'жизни.', 'победа']
+        targetEn: 'Today is a good day to die: honor is more important than life.',
+        bank: ['Сегодня', 'хороший', 'день,', 'чтобы', 'умереть:', 'честь', 'важнее', 'жизни.', 'победа'],
+        bankEn: ['Today', 'is', 'a', 'good', 'day', 'to', 'die:', 'honor', 'more', 'important', 'than', 'life.', 'victory']
       },
       {
         original: 'paqvam vIlaDmeH tlhIngan pIqaD vIlo’nIS.',
         target: 'Чтобы читать эту книгу, мне нужно использовать клингонский алфавит pIqaD.',
-        bank: ['Чтобы', 'читать', 'эту', 'книгу,', 'мне', 'нужно', 'использовать', 'клингонский', 'алфавит', 'pIqaD.', 'писать']
+        targetEn: 'To read this book, I must use the Klingon alphabet pIqaD.',
+        bank: ['Чтобы', 'читать', 'эту', 'книгу,', 'мне', 'нужно', 'использовать', 'клингонский', 'алфавит', 'pIqaD.', 'писать'],
+        bankEn: ['To', 'read', 'this', 'book,', 'I', 'must', 'use', 'the', 'Klingon', 'alphabet', 'pIqaD.', 'write']
       },
       {
         original: 'DujvamDaq SuvwI’pu’ batlh lutu’lu’.',
         target: 'На этом корабле с честью находятся истинные воины.',
-        bank: ['На', 'этом', 'корабле', 'с', 'честью', 'находятся', 'истинные', 'воины.', 'капитаны']
+        targetEn: 'On this ship true warriors are found with honor.',
+        bank: ['На', 'этом', 'корабле', 'с', 'честью', 'находятся', 'истинные', 'воины.', 'капитаны'],
+        bankEn: ['On', 'this', 'ship', 'true', 'warriors', 'are', 'found', 'with', 'honor.', 'captains']
       }
     ],
     hard: [
       {
         original: 'Heghba’ SuvwI’ qan, ’ach reH ta’meyDaj batlh qawlu’taH tlhIngan wo’Daq.',
         target: 'Старый воин обязательно умрёт, но его подвиги с честью будут помнить вечно в Клингонской Империи.',
-        bank: ['Старый', 'воин', 'обязательно', 'умрёт,', 'но', 'его', 'подвиги', 'с', 'честью', 'будут', 'помнить', 'вечно', 'в', 'Клингонской', 'Империи.']
+        targetEn: 'The old warrior will surely die, yet his deeds will always be remembered with honor in the Klingon Empire.',
+        bank: ['Старый', 'воин', 'обязательно', 'умрёт,', 'но', 'его', 'подвиги', 'с', 'честью', 'будут', 'помнить', 'вечно', 'в', 'Клингонской', 'Империи.'],
+        bankEn: ['The', 'old', 'warrior', 'will', 'surely', 'die,', 'yet', 'his', 'deeds', 'always', 'be', 'remembered', 'with', 'honor', 'in', 'Klingon', 'Empire.']
       },
       {
         original: 'wo’ choQtaHvIS tlhInganpu’, not Suvbe’chuq SuvwI’pu’ batlh vuvchuqtaHghachmo’.',
         target: 'Пока существует Империя, клингонские воины никогда не сражаются друг против друга из-за взаимного уважения чести.',
-        bank: ['Пока', 'существует', 'Империя,', 'клингонские', 'воины', 'никогда', 'не', 'сражаются', 'друг', 'против', 'друга', 'из-за', 'взаимного', 'уважения', 'чести.']
+        targetEn: 'While Klingons preserve the Empire, warriors never fight one another because of mutual respect for honor.',
+        bank: ['Пока', 'существует', 'Империя,', 'клингонские', 'воины', 'никогда', 'не', 'сражаются', 'друг', 'против', 'друга', 'из-за', 'взаимного', 'уважения', 'чести.'],
+        bankEn: ['While', 'Klingons', 'preserve', 'the', 'Empire,', 'warriors', 'never', 'fight', 'one', 'another', 'because', 'of', 'mutual', 'respect', 'for', 'honor.']
       },
       {
         original: 'Dujmaj HubmeH qach’a’Daq yaS puS vIghoSmoHta’, vaj jaghpu’ maQaw’laH.',
         target: 'Для защиты нашего корабля я направил нескольких офицеров на главную базу, и мы сможем уничтожить врагов.',
-        bank: ['Для', 'защиты', 'нашего', 'корабля', 'я', 'направил', 'нескольких', 'офицеров', 'на', 'главную', 'базу,', 'и', 'мы', 'сможем', 'уничтожить', 'врагов.']
+        targetEn: 'To defend our ship I sent several officers to headquarters so we can destroy the enemies.',
+        bank: ['Для', 'защиты', 'нашего', 'корабля', 'я', 'направил', 'нескольких', 'офицеров', 'на', 'главную', 'базу,', 'и', 'мы', 'сможем', 'уничтожить', 'врагов.'],
+        bankEn: ['To', 'defend', 'our', 'ship', 'I', 'sent', 'several', 'officers', 'headquarters', 'so', 'we', 'can', 'destroy', 'the', 'enemies.']
       },
       {
         original: 'Qu’vatlh! tlhIngan wo’ toy’lu’meH reH yIn nob net chaw’nIS, batlh je.',
         target: 'Клянусь! Чтобы служить Клингонской Империи, нужно быть готовым отдать саму жизнь и честь.',
-        bank: ['Клянусь!', 'Чтобы', 'служить', 'Клингонской', 'Империи,', 'нужно', 'быть', 'готовым', 'отдать', 'саму', 'жизнь', 'и', 'честь.']
+        targetEn: 'By my oath! To serve the Klingon Empire, one must always give life and honor willingly.',
+        bank: ['Клянусь!', 'Чтобы', 'служить', 'Клингонской', 'Империи,', 'нужно', 'быть', 'готовым', 'отдать', 'саму', 'жизнь', 'и', 'честь.'],
+        bankEn: ['By', 'my', 'oath!', 'To', 'serve', 'the', 'Klingon', 'Empire,', 'one', 'must', 'always', 'give', 'life', 'and', 'honor', 'willingly.']
       },
       {
         original: 'vIqaw: batlh tlhIngan Hol vIghojtaHvIS reH mu’mey chu’ vIqawtaH.',
         target: 'Я помню: с честью изучая клингонский язык, я всегда запоминаю новые слова.',
-        bank: ['Я', 'помню:', 'с', 'честью', 'изучая', 'клингонский', 'язык,', 'я', 'всегда', 'запоминаю', 'новые', 'слова.']
+        targetEn: 'I remember: while studying Klingon with honor, I always memorize new words.',
+        bank: ['Я', 'помню:', 'с', 'честью', 'изучая', 'клингонский', 'язык,', 'я', 'всегда', 'запоминаю', 'новые', 'слова.'],
+        bankEn: ['I', 'remember:', 'while', 'studying', 'Klingon', 'with', 'honor,', 'always', 'memorize', 'new', 'words.']
       }
     ]
   },
@@ -1003,81 +1063,111 @@ const BETA_LANG_CURRICULUM: Record<string, Record<'easy' | 'medium' | 'hard', Ar
       {
         original: 'Ырӑ кун!',
         target: 'Добрый день!',
-        bank: ['Добрый', 'день!', 'утро!', 'вечер!', 'Привет!']
+        targetEn: 'Good day!',
+        bank: ['Добрый', 'день!', 'утро!', 'вечер!', 'Привет!'],
+        bankEn: ['Good', 'day!', 'morning!', 'evening!', 'Hello!']
       },
       {
         original: 'Салам!',
         target: 'Здравствуйте! / Привет!',
-        bank: ['Здравствуйте!', '/', 'Привет!', 'Пока!', 'Спасибо!']
+        targetEn: 'Greetings! / Hello!',
+        bank: ['Здравствуйте!', '/', 'Привет!', 'Пока!', 'Спасибо!'],
+        bankEn: ['Greetings!', '/', 'Hello!', 'Bye!', 'Thanks!']
       },
       {
         original: 'Тавах сире!',
         target: 'Спасибо вам!',
-        bank: ['Спасибо', 'вам!', 'нам!', 'тебе!', 'Пожалуйста!']
+        targetEn: 'Thank you!',
+        bank: ['Спасибо', 'вам!', 'нам!', 'тебе!', 'Пожалуйста!'],
+        bankEn: ['Thank', 'you!', 'Please!', 'Hello!']
       },
       {
         original: 'Эпӗ чӑвашла вӗренетӗп',
         target: 'Я учу чувашский язык',
-        bank: ['Я', 'учу', 'чувашский', 'язык', 'знаю', 'говорю']
+        targetEn: 'I am learning the Chuvash language',
+        bank: ['Я', 'учу', 'чувашский', 'язык', 'знаю', 'говорю'],
+        bankEn: ['I', 'am', 'learning', 'the', 'Chuvash', 'language', 'speaking']
       },
       {
         original: 'Сывӑ пулӑр!',
         target: 'До свидания! (Будьте здоровы!)',
-        bank: ['До', 'свидания!', '(Будьте', 'здоровы!)', 'Привет!', 'Спасибо!']
+        targetEn: 'Goodbye! (Be well!)',
+        bank: ['До', 'свидания!', '(Будьте', 'здоровы!)', 'Привет!', 'Спасибо!'],
+        bankEn: ['Goodbye!', '(Be', 'well!)', 'Hello!', 'Thanks!']
       }
     ],
     medium: [
       {
         original: 'Чӑваш ҫӗршывӗнче илемлӗ вӑрмансемпе хирсем чылай вырнаҫнӑ.',
         target: 'В Чувашской земле расположено множество красивых лесов и полей.',
-        bank: ['В', 'Чувашской', 'земле', 'расположено', 'множество', 'красивых', 'лесов', 'и', 'полей.', 'гор']
+        targetEn: 'In the Chuvash land there are many beautiful forests and fields.',
+        bank: ['В', 'Чувашской', 'земле', 'расположено', 'множество', 'красивых', 'лесов', 'и', 'полей.', 'гор'],
+        bankEn: ['In', 'the', 'Chuvash', 'land', 'there', 'are', 'many', 'beautiful', 'forests', 'and', 'fields.', 'mountains']
       },
       {
         original: 'Шкулта ачасем чӑваш чӗлхи урокӗнче ҫӗнӗ сӑмахсем вӗренеҫҫӗ.',
         target: 'В школе дети на уроке чувашского языка учат новые слова.',
-        bank: ['В', 'школе', 'дети', 'на', 'уроке', 'чувашского', 'языка', 'учат', 'новые', 'слова.', 'пишут']
+        targetEn: 'At school children learn new words in the Chuvash language lesson.',
+        bank: ['В', 'школе', 'дети', 'на', 'уроке', 'чувашского', 'языка', 'учат', 'новые', 'слова.', 'пишут'],
+        bankEn: ['At', 'school', 'children', 'learn', 'new', 'words', 'in', 'the', 'Chuvash', 'language', 'lesson.', 'write']
       },
       {
         original: 'Пирӗн юлташ ялтан хулана кӗнекесем туянма килнӗ.',
         target: 'Наш друг приехал из деревни в город купить книги.',
-        bank: ['Наш', 'друг', 'приехал', 'из', 'деревни', 'в', 'город', 'купить', 'книги.', 'учиться']
+        targetEn: 'Our friend came from the village to the city to buy books.',
+        bank: ['Наш', 'друг', 'приехал', 'из', 'деревни', 'в', 'город', 'купить', 'книги.', 'учиться'],
+        bankEn: ['Our', 'friend', 'came', 'from', 'the', 'village', 'to', 'city', 'buy', 'books.', 'study']
       },
       {
         original: 'Ҫу кунӗнче хӗвел ӑшӑ пӑхать, ҫут ҫанталӑк чечекленет.',
         target: 'В летний день солнце светит тепло, природа расцветает.',
-        bank: ['В', 'летний', 'день', 'солнце', 'светит', 'тепло,', 'природа', 'расцветает.', 'холодно']
+        targetEn: 'On a summer day the sun shines warmly and nature blooms.',
+        bank: ['В', 'летний', 'день', 'солнце', 'светит', 'тепло,', 'природа', 'расцветает.', 'холодно'],
+        bankEn: ['On', 'a', 'summer', 'day', 'the', 'sun', 'shines', 'warmly', 'and', 'nature', 'blooms.', 'cold']
       },
       {
         original: 'Чӑваш халӑх юррисем чуна ӑшӑтаҫҫӗ тата вӑй параҫҫӗ.',
         target: 'Чувашские народные песни согревают душу и дают силы.',
-        bank: ['Чувашские', 'народные', 'песни', 'согревают', 'душу', 'и', 'дают', 'силы.', 'радуют']
+        targetEn: 'Chuvash folk songs warm the soul and give strength.',
+        bank: ['Чувашские', 'народные', 'песни', 'согревают', 'душу', 'и', 'дают', 'силы.', 'радуют'],
+        bankEn: ['Chuvash', 'folk', 'songs', 'warm', 'the', 'soul', 'and', 'give', 'strength.', 'joy']
       }
     ],
     hard: [
       {
         original: 'Иван Яковлев чӑваш халӑхне ҫутта тухма, ӗҫе юратма тата тӑван чӗлхене упрама халалласа хӑварнӑ.',
         target: 'Иван Яковлев завещал чувашскому народу стремиться к свету, любить труд и беречь родной язык.',
-        bank: ['Иван', 'Яковлев', 'завещал', 'чувашскому', 'народу', 'стремиться', 'к', 'свету,', 'любить', 'труд', 'и', 'беречь', 'родной', 'язык.']
+        targetEn: 'Ivan Yakovlev bequeathed to the Chuvash people to seek enlightenment, love work, and cherish their native language.',
+        bank: ['Иван', 'Яковлев', 'завещал', 'чувашскому', 'народу', 'стремиться', 'к', 'свету,', 'любить', 'труд', 'и', 'беречь', 'родной', 'язык.'],
+        bankEn: ['Ivan', 'Yakovlev', 'bequeathed', 'to', 'the', 'Chuvash', 'people', 'seek', 'enlightenment,', 'love', 'work,', 'and', 'cherish', 'their', 'native', 'language.']
       },
       {
         original: 'Авалхи йӑла-йӗркесене аса илсе, ваттисен сӑмахӗсене пуҫра тытса ҫамрӑк ӑру малалла утать.',
         target: 'Вспоминая древние традиции и храня в памяти слова старших, молодое поколение уверенно идёт вперёд.',
-        bank: ['Вспоминая', 'древние', 'традиции', 'и', 'храня', 'в', 'памяти', 'слова', 'старших,', 'молодое', 'поколение', 'уверенно', 'идёт', 'вперёд.']
+        targetEn: 'Remembering ancient traditions and keeping elders’ wisdom in mind, the young generation steps forward.',
+        bank: ['Вспоминая', 'древние', 'традиции', 'и', 'храня', 'в', 'памяти', 'слова', 'старших,', 'молодое', 'поколение', 'уверенно', 'идёт', 'вперёд.'],
+        bankEn: ['Remembering', 'ancient', 'traditions', 'and', 'keeping', 'elders’', 'wisdom', 'in', 'mind,', 'the', 'young', 'generation', 'steps', 'forward.']
       },
       {
         original: 'Ҫӗр ҫинче ӗҫлемен ҫын ыррине курмасть, ӗҫчен ҫын пурнӑҫра ҫӗнтерӳ тупать.',
         target: 'Человек, не трудящийся на земле, не увидит блага, а трудолюбивый человек в жизни обретает победу.',
-        bank: ['Человек,', 'не', 'трудящийся', 'на', 'земле,', 'не', 'увидит', 'блага,', 'а', 'трудолюбивый', 'человек', 'в', 'жизни', 'обретает', 'победу.']
+        targetEn: 'One who does not work the land sees no reward, while a hardworking person achieves victory in life.',
+        bank: ['Человек,', 'не', 'трудящийся', 'на', 'земле,', 'не', 'увидит', 'блага,', 'а', 'трудолюбивый', 'человек', 'в', 'жизни', 'обретает', 'победу.'],
+        bankEn: ['One', 'who', 'does', 'not', 'work', 'the', 'land', 'sees', 'no', 'reward,', 'while', 'hardworking', 'person', 'achieves', 'victory', 'in', 'life.']
       },
       {
         original: 'Шупашкар хули Атӑл хӗрринче вырнаҫнӑ чи илемлӗ те таса хуласенчен пӗри шутланать.',
         target: 'Город Чебоксары считается одним из самых красивых и чистых городов, расположенных на берегу Волги.',
-        bank: ['Город', 'Чебоксары', 'считается', 'одним', 'из', 'самых', 'красивых', 'и', 'чистых', 'городов,', 'расположенных', 'на', 'берегу', 'Волги.']
+        targetEn: 'The city of Cheboksary is considered one of the most beautiful and clean cities situated along the Volga River.',
+        bank: ['Город', 'Чебоксары', 'считается', 'одним', 'из', 'самых', 'красивых', 'и', 'чистых', 'городов,', 'расположенных', 'на', 'берегу', 'Волги.'],
+        bankEn: ['The', 'city', 'of', 'Cheboksary', 'is', 'considered', 'one', 'most', 'beautiful', 'and', 'clean', 'cities', 'along', 'Volga', 'River.']
       },
       {
         original: 'Чӑваш чӗлхинчи ӑ тата ӗ сасӑсене тӗрӗс каласа эпӗ сӗтел ҫине вӗри ҫӑкӑр хутӑм.',
         target: 'Правильно произнося чувашские звуки ӑ и ӗ, я положил на стол горячий хлеб.',
-        bank: ['Правильно', 'произнося', 'чувашские', 'звуки', 'ӑ', 'и', 'ӗ,', 'я', 'положил', 'на', 'стол', 'горячий', 'хлеб.']
+        targetEn: 'Pronouncing the Chuvash sounds a-breve and e-breve accurately, I placed warm bread on the table.',
+        bank: ['Правильно', 'произнося', 'чувашские', 'звуки', 'ӑ', 'и', 'ӗ,', 'я', 'положил', 'на', 'стол', 'горячий', 'хлеб.'],
+        bankEn: ['Pronouncing', 'the', 'Chuvash', 'sounds', 'a-breve', 'and', 'e-breve', 'accurately,', 'I', 'placed', 'warm', 'bread', 'on', 'table.']
       }
     ]
   }
@@ -1508,28 +1598,31 @@ export const buildCourseLessonQueue = (options: LessonQueueOptions): Exercise[] 
   if (options.exerciseType === 'illusion') {
     const isRuUi = userLanguage === 'ru';
     const illusions = [
-      { soundText: 'Брейнсторм — Грин нидл', a: 'Brainstorm', b: 'Green Needle', ans: 'A' as const, expRu: 'Знаменитая звуковая иллюзия: мозг слышит то слово, на которое смотрит.', expEn: 'Famous auditory illusion: you hear whichever phrase you read.' },
-      { soundText: 'Янни — Лорел', a: 'Yanny', b: 'Laurel', ans: 'B' as const, expRu: 'Высокие и низкие частоты воспринимаются по-разному разными слушателями.', expEn: 'High vs low acoustic frequencies shape perception.' },
-      { soundText: 'Ба и Фа (Эффект Мак-Гурка)', a: 'Ba / Ба', b: 'Fa / Фа', ans: 'A' as const, expRu: 'Визуальная артикуляция влияет на воспринимаемый звук без интернета.', expEn: 'Visual articulation shifts perceived syllables (McGurk effect).' },
-      { soundText: 'Тон Шепарда (бесконечный подъём)', a: 'Высота растёт', b: 'Одинаковый аккорд', ans: 'A' as const, expRu: 'Наложение октав создаёт иллюзию бесконечного повышения тона.', expEn: 'Overlapping octaves create an endless rising pitch illusion.' },
-      { soundText: 'Крот — Грот (фонемная пара)', a: 'Крот', b: 'Грот', ans: 'A' as const, expRu: 'Различение звонкого /г/ и глухого /к/ в начальной позиции.', expEn: 'Voiced vs voiceless initial stop consonant contrast.' },
+      { soundRu: 'Брейнсторм — Грин нидл', soundEn: 'Brainstorm — Green Needle', a: 'Brainstorm', b: 'Green Needle', ans: 'A' as const, expRu: 'Знаменитая звуковая иллюзия: мозг слышит то слово, на которое смотрит.', expEn: 'Famous auditory illusion: you hear whichever phrase you read.' },
+      { soundRu: 'Янни — Лорел', soundEn: 'Yanny — Laurel', a: 'Yanny', b: 'Laurel', ans: 'B' as const, expRu: 'Высокие и низкие частоты воспринимаются по-разному разными слушателями.', expEn: 'High vs low acoustic frequencies shape perception.' },
+      { soundRu: 'Ба и Фа (Эффект Мак-Гурка)', soundEn: 'Ba or Fa (McGurk Effect)', a: isRuUi ? 'Ba / Ба' : 'Ba', b: isRuUi ? 'Fa / Фа' : 'Fa', ans: 'A' as const, expRu: 'Визуальная артикуляция влияет на воспринимаемый звук без интернета.', expEn: 'Visual articulation shifts perceived syllables (McGurk effect).' },
+      { soundRu: 'Тон Шепарда (бесконечный подъём)', soundEn: 'Shepard Tone (endless rise)', a: isRuUi ? 'Высота растёт' : 'Pitch rises', b: isRuUi ? 'Одинаковый аккорд' : 'Static chord', ans: 'A' as const, expRu: 'Наложение октав создаёт иллюзию бесконечного повышения тона.', expEn: 'Overlapping octaves create an endless rising pitch illusion.' },
+      { soundRu: 'Крот — Грот (фонемная пара)', soundEn: 'Pat — Bat (voiced contrast)', a: isRuUi ? 'Крот' : 'Pat', b: isRuUi ? 'Грот' : 'Bat', ans: 'A' as const, expRu: 'Различение звонкого /г/ и глухого /к/ в начальной позиции.', expEn: 'Voiced vs voiceless initial stop consonant contrast.' },
     ];
-    return illusions.map(ill => ({
-      id: cryptoId(),
-      type: 'illusion',
-      originalSentence: ill.soundText,
-      targetTranslation: ill.ans,
-      wordBank: [],
-      difficultyLevel: difficulty,
-      isCached: true,
-      illusionData: {
-        soundText: ill.soundText,
-        optionA: ill.a,
-        optionB: ill.b,
-        correctOption: ill.ans,
-        explanation: isRuUi ? ill.expRu : ill.expEn,
-      },
-    }));
+    return illusions.map(ill => {
+      const soundText = isRuUi ? ill.soundRu : ill.soundEn;
+      return {
+        id: cryptoId(),
+        type: 'illusion',
+        originalSentence: soundText,
+        targetTranslation: ill.ans,
+        wordBank: [],
+        difficultyLevel: difficulty,
+        isCached: true,
+        illusionData: {
+          soundText,
+          optionA: ill.a,
+          optionB: ill.b,
+          correctOption: ill.ans,
+          explanation: isRuUi ? ill.expRu : ill.expEn,
+        },
+      };
+    });
   }
 
   // Generate 5 offline Ishihara color vision SVG plates when exerciseType === 'ishihara'

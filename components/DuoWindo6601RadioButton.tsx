@@ -16,7 +16,7 @@ export const DuoWindo6601RadioButton: React.FC<DuoWindo6601RadioButtonProps> = (
   completedCount = 0,
   totalCount = 3
 }) => {
-  const isRu = language !== 'en';
+  const isRu = language === 'ru';
   const hasCompletedAny = completedCount > 0;
 
   return (

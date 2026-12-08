@@ -36,7 +36,7 @@ export const OfflineVoiceCard: React.FC<OfflineVoiceCardProps> = ({
   storageKey = 'duo_user_progress_6601',
   compact = false,
 }) => {
-  const isRu = user.language !== 'en';
+  const isRu = user.language === 'ru';
   const isOnline = useOnlineStatus();
   const [config, setConfig] = useState<OfflineVoiceConfig>(() => getOfflineVoiceConfig());
   const [packsState, setPacksState] = useState<OfflineVoicePacksState>(() => getOfflineVoicePacksState());
@@ -156,7 +156,9 @@ export const OfflineVoiceCard: React.FC<OfflineVoiceCardProps> = ({
     const sampleText = pack
       ? (isRu ? pack.sampleRu : pack.sampleEn)
       : (isRu ? 'Привет! Офлайн-голос работает без интернета.' : 'Hello! Offline voice works without internet.');
-    const sampleLang = pack?.sampleLang || (isRu ? 'ru' : 'en');
+    const sampleLang = id === 'ru_en'
+      ? (isRu ? 'ru' : (user.language || 'en'))
+      : (pack?.sampleLang || (user.language || 'en'));
     try {
       await speakWithOfflineVoice(sampleText, sampleLang, false, {
         profileId: config.profile,

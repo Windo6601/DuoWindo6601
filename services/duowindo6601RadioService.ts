@@ -674,7 +674,7 @@ export function getCuratedRadioEpisodes(
   langSection: number = 1
 ): DuoRadioEpisode[] {
   const tpl = getTemplateForCourse(course.id);
-  const isRuHost = userLanguage !== 'en';
+  const isRuHost = userLanguage === 'ru';
   const courseLabel = course.localName || course.name;
   const levelLabel = langSection <= 2 ? 'A1' : langSection <= 4 ? 'A2' : langSection <= 6 ? 'B1' : 'B2';
 
@@ -1126,7 +1126,7 @@ export function buildEpisodeFromCustomText(
   langSection: number = 1,
   isAiBadge: boolean = false
 ): DuoRadioEpisode {
-  const isRuHost = userLanguage !== 'en';
+  const isRuHost = userLanguage === 'ru';
   const owlSpeaker = isRuHost ? 'Сова DuoWindo6601' : 'Owl DuoWindo6601';
   const guestSpeaker = isRuHost ? 'Гость эфира' : 'Radio Guest';
   const courseLabel = course.localName || course.name;
@@ -1288,7 +1288,7 @@ export function buildLocalDynamicRadioEpisode(
   }
 
   const tpl = getTemplateForCourse(course.id);
-  const isRuHost = userLanguage !== 'en';
+  const isRuHost = userLanguage === 'ru';
   const owlSpeaker = isRuHost ? 'Сова DuoWindo6601' : 'Owl DuoWindo6601';
   const guestSpeaker = isRuHost ? 'Гость эфира' : 'Radio Guest';
   const courseLabel = course.localName || course.name;
@@ -1616,7 +1616,7 @@ export async function generateDuoRadioEpisodeAI(
     notifyNetworkOffline();
     throw new Error(OFFLINE_INTERNET_REQUIRED_MESSAGE);
   }
-  const isRu = userLanguage !== 'en';
+  const isRu = userLanguage === 'ru';
   const hostLangMap: Record<string, string> = {
     ru: 'Russian', en: 'English', de: 'German', fr: 'French', es: 'Spanish',
     ja: 'Japanese', zh: 'Chinese', ar: 'Arabic', pt: 'Portuguese', it: 'Italian',

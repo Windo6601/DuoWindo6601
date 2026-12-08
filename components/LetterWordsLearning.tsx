@@ -39,7 +39,7 @@ export const LetterWordsLearning: React.FC<LetterWordsLearningProps> = ({
   speakText,
   isLightMode = false,
 }) => {
-  const isRu = (user.language || 'ru') !== 'en';
+  const isRu = (user.language || 'ru') === 'ru';
   const isKlingon = currentCourse.id === 'tlh';
   const isSlavonic = currentCourse.id === 'cu';
   const isSlavonicLocked = isSlavonic && isChurchSlavonicLocked();

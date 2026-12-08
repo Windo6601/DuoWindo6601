@@ -126,20 +126,23 @@ export const SettingsAppearanceSection: React.FC<SettingsAppearanceSectionProps>
     if (speechGenTesting) return;
     playSound('click');
     setSpeechGenTesting(true);
-    const testVoice = user.speechGenVoice || 'Nikolai HD';
-    const testFmt = user.speechGenFormat || 'mp3';
     const activeCourseId = (typeof window !== 'undefined' ? localStorage.getItem('duo_course_id_6601') : null) || 'cu';
     const isCu = activeCourseId === 'cu';
+    const appLang = user.language || 'ru';
+    const testLang = isCu ? 'cu' : appLang;
+    const testVoice = (testLang === 'cu' || testLang === 'ru')
+      ? (user.speechGenVoice || 'Nikolai HD')
+      : (user.speechGenVoice && user.speechGenVoice !== 'Nikolai HD' ? user.speechGenVoice : '');
+    const testFmt = user.speechGenFormat || 'mp3';
     const testPhrase = isCu
       ? 'А҆́зъ Бꙋ́ки Вѣ́ди Глаго́ль Добро̀ Е҆́сть'
       : (isRu ? 'Привет! Это тестовая озвучка текста через SpeechGen API.' : 'Hello! This is a test voice synthesis via SpeechGen API.');
-    const testLang = isCu ? 'cu' : (isRu ? 'ru' : 'en');
     try {
       await speakWithSpeechGenApi(testPhrase, testLang, false, testVoice, testFmt, {
         email: speechGenEmailInput.trim(),
         token: speechGenTokenInput.trim(),
       });
-      setToast(isRu ? `🔊 Воспроизведение SpeechGen (${testVoice})` : `🔊 Playing SpeechGen (${testVoice})`);
+      setToast(isRu ? `🔊 Воспроизведение SpeechGen (${testVoice || testLang})` : `🔊 Playing SpeechGen (${testVoice || testLang})`);
     } catch (e: any) {
       setToast(isRu ? `⚠️ Ошибка: ${e?.message || 'сбой сети'}` : `⚠️ Audio error: ${e?.message || 'network failure'}`);
     } finally {
@@ -170,7 +173,7 @@ export const SettingsAppearanceSection: React.FC<SettingsAppearanceSectionProps>
   const currentFont: AppFontFamily = user.fontFamily || 'din';
   const currentTheme: AppThemeType = user.theme || (user.nightMode === false ? 'light' : 'dark');
 
-  const isRu = user.language !== 'en';
+  const isRu = user.language === 'ru';
 
   const handleSetSize = (size: TextSizeType) => {
     playSound('click');
@@ -1652,12 +1655,14 @@ export const SettingsAppearanceSection: React.FC<SettingsAppearanceSectionProps>
                     type="button"
                     onClick={() => {
                       playSound('select');
-                      const updatedUser = { ...user, language: avail.code as any };
-                      setUser(updatedUser);
-                      try {
-                        localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedUser));
-                      } catch {}
-                      setToast(isRu ? `🌐 Язык переключён: ${avail.name}` : `🌐 Language switched: ${avail.name}`);
+                      setUser(prev => {
+                        const updatedUser = { ...prev, language: avail.code as any };
+                        try {
+                          localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedUser));
+                        } catch {}
+                        return updatedUser;
+                      });
+                      setToast(avail.code === 'ru' ? `🌐 Язык переключён: ${avail.name}` : `🌐 Language switched: ${avail.name}`);
                     }}
                     className={`p-3 rounded-2xl border-2 transition-all flex items-center justify-between text-left cursor-pointer active:scale-95 ${
                       isSelected
@@ -1686,7 +1691,7 @@ export const SettingsAppearanceSection: React.FC<SettingsAppearanceSectionProps>
                 <span>{isRu ? 'Языки мира (10) — Открыты с 1 ноября 2026:' : 'World languages (10) — Unlocked Nov 1, 2026:'}</span>
               </span>
               <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
-                ✅ Доступно с 1 нояб. 2026
+                {isRu ? '✅ Доступно с 1 нояб. 2026' : '✅ Available Nov 1, 2026'}
               </span>
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
@@ -1709,15 +1714,21 @@ export const SettingsAppearanceSection: React.FC<SettingsAppearanceSectionProps>
                     type="button"
                     onClick={() => {
                       playSound('select');
-                      setUser({ ...user, language: item.code as any });
-                      setToast(isRu ? `✅ Язык переключен: ${item.name}` : `Language switched: ${item.name}`);
+                      setUser(prev => {
+                        const updatedUser = { ...prev, language: item.code as any };
+                        try {
+                          localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedUser));
+                        } catch {}
+                        return updatedUser;
+                      });
+                      setToast(item.code === 'ru' ? `✅ Язык переключен: ${item.name}` : `✅ Language switched: ${item.name}`);
                     }}
                     className={`p-2.5 rounded-2xl border transition-all flex items-center justify-between text-left cursor-pointer active:scale-95 ${
                       isSelected
                         ? 'border-emerald-400 bg-emerald-950/60 text-white ring-2 ring-emerald-500/40 shadow-lg'
                         : 'border-emerald-500/30 bg-emerald-950/20 text-gray-300 hover:text-emerald-200 hover:border-emerald-500/60'
                     }`}
-                    title={`${item.name} — ✅ Доступно с 1 ноября 2026 г.`}
+                    title={`${item.name} — ${isRu ? '✅ Доступно с 1 ноября 2026 г.' : '✅ Available since Nov 1, 2026'}`}
                   >
                     <div className="flex items-center space-x-1.5 truncate">
                       <span className="text-base">{item.flag}</span>
@@ -1740,37 +1751,44 @@ export const SettingsAppearanceSection: React.FC<SettingsAppearanceSectionProps>
                 <span>{isRu ? 'Языки мира и стран СНГ (5) — Раздел «Письмо» открыт с 1 ноября 2026:' : 'World & CIS languages (5) — Letters section open Nov 1, 2026:'}</span>
               </span>
               <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded bg-teal-500/20 text-teal-300 border border-teal-500/40">
-                ✅ 5 языков открыты
+                {isRu ? '✅ 5 языков открыты' : '✅ 5 languages open'}
               </span>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
               {[
-                { code: 'kk', fullLabel: 'Казахстан (Қазақша) — Казахстан (казахский) 🇰🇿', flag: '🇰🇿' },
-                { code: 'uz', fullLabel: 'Узбекистан (Oʻzbekcha) — Узбекистан (узбекский) 🇺🇿', flag: '🇺🇿' },
-                { code: 'hy', fullLabel: 'Армения (Հայերեն) — Армения (армянский) 🇦🇲', flag: '🇦🇲' },
-                { code: 'ka', fullLabel: 'Грузия (ქართული) — Грузия (грузинский) 🇬🇪', flag: '🇬🇪' },
-                { code: 'az', fullLabel: 'Азербайджан (Azərbaycan) — Азербайджан (азербайджанский) 🇦🇿', flag: '🇦🇿' }
+                { code: 'kk', fullLabel: 'Казахстан (Қазақша) — Казахстан (казахский) 🇰🇿', enLabel: 'Kazakh (Қазақша) 🇰🇿', flag: '🇰🇿' },
+                { code: 'uz', fullLabel: 'Узбекистан (Oʻzbekcha) — Узбекистан (узбекский) 🇺🇿', enLabel: 'Uzbek (Oʻzbekcha) 🇺🇿', flag: '🇺🇿' },
+                { code: 'hy', fullLabel: 'Армения (Հայերեն) — Армения (армянский) 🇦🇲', enLabel: 'Armenian (Հայերեն) 🇦🇲', flag: '🇦🇲' },
+                { code: 'ka', fullLabel: 'Грузия (ქართული) — Грузия (грузинский) 🇬🇪', enLabel: 'Georgian (ქართული) 🇬🇪', flag: '🇬🇪' },
+                { code: 'az', fullLabel: 'Азербайджан (Azərbaycan) — Азербайджан (азербайджанский) 🇦🇿', enLabel: 'Azerbaijani (Azərbaycan) 🇦🇿', flag: '🇦🇿' }
               ].map(cis => {
                 const isSelected = user.language === cis.code;
+                const displayLabel = isRu ? cis.fullLabel : cis.enLabel;
                 return (
                   <button
                     key={cis.code}
                     type="button"
                     onClick={() => {
                       playSound('select');
-                      setUser({ ...user, language: cis.code as any });
-                      setToast(isRu ? `✅ Язык переключен: ${cis.fullLabel}` : `Language switched: ${cis.code}`);
+                      setUser(prev => {
+                        const updatedUser = { ...prev, language: cis.code as any };
+                        try {
+                          localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedUser));
+                        } catch {}
+                        return updatedUser;
+                      });
+                      setToast(cis.code === 'ru' ? `✅ Язык переключен: ${cis.fullLabel}` : `✅ Language switched: ${cis.enLabel}`);
                     }}
                     className={`p-3 rounded-2xl border transition-all flex items-center justify-between text-left cursor-pointer text-[11px] font-bold active:scale-95 ${
                       isSelected
                         ? 'border-teal-400 bg-teal-950/60 text-white ring-2 ring-teal-500/40 shadow-lg'
                         : 'border-teal-500/30 bg-teal-950/20 text-gray-200 hover:text-teal-200 hover:border-teal-500/60'
                     }`}
-                    title={`${cis.fullLabel} — ✅ Раздел «Письмо» открыт 1 ноября 2026 год`}
+                    title={`${displayLabel} — ${isRu ? '✅ Раздел «Письмо» открыт 1 ноября 2026 год' : '✅ Letters section open since Nov 1, 2026'}`}
                   >
-                    <span className="truncate pr-1">{cis.fullLabel}</span>
+                    <span className="truncate pr-1">{displayLabel}</span>
                     <span className="shrink-0 text-[10px] bg-teal-500/30 text-teal-300 border border-teal-500/40 px-1.5 py-0.5 rounded font-black">
-                      {isSelected ? '✓ АКТИВЕН' : '✅ Открыт'}
+                      {isSelected ? (isRu ? '✓ АКТИВЕН' : '✓ ACTIVE') : (isRu ? '✅ Открыт' : '✅ Open')}
                     </span>
                   </button>
                 );
@@ -1802,7 +1820,7 @@ export const SettingsAppearanceSection: React.FC<SettingsAppearanceSectionProps>
           </div>
 
           <span className="text-[10px] font-black uppercase px-2.5 py-1 rounded-full bg-red-500/20 text-red-300 border border-red-500/40">
-            🔒 1 нояб. 2026
+            {isRu ? '🔒 1 нояб. 2026' : '🔒 Nov 1, 2026'}
           </span>
         </div>
 

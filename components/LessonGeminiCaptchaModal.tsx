@@ -32,7 +32,7 @@ export const LessonGeminiCaptchaModal: React.FC<LessonGeminiCaptchaModalProps> =
   recaptchaToken,
   setRecaptchaToken
 }) => {
-  const isRu = (user.language || 'ru') !== 'en';
+  const isRu = (user.language || 'ru') === 'ru';
   const isLangCourse = isLanguageCourse(course?.id || '');
 
   // reCAPTCHA local state

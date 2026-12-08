@@ -29,7 +29,7 @@ export const NotificationManager: React.FC<NotificationManagerProps> = ({
   const [testSent, setTestSent] = useState<boolean>(false);
   const [isSaved, setIsSaved] = useState<boolean>(false);
 
-  const isRu = user.language !== 'en';
+  const isRu = user.language === 'ru';
   const userName = user.name || 'Тимур';
 
   // Sync selected time if user profile changes
@@ -435,7 +435,7 @@ export const NotificationPromptBanner: React.FC<{
   const [permission, setPermission] = useState<NotificationPermission>('default');
   const [isDismissed, setIsDismissed] = useState<boolean>(false);
 
-  const isRu = user.language !== 'en';
+  const isRu = user.language === 'ru';
   const userName = user.name || 'Тимур';
 
   useEffect(() => {

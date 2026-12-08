@@ -46,7 +46,7 @@ export const AppVersionCard: React.FC<AppVersionCardProps> = ({
   onToggleBetaTesting,
   onInstallChannel
 }) => {
-  const isRu = user.language !== 'en';
+  const isRu = user.language === 'ru';
   const isBetaMember = Boolean(user.isBetaTester);
   const isBetaBuildInstalled = Boolean(
     isBetaMember &&

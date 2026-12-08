@@ -26,7 +26,7 @@ export const ShopFishModelsSection: React.FC<ShopFishModelsSectionProps> = ({
   onUpgrade,
   STORAGE_KEY,
 }) => {
-  const isRu = (user.language || 'ru') !== 'en';
+  const isRu = (user.language || 'ru') === 'ru';
   const [testingModel, setTestingModel] = useState<string | null>(null);
   const [, setConfigVersion] = useState(0);
 

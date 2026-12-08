@@ -25,6 +25,8 @@ import {
 import {
   CIS_SPEECHGEN_LANGS,
   GTTS_SUPPORTED_LANGS,
+  NON_LANGUAGE_COURSE_IDS,
+  getActiveAppLanguage,
   normalizeChurchSlavonicForTts,
   normalizeCourseLangCode,
   resolvePhoneticTtsTarget,
@@ -772,10 +774,12 @@ const playWav = async (base64Audio: string) => {
 const resolveSpeechLanguage = (text: string, lang: string): string => {
   const clean = text.trim();
   const rawLang = (lang || '').trim().toLowerCase();
-  const baseLang = normalizeCourseLangCode(rawLang);
-  if (!clean) return baseLang || 'en';
+  const activeUi = getActiveAppLanguage();
+  const effectiveRaw = NON_LANGUAGE_COURSE_IDS.has(rawLang) ? activeUi : rawLang;
+  const baseLang = normalizeCourseLangCode(effectiveRaw || activeUi);
+  if (!clean) return baseLang || activeUi || 'en';
 
-  // 1. Klingon course or ConScript pIqaD text stays 'tlh' ONLY if it is not Russian/Cyrillic UI/story text
+  // 1. Klingon course or ConScript pIqaD text stays 'tlh' ONLY if it is not Cyrillic UI/story text
   if (isPIqaDText(clean)) {
     return 'tlh';
   }
@@ -783,40 +787,56 @@ const resolveSpeechLanguage = (text: string, lang: string): string => {
     return 'tlh';
   }
 
-  // 2. Non-language courses resolve to Russian or English strictly by script
-  if (rawLang === 'math' || rawLang === 'chess' || rawLang === 'music' || rawLang === 'coding' || rawLang === 'art' || rawLang === 'logic' || rawLang === 'physics' || rawLang === 'astronomy' || rawLang === 'finance') {
-    return /[\u0400-\u04FF]/.test(clean) ? 'ru' : 'en';
+  // 2. Non-language courses follow active UI language when matching script, avoiding forced Russian
+  if (NON_LANGUAGE_COURSE_IDS.has(rawLang)) {
+    if (/[\u0600-\u06FF]/.test(clean)) return 'ar';
+    if (/[\u4e00-\u9fa5]/.test(clean) && !/[\u3040-\u30ff]/.test(clean)) return 'zh';
+    if (/[\u3040-\u30ff]/.test(clean)) return 'ja';
+    if (/[\uac00-\ud7af]/.test(clean)) return 'ko';
+    if (/[\u0900-\u097F]/.test(clean)) return 'hi';
+    if (/[\u0980-\u09FF]/.test(clean)) return 'bn';
+    if (/[\u0E00-\u0E7F]/.test(clean)) return 'th';
+    if (/[\u0530-\u058F]/.test(clean)) return 'hy';
+    if (/[\u10A0-\u10FF]/.test(clean)) return 'ka';
+    if (/[\u0400-\u052F]/.test(clean)) {
+      return ['ru', 'uk', 'kk', 'be', 'ky', 'tg', 'tt', 'cv'].includes(activeUi) ? activeUi : 'ru';
+    }
+    return activeUi && activeUi !== 'ru' ? activeUi : (/^[0-9+\-*/=^().,\s]+$/.test(clean) ? activeUi : 'en');
   }
 
-  // 3. Explicit non-Latin scripts override UI/default codes
+  // 3. Explicit non-Latin scripts override UI/default codes while preserving exact Cyrillic language courses
   if (/[\u0400-\u052F\u2DE0-\u2DFF\uA640-\uA69F]/.test(clean)) {
     if (baseLang === 'cu' || rawLang === 'church-slavonic') return 'cu';
-    if (rawLang === 'rf-chuvash' || baseLang === 'cv') return 'cv';
+    if (rawLang === 'rf-chuvash' || rawLang === 'rf-rep-21' || baseLang === 'cv') return 'cv';
+    if (rawLang === 'rf-tatar' || rawLang === 'rf-rep-16' || baseLang === 'tt') return 'tt';
     if (baseLang === 'uk') return 'uk';
     if (baseLang === 'be') return 'be';
     if (baseLang === 'kk') return 'kk';
-    if (baseLang === 'tt') return 'tt';
     if (baseLang === 'ky') return 'ky';
     if (baseLang === 'tg') return 'tg';
     if (baseLang === 'tab') return 'tab';
+    if (rawLang.startsWith('rf-')) return 'ru';
+    if (['kk', 'uk', 'be', 'ky', 'tg'].includes(activeUi) && rawLang === activeUi) return activeUi;
     return 'ru';
   }
   if (/[\u0600-\u06FF]/.test(clean)) return 'ar';
   if (/[\u0590-\u05FF]/.test(clean)) return baseLang === 'yi' ? 'yi' : 'he';
-  if (/[\u4e00-\u9fa5]/.test(clean)) return 'zh';
   if (/[\u3040-\u30ff]/.test(clean)) return 'ja';
+  if (/[\u4e00-\u9fa5]/.test(clean)) return 'zh';
   if (/[\uac00-\ud7af]/.test(clean)) return 'ko';
   if (/[\u0900-\u097F]/.test(clean)) return 'hi';
+  if (/[\u0980-\u09FF]/.test(clean)) return 'bn';
+  if (/[\u0E00-\u0E7F]/.test(clean)) return 'th';
   if (/[\u0370-\u03FF]/.test(clean)) return 'el';
   if (/[\u0530-\u058F]/.test(clean)) return 'hy';
   if (/[\u10A0-\u10FF]/.test(clean)) return 'ka';
 
-  // 4. Preserve explicit English course strictly as 'en'
-  if (baseLang === 'en') {
-    return 'en';
+  // 4. Preserve explicit target course language (never rewrite de/fr/es/it/pt/tr/pl/sv/no/la/eo/hv/tlh/uz/az etc.)
+  if (baseLang && baseLang !== 'ru') {
+    return baseLang;
   }
 
-  // 5. Only switch to 'en' if lang is empty or UI-Russian ('ru') and text is clearly English ASCII
+  // 5. Switch to 'en' only when lang is empty or 'ru' and text is clearly ASCII English
   const englishWords = [
     'hello', 'welcome', 'thank', 'thanks', 'good', 'morning', 'afternoon', 'evening', 'night',
     'how', 'are', 'you', 'what', 'where', 'when', 'why', 'who', 'yes', 'apple', 'banana',
@@ -830,7 +850,7 @@ const resolveSpeechLanguage = (text: string, lang: string): string => {
     return 'en';
   }
 
-  return baseLang || 'en';
+  return baseLang || activeUi || 'en';
 };
 
 const fallbackSpeak = (text: string, lang: string = 'en', slow: boolean = false, provider: 'google' | 'yandex' | 'system' = 'system') => {
@@ -1100,8 +1120,10 @@ export const speakWithSpeechGenApi = async (
   const prefs = getSelectedSpeechGenPrefs();
   const effectiveLang = resolveSpeechLanguage(text, lang);
   const rawPreferred = (voice && voice.trim()) ? voice.trim() : (options?.voice || prefs.voice);
-  // Default to 'Nikolai HD' for Church Slavonic ('cu') and Russian ('ru')
-  const resolvedVoice = resolveSpeechGenCisVoice(effectiveLang, rawPreferred || 'Nikolai HD');
+  const preferredForLang = (effectiveLang === 'cu' || effectiveLang === 'ru')
+    ? (rawPreferred || 'Nikolai HD')
+    : (rawPreferred && rawPreferred !== 'Nikolai HD' ? rawPreferred : '');
+  const resolvedVoice = resolveSpeechGenCisVoice(effectiveLang, preferredForLang);
   const resolvedFormat: SpeechGenAudioFormat = format || options?.format || prefs.format || 'mp3';
   const token = (options?.token || prefs.token || '').trim();
   const email = (options?.email || prefs.email || '').trim();
@@ -1582,20 +1604,22 @@ const readLessonCacheStore = (): Record<string, Exercise[]> => {
   }
 };
 
-export const saveLessonToCache = (subjectId: string, exercise: Exercise) => {
+export const saveLessonToCache = (subjectId: string, exercise: Exercise, uiLanguage?: string) => {
   try {
     if (typeof localStorage === 'undefined' || !subjectId || !exercise?.originalSentence) return;
+    const effectiveUi = (uiLanguage || getActiveAppLanguage() || 'ru').toLowerCase();
+    const cacheKey = `${subjectId}::${effectiveUi}`;
     const store = readLessonCacheStore();
-    const list = Array.isArray(store[subjectId]) ? store[subjectId] : [];
+    const list = Array.isArray(store[cacheKey]) ? store[cacheKey] : [];
     const deduped = list.filter(item => item.originalSentence !== exercise.originalSentence);
     deduped.unshift({ ...exercise, isCached: true });
-    store[subjectId] = deduped.slice(0, 15);
+    store[cacheKey] = deduped.slice(0, 15);
 
     const keys = Object.keys(store);
     let total = keys.reduce((acc, k) => acc + (store[k]?.length || 0), 0);
     while (total > MAX_CACHED_LESSONS && keys.length > 0) {
       const oldestKey = keys.pop()!;
-      if (oldestKey !== subjectId && store[oldestKey]?.length) {
+      if (oldestKey !== cacheKey && store[oldestKey]?.length) {
         store[oldestKey].pop();
         if (store[oldestKey].length === 0) delete store[oldestKey];
       } else {
@@ -1610,10 +1634,14 @@ export const saveLessonToCache = (subjectId: string, exercise: Exercise) => {
 
 const shownExerciseSentences = new Set<string>();
 
-export const getCachedExercise = (subjectId: string, type?: Exercise['type']): Exercise | null => {
+export const getCachedExercise = (subjectId: string, type?: Exercise['type'], uiLanguage?: string): Exercise | null => {
   try {
+    const effectiveUi = (uiLanguage || getActiveAppLanguage() || 'ru').toLowerCase();
+    const cacheKey = `${subjectId}::${effectiveUi}`;
     const store = readLessonCacheStore();
-    const list = Array.isArray(store[subjectId]) ? store[subjectId] : [];
+    const scoped = Array.isArray(store[cacheKey]) ? store[cacheKey] : [];
+    // Legacy keys stored before uiLanguage scoping only apply when UI is Russian
+    const list = scoped.length > 0 ? scoped : (effectiveUi === 'ru' && Array.isArray(store[subjectId]) ? store[subjectId] : []);
     const filtered = type ? list.filter(ex => ex.type === type) : list;
     const candidates = filtered.length > 0 ? filtered : list;
     if (candidates.length === 0) return null;
@@ -1630,7 +1658,10 @@ export const getCachedLessonsCount = (subjectId?: string): number => {
   try {
     const store = readLessonCacheStore();
     if (subjectId) {
-      return Array.isArray(store[subjectId]) ? store[subjectId].length : 0;
+      const effectiveUi = getActiveAppLanguage().toLowerCase();
+      const scopedLen = Array.isArray(store[`${subjectId}::${effectiveUi}`]) ? store[`${subjectId}::${effectiveUi}`].length : 0;
+      if (scopedLen > 0) return scopedLen;
+      return effectiveUi === 'ru' && Array.isArray(store[subjectId]) ? store[subjectId].length : 0;
     }
     return Object.values(store).reduce((sum, arr) => sum + (Array.isArray(arr) ? arr.length : 0), 0);
   } catch {

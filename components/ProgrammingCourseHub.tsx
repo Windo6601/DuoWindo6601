@@ -29,7 +29,7 @@ export const ProgrammingCourseHub: React.FC<ProgrammingCourseHubProps> = ({
   playSound,
   setToast,
 }) => {
-  const isRu = language !== 'en';
+  const isRu = language === 'ru';
   const isOnline = useOnlineStatus();
   const isApple = isAppleDevice();
   const { install: installPWA } = usePWAInstall();

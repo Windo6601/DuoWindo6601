@@ -71,7 +71,7 @@ export const PwaUpdateProcessOverlay: React.FC<PwaUpdateProcessOverlayProps> = (
   channel = 'stable',
   onComplete,
 }) => {
-  const isRu = lang !== 'en';
+  const isRu = lang === 'ru';
   const targetVersion = channel === 'beta' ? APP_BETA_VERSION : APP_VERSION;
   const [phase, setPhase] = useState<'installing' | 'completed' | 'offline_error'>('installing');
   const [progress, setProgress] = useState<number>(8);

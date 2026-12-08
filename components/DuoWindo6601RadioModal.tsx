@@ -64,7 +64,7 @@ export const DuoWindo6601RadioModal: React.FC<DuoWindo6601RadioModalProps> = ({
   isLightMode = false,
   onEpisodeCompleted
 }) => {
-  const isRu = user.language !== 'en';
+  const isRu = user.language === 'ru';
   const hostLang = isRu ? 'ru' : 'en';
 
   const baseEpisodes = useMemo(

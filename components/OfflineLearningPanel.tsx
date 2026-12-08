@@ -20,6 +20,7 @@ import {
   speakWithOfflineVoice,
 } from '../services/offlineVoiceService';
 import { getCachedLessonsCount } from '../services/geminiService';
+import { NON_LANGUAGE_COURSE_IDS } from '../services/multilingualTtsHelper';
 
 export type OfflineLearningMode = 'lesson' | 'learning' | 'writing';
 
@@ -48,7 +49,7 @@ export const OfflineLearningPanel: React.FC<OfflineLearningPanelProps> = ({
   onLaunchOfflineMode,
   setToast,
 }) => {
-  const isRu = userLanguage !== 'en';
+  const isRu = userLanguage === 'ru';
   const isOnline = useOnlineStatus();
   const [packsState, setPacksState] = useState<OfflineLearningPacksState>(() => getOfflineLearningPacksState());
   const [cachedCount, setCachedCount] = useState<number>(() => getCachedLessonsCount());
@@ -95,14 +96,18 @@ export const OfflineLearningPanel: React.FC<OfflineLearningPanelProps> = ({
 
   const handleTestCourseOfflineVoice = () => {
     playSound('click');
+    const courseLabel = isRu ? (currentCourse.localName || currentCourse.name) : currentCourse.name;
     const sample = isRu
-      ? `Офлайн-голос готов для курса ${currentCourse.localName || currentCourse.name}.`
-      : `Offline voice ready for ${currentCourse.name}.`;
-    void speakWithOfflineVoice(sample, currentCourse.id, false);
+      ? `Офлайн-голос готов для курса ${courseLabel}.`
+      : `Offline voice ready for ${courseLabel}.`;
+    const voiceLang = NON_LANGUAGE_COURSE_IDS.has(currentCourse.id)
+      ? (userLanguage || 'en')
+      : currentCourse.id;
+    void speakWithOfflineVoice(sample, voiceLang, false);
     setToast(
       isRu
-        ? `🔊 Озвучено офлайн-голосом (${currentCourse.localName || currentCourse.name})`
-        : `🔊 Spoken with Offline Voice (${currentCourse.name})`
+        ? `🔊 Озвучено офлайн-голосом (${courseLabel})`
+        : `🔊 Spoken with Offline Voice (${courseLabel})`
     );
   };
 

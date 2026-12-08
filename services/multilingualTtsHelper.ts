@@ -276,6 +276,24 @@ export const CIS_SPEECHGEN_VOICE_MAP: Record<string, { voice: string; nativeSamp
   tk: { voice: 'Babek', nativeSample: 'Salam! Nähili?', needsPhoneticFallback: true },
 };
 
+export const NON_LANGUAGE_COURSE_IDS = new Set([
+  'math', 'chess', 'music', 'coding', 'art', 'logic', 'physics', 'astronomy', 'finance',
+]);
+
+export function getActiveAppLanguage(): string {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const raw = localStorage.getItem('duo_user_progress_6601');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        const lang = String(parsed?.language || '').trim().toLowerCase();
+        if (lang) return lang;
+      }
+    }
+  } catch {}
+  return 'ru';
+}
+
 export function resolveSpeechGenCisVoice(rawLang: string, preferredVoice?: string): string {
   const lang = normalizeCourseLangCode(rawLang);
   const custom = (preferredVoice || '').trim();
@@ -283,7 +301,9 @@ export function resolveSpeechGenCisVoice(rawLang: string, preferredVoice?: strin
     return custom;
   }
   if (lang === 'cu') return 'Nikolai HD';
-  if (lang === 'ru') return custom === 'Nikolai' ? 'Nikolai' : 'Nikolai HD';
-  return CIS_SPEECHGEN_VOICE_MAP[lang]?.voice || (custom && custom !== 'auto' ? custom : 'Nikolai HD');
+  if (lang === 'ru' || ['be', 'ky', 'tg', 'cv', 'tt', 'tab'].includes(lang)) {
+    return custom === 'Nikolai' ? 'Nikolai' : 'Nikolai HD';
+  }
+  return CIS_SPEECHGEN_VOICE_MAP[lang]?.voice || (custom && custom !== 'auto' ? custom : 'VoiceStudio');
 }
 

@@ -227,11 +227,37 @@ export const CourseSelectAccordionScreen: React.FC<CourseSelectAccordionScreenPr
         </button>
 
         <div className="flex items-center space-x-2">
+          {onSwitchLanguage && (
+            <select
+              value={userLanguage}
+              onChange={(e) => {
+                playSound('select');
+                onSwitchLanguage(e.target.value as SupportedAppLanguage);
+              }}
+              aria-label="Interface language"
+              className="text-xs font-black px-2.5 py-1.5 rounded-xl bg-gray-800/90 hover:bg-gray-700 text-white border border-gray-700 focus:border-sky-400 outline-none cursor-pointer"
+            >
+              <option value="ru">🇷🇺 RU</option>
+              <option value="en">🇺🇸 EN</option>
+              <option value="de">🇩🇪 DE</option>
+              <option value="fr">🇫🇷 FR</option>
+              <option value="es">🇪🇸 ES</option>
+              <option value="ja">🇯🇵 JA</option>
+              <option value="zh">🇨🇳 ZH</option>
+              <option value="ar">🇸🇦 AR</option>
+              <option value="pt">🇧🇷 PT</option>
+              <option value="it">🇮🇹 IT</option>
+              <option value="tr">🇹🇷 TR</option>
+              <option value="ko">🇰🇷 KO</option>
+              <option value="kk">🇰🇿 KK</option>
+              <option value="uk">🇺🇦 UK</option>
+            </select>
+          )}
           {onOpenClassicCatalog && (
             <button
               type="button"
               onClick={() => { playSound('click'); onOpenClassicCatalog(); }}
-              className="text-xs font-black uppercase tracking-wider px-3 py-1.5 rounded-xl bg-gray-800/80 hover:bg-gray-700 text-sky-400 border border-sky-500/30 transition-all flex items-center space-x-1 cursor-pointer"
+              className="text-xs font-black uppercase tracking-wider px-3 py-1.5 rounded-xl bg-gray-800/80 hover:bg-gray-700 text-sky-400 border border-sky-500/30 transition-all flex items-center space-x-1 cursor-pointer whitespace-nowrap shrink-0"
             >
               <span>🌐</span>
               <span>{userLanguage === 'ru' ? 'Каталог' : 'Catalog'}</span>
@@ -651,11 +677,11 @@ export const CourseSelectAccordionScreen: React.FC<CourseSelectAccordionScreenPr
                                       {userLanguage === 'ru' ? item.localNameRu : item.localNameEn}
                                     </h4>
                                     <span className="text-[9px] font-black uppercase px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">
-                                      {item.tagRu}
+                                      {userLanguage === 'ru' ? item.tagRu : item.tagEn}
                                     </span>
                                   </div>
                                   <p className="text-[11px] text-gray-400 font-medium line-clamp-2 mt-0.5">
-                                    {item.descriptionRu}
+                                    {userLanguage === 'ru' ? item.descriptionRu : item.descriptionEn}
                                   </p>
                                 </div>
                               </div>
