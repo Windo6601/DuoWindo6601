@@ -10,6 +10,7 @@ import {
   AppReleaseChannel,
 } from '../services/pwaUpdateService';
 import { CheckCircleIcon } from './Icons';
+import { isAppOnlineNow, useOnlineStatus } from './OfflineIndicator';
 
 interface PwaUpdateSecuritySectionProps {
   systemInfo: SystemCompatibilityResult;
@@ -46,6 +47,14 @@ export const PwaUpdateSecuritySection: React.FC<PwaUpdateSecuritySectionProps> =
 
   const [cacheClearSuccess, setCacheClearSuccess] = useState(false);
 
+  const isOnline = useOnlineStatus();
+  const isOfflineNow = !isOnline || !isAppOnlineNow() || (typeof navigator !== 'undefined' && !navigator.onLine);
+
+  const getPwaOfflineMessage = (featureRu: string, featureEn: string) =>
+    isRu
+      ? `📡 Нет подключения к интернету: «${featureRu}» может быть недоступно без интернета. Подключитесь к сети и повторите попытку.`
+      : `📡 No internet connection: "${featureEn}" may be unavailable without internet. Reconnect and try again.`;
+
   useEffect(() => {
     setLastInstalledPatch(getLastInstalledPwaPatch());
   }, []);
@@ -70,11 +79,12 @@ export const PwaUpdateSecuritySection: React.FC<PwaUpdateSecuritySectionProps> =
       return;
     }
 
-    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    if (isOfflineNow || !isAppOnlineNow()) {
       setAppUpdateStatus(
-        isRu
-          ? '📡 Нет подключения к интернету. Для работы DuoWindo6601 нужен интернет. Включите Wi-Fi или мобильные данные и попробуйте снова'
-          : '📡 No internet connection. DuoWindo6601 requires internet. Turn on Wi-Fi or mobile data and try again.'
+        getPwaOfflineMessage(
+          'Скачать полное обновление PWA и патч безопасности',
+          'Download Full PWA & Security Update'
+        )
       );
       return;
     }
@@ -138,6 +148,13 @@ export const PwaUpdateSecuritySection: React.FC<PwaUpdateSecuritySectionProps> =
       return;
     }
 
+    if (isOfflineNow || !isAppOnlineNow()) {
+      setAppUpdateStatus(
+        getPwaOfflineMessage('Обновление Приложения PWA', 'PWA App Update')
+      );
+      return;
+    }
+
     setIsCheckingAppUpdate(true);
     setAppUpdateStatus(null);
 
@@ -149,6 +166,12 @@ export const PwaUpdateSecuritySection: React.FC<PwaUpdateSecuritySectionProps> =
 
     setTimeout(() => {
       setIsCheckingAppUpdate(false);
+      if (!isAppOnlineNow()) {
+        setAppUpdateStatus(
+          getPwaOfflineMessage('Обновление Приложения PWA', 'PWA App Update')
+        );
+        return;
+      }
       setAppUpdateStatus(
         isRu
           ? `✅ Приложение DuoWindo6601 актуально (версия v${activeDisplayVersion} • ${APP_PWA_CORE_VERSION} Hybrid Core). Поддерживает онлайн и офлайн-режим (уроки и офлайн-переводчик); без VPN и с VPN!`
@@ -169,11 +192,24 @@ export const PwaUpdateSecuritySection: React.FC<PwaUpdateSecuritySectionProps> =
       return;
     }
 
+    if (isOfflineNow || !isAppOnlineNow()) {
+      setSecurityStatus(
+        getPwaOfflineMessage('Обновление Безопасности PWA', 'PWA Security Update')
+      );
+      return;
+    }
+
     setIsCheckingSecurity(true);
     setSecurityStatus(null);
 
     setTimeout(() => {
       setIsCheckingSecurity(false);
+      if (!isAppOnlineNow()) {
+        setSecurityStatus(
+          getPwaOfflineMessage('Обновление Безопасности PWA', 'PWA Security Update')
+        );
+        return;
+      }
       setSecurityStatus(
         isRu
           ? '🛡️ Обновление безопасности DuoWindo6601 PWA применено: Firestore Security Rules, TLS 1.3, CSP и защита сессий активны!'
@@ -186,6 +222,14 @@ export const PwaUpdateSecuritySection: React.FC<PwaUpdateSecuritySectionProps> =
   const handleForceCacheRefresh = async () => {
     playSound('click');
     if (!isModern) return;
+    if (isOfflineNow || !isAppOnlineNow()) {
+      setAppUpdateStatus(
+        isRu
+          ? '📡 Нельзя сбросить кэш PWA без интернета — локальный кэш сохранён для работы уроков и переводчика офлайн.'
+          : '📡 Cannot reset PWA cache while offline — local caches preserved for offline learning.'
+      );
+      return;
+    }
     try {
       if ('caches' in window) {
         const keys = await caches.keys();
@@ -245,6 +289,25 @@ export const PwaUpdateSecuritySection: React.FC<PwaUpdateSecuritySectionProps> =
           <span>System Checker</span>
         </button>
       </div>
+
+      {/* OFFLINE UNAVAILABILITY NOTICE FOR PWA UPDATES & SECURITY PATCHES */}
+      {isOfflineNow && (
+        <div className="bg-amber-950/75 border border-amber-500/60 p-4 rounded-2xl text-amber-100 space-y-1.5">
+          <div className="flex items-center gap-2 font-black text-xs sm:text-sm uppercase tracking-wider text-amber-300">
+            <span>📡</span>
+            <span>
+              {isRu
+                ? 'Офлайн-режим: обновления PWA и патчи безопасности могут быть недоступны без интернета'
+                : 'Offline Mode: PWA & security updates may be unavailable without internet'}
+            </span>
+          </div>
+          <p className="text-xs font-semibold text-amber-100/90 leading-relaxed">
+            {isRu
+              ? 'Разделы «Скачать полное обновление PWA и патч безопасности», «Обновление Приложения PWA» и «Обновление Безопасности PWA» требуют подключения к сети и могут быть недоступны без интернета. Ваши офлайн-уроки, обучение, письмо и переводчик при этом продолжают работать локально.'
+              : '"Download Full PWA & Security Update", "PWA App Update", and "PWA Security Update" require internet access and may be unavailable offline. Your offline lessons, learning, writing, and translator continue working locally.'}
+          </p>
+        </div>
+      )}
 
       {/* WARNING BANNER FOR OLD SYSTEMS ("Старые Системы не получится") */}
       {!isModern && (
@@ -344,36 +407,59 @@ export const PwaUpdateSecuritySection: React.FC<PwaUpdateSecuritySectionProps> =
 
           {/* Download Action Button */}
           {!isDownloading && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <button
-                type="button"
-                onClick={() => handleDownloadFullUpdate('stable')}
-                className="w-full py-3.5 px-4 bg-gradient-to-r from-emerald-500 via-teal-500 to-emerald-600 hover:from-emerald-400 hover:to-teal-400 text-black font-black text-xs uppercase tracking-wider rounded-2xl shadow-xl border-b-4 border-emerald-800 active:border-b-0 active:translate-y-1 transition-all flex items-center justify-center space-x-2 cursor-pointer"
-              >
-                <span>🚀</span>
-                <span>
-                  {lastInstalledPatch
-                    ? (isRu ? `ОБНОВИТЬ PWA (${APP_VERSION})` : `REINSTALL PWA (${APP_VERSION})`)
-                    : (isRu ? `СКАЧАТЬ PWA (${APP_VERSION})` : `DOWNLOAD PWA (${APP_VERSION})`)}
-                </span>
-              </button>
+            <div className="space-y-2">
+              {appUpdateStatus && (
+                <div className={`p-3 rounded-xl text-xs font-bold ${
+                  appUpdateStatus.includes('🛑') || appUpdateStatus.includes('🔒')
+                    ? 'bg-red-950/60 border border-red-500/50 text-red-200'
+                    : appUpdateStatus.includes('📡')
+                    ? 'bg-amber-950/70 border border-amber-500/50 text-amber-200'
+                    : 'bg-emerald-950/60 border border-emerald-500/50 text-emerald-200'
+                }`}>
+                  {appUpdateStatus}
+                </div>
+              )}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => handleDownloadFullUpdate('stable')}
+                  className={`w-full py-3.5 px-4 font-black text-xs uppercase tracking-wider rounded-2xl shadow-xl transition-all flex items-center justify-center space-x-2 cursor-pointer ${
+                    isOfflineNow
+                      ? 'bg-gray-800 hover:bg-gray-700 text-amber-200 border border-amber-500/50'
+                      : 'bg-gradient-to-r from-emerald-500 via-teal-500 to-emerald-600 hover:from-emerald-400 hover:to-teal-400 text-black border-b-4 border-emerald-800 active:border-b-0 active:translate-y-1'
+                  }`}
+                >
+                  <span>{isOfflineNow ? '📡' : '🚀'}</span>
+                  <span>
+                    {isOfflineNow
+                      ? (isRu ? 'НЕДОСТУПНО БЕЗ ИНТЕРНЕТА' : 'UNAVAILABLE OFFLINE')
+                      : lastInstalledPatch
+                      ? (isRu ? `ОБНОВИТЬ PWA (${APP_VERSION})` : `REINSTALL PWA (${APP_VERSION})`)
+                      : (isRu ? `СКАЧАТЬ PWA (${APP_VERSION})` : `DOWNLOAD PWA (${APP_VERSION})`)}
+                  </span>
+                </button>
 
-              <button
-                type="button"
-                onClick={() => handleDownloadFullUpdate('beta')}
-                className={`w-full py-3.5 px-4 font-black text-xs uppercase tracking-wider rounded-2xl shadow-xl transition-all flex items-center justify-center space-x-2 ${
-                  isBetaTester
-                    ? 'bg-gradient-to-r from-purple-600 via-indigo-600 to-fuchsia-600 hover:brightness-110 text-white border-b-4 border-purple-950 active:border-b-0 active:translate-y-1 cursor-pointer'
-                    : 'bg-gray-900/90 text-gray-400 border-2 border-gray-700 cursor-not-allowed'
-                }`}
-              >
-                <span>{isBetaTester ? '🧪' : '🔒'}</span>
-                <span>
-                  {isBetaTester
-                    ? (isRu ? `УСТАНОВИТЬ БЕТА (${APP_BETA_VERSION})` : `INSTALL BETA (${APP_BETA_VERSION})`)
-                    : (isRu ? `БЕТА ${APP_BETA_VERSION} (НЕДОСТУПНО)` : `BETA ${APP_BETA_VERSION} (LOCKED)`)}
-                </span>
-              </button>
+                <button
+                  type="button"
+                  onClick={() => handleDownloadFullUpdate('beta')}
+                  className={`w-full py-3.5 px-4 font-black text-xs uppercase tracking-wider rounded-2xl shadow-xl transition-all flex items-center justify-center space-x-2 ${
+                    isOfflineNow
+                      ? 'bg-gray-800 hover:bg-gray-700 text-amber-200 border border-amber-500/50 cursor-pointer'
+                      : isBetaTester
+                      ? 'bg-gradient-to-r from-purple-600 via-indigo-600 to-fuchsia-600 hover:brightness-110 text-white border-b-4 border-purple-950 active:border-b-0 active:translate-y-1 cursor-pointer'
+                      : 'bg-gray-900/90 text-gray-400 border-2 border-gray-700 cursor-not-allowed'
+                  }`}
+                >
+                  <span>{isOfflineNow ? '📡' : isBetaTester ? '🧪' : '🔒'}</span>
+                  <span>
+                    {isOfflineNow
+                      ? (isRu ? `БЕТА ${APP_BETA_VERSION} (ОФЛАЙН)` : `BETA ${APP_BETA_VERSION} (OFFLINE)`)
+                      : isBetaTester
+                      ? (isRu ? `УСТАНОВИТЬ БЕТА (${APP_BETA_VERSION})` : `INSTALL BETA (${APP_BETA_VERSION})`)
+                      : (isRu ? `БЕТА ${APP_BETA_VERSION} (НЕДОСТУПНО)` : `BETA ${APP_BETA_VERSION} (LOCKED)`)}
+                  </span>
+                </button>
+              </div>
             </div>
           )}
 
@@ -452,7 +538,9 @@ export const PwaUpdateSecuritySection: React.FC<PwaUpdateSecuritySectionProps> =
               onClick={handleCheckAppUpdate}
               disabled={isCheckingAppUpdate}
               className={`w-full py-3 px-4 rounded-xl font-black text-xs uppercase tracking-wider transition-all flex items-center justify-center space-x-2 shadow-md cursor-pointer ${
-                isModern 
+                isOfflineNow
+                  ? 'bg-gray-800 text-amber-200 border border-amber-500/50 hover:bg-gray-700'
+                  : isModern 
                   ? 'bg-duo-green hover:brightness-110 active:translate-y-0.5 text-white border-b-4 border-duo-greenDark' 
                   : 'bg-gray-800 text-gray-400 border border-gray-700 hover:bg-gray-700'
               }`}
@@ -464,9 +552,11 @@ export const PwaUpdateSecuritySection: React.FC<PwaUpdateSecuritySectionProps> =
                 </>
               ) : (
                 <>
-                  <span>🔄</span>
+                  <span>{isOfflineNow ? '📡' : '🔄'}</span>
                   <span>
-                    {isModern 
+                    {isOfflineNow
+                      ? (isRu ? 'Могут быть недоступны без интернета' : 'May be unavailable offline')
+                      : isModern 
                       ? (isRu ? 'Проверить обновление приложения DuoWindo6601 PWA' : 'Check DuoWindo6601 PWA App Update')
                       : (isRu ? '🛑 Обновление недоступно (Старая система)' : '🛑 Unsupported on Old System')}
                   </span>
@@ -492,8 +582,10 @@ export const PwaUpdateSecuritySection: React.FC<PwaUpdateSecuritySectionProps> =
 
             {appUpdateStatus && (
               <div className={`p-3 rounded-xl text-xs font-bold ${
-                appUpdateStatus.includes('🛑') 
+                appUpdateStatus.includes('🛑') || appUpdateStatus.includes('🔒')
                   ? 'bg-red-950/60 border border-red-500/50 text-red-200' 
+                  : appUpdateStatus.includes('📡')
+                  ? 'bg-amber-950/70 border border-amber-500/50 text-amber-200'
                   : 'bg-emerald-950/60 border border-emerald-500/50 text-emerald-200'
               }`}>
                 {appUpdateStatus}
@@ -548,7 +640,9 @@ export const PwaUpdateSecuritySection: React.FC<PwaUpdateSecuritySectionProps> =
               onClick={handleCheckSecurity}
               disabled={isCheckingSecurity}
               className={`w-full py-3 px-4 rounded-xl font-black text-xs uppercase tracking-wider transition-all flex items-center justify-center space-x-2 shadow-md cursor-pointer ${
-                isModern 
+                isOfflineNow
+                  ? 'bg-gray-800 text-amber-200 border border-amber-500/50 hover:bg-gray-700'
+                  : isModern 
                   ? 'bg-gradient-to-r from-blue-600 to-indigo-600 hover:brightness-110 active:translate-y-0.5 text-white border-b-4 border-blue-800' 
                   : 'bg-gray-800 text-gray-400 border border-gray-700 hover:bg-gray-700'
               }`}
@@ -560,9 +654,11 @@ export const PwaUpdateSecuritySection: React.FC<PwaUpdateSecuritySectionProps> =
                 </>
               ) : (
                 <>
-                  <span>🛡️</span>
+                  <span>{isOfflineNow ? '📡' : '🛡️'}</span>
                   <span>
-                    {isModern 
+                    {isOfflineNow
+                      ? (isRu ? 'Могут быть недоступны без интернета' : 'May be unavailable offline')
+                      : isModern 
                       ? (isRu ? 'Обновление безопасности DuoWindo6601 PWA' : 'DuoWindo6601 PWA Security Update')
                       : (isRu ? '🛑 Безопасность недоступна (Старая система)' : '🛑 Security Patch Blocked')}
                   </span>
@@ -574,6 +670,8 @@ export const PwaUpdateSecuritySection: React.FC<PwaUpdateSecuritySectionProps> =
               <div className={`p-3 rounded-xl text-xs font-bold ${
                 securityStatus.includes('🛑') 
                   ? 'bg-red-950/60 border border-red-500/50 text-red-200' 
+                  : securityStatus.includes('📡')
+                  ? 'bg-amber-950/70 border border-amber-500/50 text-amber-200'
                   : 'bg-emerald-950/60 border border-emerald-500/50 text-emerald-200'
               }`}>
                 {securityStatus}

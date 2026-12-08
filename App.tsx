@@ -8,7 +8,7 @@ import { auth, db, googleProvider, handleFirestoreError, OperationType } from '.
 import { MultiUserShareModal } from './components/MultiUserShareModal';
 import { AppScreen, Exercise, MathDifficulty, UserProgress, Course, WordToken, LeaderboardEntry, SubscriptionTier, RoleplayMessage, CharacterAvatarConfig } from './types';
 import { Chess, Square } from 'chess.js';
-import { generateExercise, checkAnswerWithAI, pingGeminiApi, speakText, speakWithSpeechGenApi, startRoleplay, replyToRoleplay, generateIllusion, generateDrawing, checkDrawing, getChessMove, getChessChatReply, getChessTutorialHint, translateText, getMistakeExplanation, generateIshihara, generateInterviewQuestion, getInterviewHint, generateReading, generateVideoCallRoleplayResponse, notifyNetworkOffline, OFFLINE_INTERNET_REQUIRED_MESSAGE, isNetworkDisconnectError, clearLessonCache } from './services/geminiService';
+import { generateExercise, checkAnswerWithAI, pingGeminiApi, speakText, speakWithSpeechGenApi, startRoleplay, replyToRoleplay, generateIllusion, generateDrawing, checkDrawing, getChessMove, getChessChatReply, getChessTutorialHint, translateText, getMistakeExplanation, generateIshihara, generateInterviewQuestion, getInterviewHint, generateReading, generateVideoCallRoleplayResponse, notifyNetworkOffline, OFFLINE_INTERNET_REQUIRED_MESSAGE, isNetworkDisconnectError, clearLessonCache, saveLessonToCache } from './services/geminiService';
 import { CIS_SPEECHGEN_LANGS, CIS_SPEECHGEN_VOICE_MAP, resolveSpeechGenCisVoice } from './services/multilingualTtsHelper';
 import { generateMathExercise, getMathDifficultyMeta, MathTopic } from './services/mathExerciseService';
 import { localizeMathTopicLabel } from './services/mathI18nHelper';
@@ -65,6 +65,8 @@ import { DataTransferExpertModal } from './components/DataTransferExpertModal';
 import { PlacementTestModal } from './components/PlacementTestModal';
 import { PWAInstallButton, PWAInstructionModal } from './components/PWAInstallButton';
 import { OfflineIndicator, isAppOnlineNow, useOnlineStatus } from './components/OfflineIndicator';
+import { OfflineLearningPanel, OfflineLearningMode } from './components/OfflineLearningPanel';
+import { doesCourseSupportOfflineWriting } from './services/offlineLearningService';
 import { DuoWindo6601PoemModal } from './components/DuoWindo6601PoemModal';
 import { DuoWindo6601RadioButton } from './components/DuoWindo6601RadioButton';
 import { DuoWindo6601RadioModal, getCompletedRadioEpisodeIds } from './components/DuoWindo6601RadioModal';
@@ -7803,6 +7805,7 @@ const getTodayChallenge = () => {
         if (ex.illusionData) speakText(ex.illusionData.soundText, speechLangId, false, user.preferredVoice, user.voiceProvider);
       } else if (type === 'drawing') {
         const ex = await withFastFallbackTimeout(generateDrawing(currentCourse.localName, currentCourse.id, cleanedTopicOverride, user.language, activeDifficulty));
+        saveLessonToCache(currentCourse.id, ex);
         const updatedQueue = [ex, ...initialQueue.slice(1)];
         setLessonSessionQueue(updatedQueue);
         setCurrentExercise(ex);
@@ -7817,6 +7820,7 @@ const getTodayChallenge = () => {
         setIshiharaInput("");
       } else if (type === 'reading') {
         const ex = await withFastFallbackTimeout(generateReading(currentCourse.localName, currentCourse.id, user.language, activeDifficulty));
+        saveLessonToCache(currentCourse.id, ex);
         const updatedQueue = [ex, ...initialQueue.slice(1)];
         setLessonSessionQueue(updatedQueue);
         setCurrentExercise(ex);
@@ -7827,6 +7831,7 @@ const getTodayChallenge = () => {
         }
       } else {
         const ex = await withFastFallbackTimeout(generateExercise(currentCourse.localName, currentCourse.id, isLanguageCourse, type, user.subscription === 'max', cleanedTopicOverride, user.language, activeDifficulty));
+        saveLessonToCache(currentCourse.id, ex);
         const updatedQueue = [ex, ...initialQueue.slice(1)];
         setLessonSessionQueue(updatedQueue);
         setAvailableTokens(toWordTokens(ex.wordBank));
@@ -7857,6 +7862,149 @@ const getTodayChallenge = () => {
       setLessonLoading(false);
       setLoading(false);
     }
+  };
+
+  const launchOfflineModeForCourse = (
+    mode: OfflineLearningMode,
+    explicitCourse?: Course,
+    source: 'path' | 'practice' = 'path'
+  ) => {
+    const target = explicitCourse || currentCourse;
+    if (target.id !== currentCourse.id) {
+      const switched = selectCourseSafely(target);
+      if (!switched) return;
+    }
+
+    const activeDiff: 'easy' | 'medium' | 'hard' = user.difficultyLevel || 'hard';
+    const speechLangId = (NON_LANGUAGE_IDS.includes(target.id) || isBetaNonLanguageCourse(target.id))
+      ? (user.language || 'ru')
+      : target.id;
+
+    if (mode === 'learning') {
+      if (source === 'practice') {
+        if (target.id === 'chess') {
+          setScreen(AppScreen.ALPHABET);
+        } else if (target.id === 'music') {
+          setMusicStudioTab('notes');
+          setShowMusicStudioModal(true);
+        } else if (target.id === 'coding') {
+          setScreen(AppScreen.PATH);
+        } else {
+          setScreen(AppScreen.VOCABULARY);
+        }
+      } else {
+        setScreen(AppScreen.PRACTICE);
+      }
+      setToast(
+        user.language === 'ru'
+          ? `🎓 Офлайн-обучение: ${target.localName || target.name}`
+          : `🎓 Offline Learning: ${target.name}`
+      );
+      return;
+    }
+
+    if (mode === 'writing') {
+      if (!doesCourseSupportOfflineWriting(target)) {
+        playSound('wrong');
+        setToast(
+          user.language === 'ru'
+            ? `🚫 Раздел «Письмо» недоступен для курса «${target.localName || target.name}» (в предмете нет алфавита). Используйте Офлайн-урок и Офлайн-обучение!`
+            : `🚫 Writing section is unavailable for non-language course "${target.name}" (no alphabet). Use Offline Lesson & Learning!`
+        );
+        return;
+      }
+      if (source === 'path') {
+        if (target.id === 'art') {
+          setArtInitialTab('lessons');
+        } else {
+          setLettersTabRequest({ tab: 'letters', nonce: Date.now() });
+        }
+        setScreen(AppScreen.ALPHABET);
+        setToast(
+          user.language === 'ru'
+            ? `✍️ Офлайн-письмо: ${target.localName || target.name}`
+            : `✍️ Offline Writing: ${target.name}`
+        );
+        return;
+      }
+      const drawingQueue = buildCourseLessonQueue({
+        course: target,
+        exerciseType: 'drawing',
+        difficulty: activeDiff,
+        userLanguage: user.language,
+      });
+      const firstDraw = drawingQueue[0];
+      setLessonSessionQueue(drawingQueue);
+      setLessonSessionIndex(0);
+      setLessonSessionFinished(false);
+      setLessonCorrectAnswers(0);
+      setFeedback({ status: 'idle', message: '' });
+      setExplanation('');
+      setShowExplanationModal(false);
+      setSelectedWordIds([]);
+      setPaths([]);
+      setShowTrace(true);
+      setCurrentExercise(firstDraw);
+      setAvailableTokens([]);
+      setLessonLoading(false);
+      setLoading(false);
+      setScreen(AppScreen.LESSON);
+      if (firstDraw.drawingData?.character) {
+        speakText(firstDraw.drawingData.character, speechLangId, false, user.preferredVoice, user.voiceProvider);
+      }
+      setToast(
+        user.language === 'ru'
+          ? `✍️ Офлайн-письмо готово (${target.localName || target.name})`
+          : `✍️ Offline Writing ready (${target.name})`
+      );
+      return;
+    }
+
+    // mode === 'lesson'
+    if (target.id === 'chess') {
+      initChessGame();
+      setScreen(AppScreen.CHESS_MATCH);
+      return;
+    }
+    if (target.id === 'math') {
+      void startMathTraining(mathGrade, mathTopic, activeDiff, user.language);
+      return;
+    }
+    if (target.id === 'music') {
+      setMusicStudioTab('notes');
+      setShowMusicStudioModal(true);
+      return;
+    }
+
+    const queue = buildCourseLessonQueue({
+      course: target,
+      exerciseType: 'translation',
+      difficulty: activeDiff,
+      userLanguage: user.language,
+    });
+    const firstEx = queue[0];
+    setLessonSessionQueue(queue);
+    setLessonSessionIndex(0);
+    setLessonSessionFinished(false);
+    setLessonCorrectAnswers(0);
+    setFeedback({ status: 'idle', message: '' });
+    setExplanation('');
+    setShowExplanationModal(false);
+    setSelectedWordIds([]);
+    setPaths([]);
+    setCurrentExercise(firstEx);
+    setAvailableTokens(wordsToTokens(firstEx.wordBank));
+    setLessonLoading(false);
+    setLoading(false);
+    setScreen(AppScreen.LESSON);
+    if (firstEx.type === 'listening' && firstEx.originalSentence) {
+      speakText(firstEx.originalSentence, speechLangId, false, user.preferredVoice, user.voiceProvider);
+    }
+    setToast(
+      user.language === 'ru'
+        ? `📖 Офлайн-урок готов (${target.localName || target.name})`
+        : `📖 Offline Lesson ready (${target.name})`
+    );
   };
   const awardLessonStreak = () => {
     try {
@@ -12559,6 +12707,19 @@ const getTodayChallenge = () => {
                 </div>
               </div>
 
+              {/* OFFLINE LESSON / LEARNING / WRITING QUICK ACCESS FOR ALL 4 COURSE CATEGORIES */}
+              <div className="w-full max-w-md mb-6">
+                <OfflineLearningPanel
+                  currentCourse={currentCourse}
+                  allCourses={COURSES}
+                  userLanguage={user.language}
+                  compact={true}
+                  onLaunchOfflineMode={(mode, target) => launchOfflineModeForCourse(mode, target, 'path')}
+                  setScreen={setScreen}
+                  setToast={setToast}
+                />
+              </div>
+
               {/* DAILY CHALLENGE BANNER */}
               {(() => {
                 const todayStr = new Date().toISOString().split('T')[0];
@@ -14800,6 +14961,7 @@ const getTodayChallenge = () => {
               speakText={(text, courseId, slow) => speakText(text, courseId, slow, user.preferredVoice, user.voiceProvider)}
               courses={COURSES}
               onSwitchCourse={(course) => { selectCourseSafely(course); }}
+              onLaunchOfflineMode={(mode, target) => launchOfflineModeForCourse(mode, target, 'practice')}
               t={t}
             />
           )}

@@ -18,8 +18,7 @@ import { DuoWindo6601MistakesModal } from './DuoWindo6601MistakesModal';
 import { DuoWindo6601PoemModal } from './DuoWindo6601PoemModal';
 import { DuoWindo6601RadioModal } from './DuoWindo6601RadioModal';
 import { ArabicNumeralsConverter } from './ArabicNumeralsConverter';
-import { notifyNetworkOffline, OFFLINE_INTERNET_REQUIRED_MESSAGE } from '../services/geminiService';
-import { isAppOnlineNow } from '../services/networkState';
+import { OfflineLearningPanel, OfflineLearningMode } from './OfflineLearningPanel';
 
 interface DuoWindo6601PracticeHubProps {
   user: UserProgress;
@@ -45,6 +44,7 @@ interface DuoWindo6601PracticeHubProps {
   speakText?: (text: string, courseId: string, slow?: boolean) => void;
   courses?: Course[];
   onSwitchCourse?: (course: Course) => void;
+  onLaunchOfflineMode?: (mode: OfflineLearningMode, targetCourse?: Course) => void;
   t: (key: string) => string;
 }
 
@@ -72,6 +72,7 @@ export const DuoWindo6601PracticeHub: React.FC<DuoWindo6601PracticeHubProps> = (
   speakText,
   courses,
   onSwitchCourse,
+  onLaunchOfflineMode,
   t
 }) => {
   const isRu = user.language === 'ru';
@@ -91,15 +92,35 @@ export const DuoWindo6601PracticeHub: React.FC<DuoWindo6601PracticeHubProps> = (
     }
   };
 
-  // Online-only enforcement helper
-  const ensureOnline = (): boolean => {
-    if (!isAppOnlineNow()) {
-      playSound('error');
-      notifyNetworkOffline();
-      setToast(OFFLINE_INTERNET_REQUIRED_MESSAGE);
-      return false;
+  // Safe launcher for Offline Lesson / Learning / Writing inside Practice Hub
+  const handleLaunchOfflineFromHub = (mode: OfflineLearningMode, targetCourse?: Course) => {
+    if (onLaunchOfflineMode) {
+      onLaunchOfflineMode(mode, targetCourse);
+      return;
     }
-    return true;
+    const activeTarget = targetCourse || currentCourse;
+    if (targetCourse && targetCourse.id !== currentCourse.id && onSwitchCourse) {
+      onSwitchCourse(targetCourse);
+    }
+    if (mode === 'lesson') {
+      void startTraining('translation', `Офлайн-урок: ${activeTarget.localName || activeTarget.name}`);
+      return;
+    }
+    if (mode === 'learning') {
+      setScreen(AppScreen.VOCABULARY);
+      return;
+    }
+    const isNonLangBlocked = ['math', 'chess', 'music', 'coding', 'logic', 'physics', 'astronomy', 'finance'].includes(activeTarget.id);
+    if (isNonLangBlocked) {
+      playSound('wrong');
+      setToast(
+        isRu
+          ? `🔒 Раздел «Письмо» не доступен для курса «${activeTarget.localName || activeTarget.name}» (без алфавита и букв).`
+          : `🔒 Writing section is unavailable for non-language course "${activeTarget.name}".`
+      );
+      return;
+    }
+    void startTraining('drawing');
   };
 
   // Safe difficulty setter (synced across all 4 course categories)
@@ -126,7 +147,6 @@ export const DuoWindo6601PracticeHub: React.FC<DuoWindo6601PracticeHubProps> = (
 
   // Handler: Unit Review (+20 XP) - "Тренировка"
   const handleUnitReview = () => {
-    if (!ensureOnline()) return;
     playSound('fanfare');
     const unitMsg = t('unitReviewToast') 
       ? t('unitReviewToast').replace('{unit}', String(user.currentUnit || 1))
@@ -137,7 +157,6 @@ export const DuoWindo6601PracticeHub: React.FC<DuoWindo6601PracticeHubProps> = (
 
   // Handler: Mistakes practice
   const handlePracticeSingleMistake = (targetMistake: Exercise) => {
-    if (!ensureOnline()) return;
     playSound('screen_transition');
     const normalizeMistake = (m: Exercise): Exercise =>
       currentCourse.id === 'tlh' && m.type === 'speech'
@@ -179,7 +198,6 @@ export const DuoWindo6601PracticeHub: React.FC<DuoWindo6601PracticeHubProps> = (
   };
 
   const handlePracticeAllMistakes = () => {
-    if (!ensureOnline()) return;
     playSound('click');
     if (mistakeCount > 0) {
       const targetMistake = user.mistakes[Math.floor(Math.random() * user.mistakes.length)];
@@ -194,7 +212,6 @@ export const DuoWindo6601PracticeHub: React.FC<DuoWindo6601PracticeHubProps> = (
 
   // Handler: Words practice
   const handleWordsPractice = () => {
-    if (!ensureOnline()) return;
     playSound('click');
     setScreen(AppScreen.VOCABULARY);
   };
@@ -300,6 +317,19 @@ export const DuoWindo6601PracticeHub: React.FC<DuoWindo6601PracticeHubProps> = (
         </div>
       </div>
 
+      {/* OFFLINE LEARNING HUB (ALL 4 COURSE CATEGORIES) */}
+      <div className="mb-8">
+        <OfflineLearningPanel
+          currentCourse={currentCourse}
+          allCourses={courses}
+          userLanguage={user.language}
+          compact={false}
+          onLaunchOfflineMode={handleLaunchOfflineFromHub}
+          setScreen={setScreen}
+          setToast={setToast}
+        />
+      </div>
+
       {/* ============================================================== */}
       {/* 2. SECTION: ОТРАБОТКА НАВЫКОВ (SKILL PRACTICE)                 */}
       {/* ============================================================== */}
@@ -313,7 +343,6 @@ export const DuoWindo6601PracticeHub: React.FC<DuoWindo6601PracticeHubProps> = (
           {/* Row 1: Исправление ошибок */}
           <div
             onClick={() => {
-              if (!ensureOnline()) return;
               playSound('click');
               setIsMistakesModalOpen(true);
             }}
@@ -410,7 +439,6 @@ export const DuoWindo6601PracticeHub: React.FC<DuoWindo6601PracticeHubProps> = (
           {/* Row 5: Выучить стихотворение наизусть */}
           <div
             onClick={() => {
-              if (!ensureOnline()) return;
               playSound('click');
               setIsPoemModalOpen(true);
             }}
@@ -451,7 +479,6 @@ export const DuoWindo6601PracticeHub: React.FC<DuoWindo6601PracticeHubProps> = (
 
         <div
           onClick={() => {
-            if (!ensureOnline()) return;
             playSound('click');
             setIsStoriesModalOpen(true);
           }}
@@ -746,10 +773,10 @@ export const DuoWindo6601PracticeHub: React.FC<DuoWindo6601PracticeHubProps> = (
             </div>
           </button>
 
-          {/* 7. Переводчик (Gemini AI Онлайн — Без VPN и с VPN) */}
+          {/* 7. Переводчик (Онлайн + Офлайн) */}
           <button 
             type="button"
-            onClick={() => { if (!ensureOnline()) return; setScreen(AppScreen.TRANSLATOR); }} 
+            onClick={() => { playSound('click'); setScreen(AppScreen.TRANSLATOR); }} 
             className="bg-gradient-to-r from-sky-700 to-indigo-800 p-8 md:p-10 rounded-[2.5rem] border-b-8 border-indigo-950 text-left hover:brightness-110 active:translate-y-2 transition-all flex items-center justify-between shadow-2xl cursor-pointer relative overflow-hidden group"
           >
             <div className="flex items-center space-x-6">
@@ -790,9 +817,6 @@ export const DuoWindo6601PracticeHub: React.FC<DuoWindo6601PracticeHubProps> = (
           <button 
             type="button"
             onClick={() => {
-              if (!ensureOnline()) {
-                return;
-              }
               const isNonLangBlocked = ['math', 'chess', 'music', 'coding', 'logic', 'physics', 'astronomy', 'finance'].includes(currentCourse.id);
               if (isNonLangBlocked) {
                 playSound('wrong');
@@ -897,7 +921,6 @@ export const DuoWindo6601PracticeHub: React.FC<DuoWindo6601PracticeHubProps> = (
             <button
               type="button"
               onClick={() => {
-                if (!ensureOnline()) return;
                 playSound('click');
                 setIsRadioModalOpen(true);
               }}
@@ -948,7 +971,6 @@ export const DuoWindo6601PracticeHub: React.FC<DuoWindo6601PracticeHubProps> = (
             <button 
               type="button"
               onClick={() => { 
-                if (!ensureOnline()) return;
                 if (customTopic.trim() === "") { 
                   setToast(t('t_topic_empty')); 
                 } 

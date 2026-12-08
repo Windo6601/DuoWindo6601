@@ -1563,21 +1563,76 @@ export const speakText = async (
   }
 };
 
-// --- ONLINE-ONLY LESSON SYSTEM (OFFLINE CACHE REMOVED) ---
+// --- HYBRID OFFLINE & ONLINE LESSON CACHE ---
 const LESSON_CACHE_KEY = 'duowindo_lesson_cache_v2';
+const MAX_CACHED_LESSONS = 120;
 
-export const saveLessonToCache = (_subjectId: string, _exercise: Exercise) => {
-  // Offline lesson cache intentionally disabled for all courses
+const readLessonCacheStore = (): Record<string, Exercise[]> => {
+  try {
+    if (typeof localStorage === 'undefined') return {};
+    const raw = localStorage.getItem(LESSON_CACHE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+};
+
+export const saveLessonToCache = (subjectId: string, exercise: Exercise) => {
+  try {
+    if (typeof localStorage === 'undefined' || !subjectId || !exercise?.originalSentence) return;
+    const store = readLessonCacheStore();
+    const list = Array.isArray(store[subjectId]) ? store[subjectId] : [];
+    const deduped = list.filter(item => item.originalSentence !== exercise.originalSentence);
+    deduped.unshift({ ...exercise, isCached: true });
+    store[subjectId] = deduped.slice(0, 15);
+
+    const keys = Object.keys(store);
+    let total = keys.reduce((acc, k) => acc + (store[k]?.length || 0), 0);
+    while (total > MAX_CACHED_LESSONS && keys.length > 0) {
+      const oldestKey = keys.pop()!;
+      if (oldestKey !== subjectId && store[oldestKey]?.length) {
+        store[oldestKey].pop();
+        if (store[oldestKey].length === 0) delete store[oldestKey];
+      } else {
+        break;
+      }
+      total = Object.keys(store).reduce((acc, k) => acc + (store[k]?.length || 0), 0);
+    }
+
+    localStorage.setItem(LESSON_CACHE_KEY, JSON.stringify(store));
+  } catch {}
 };
 
 const shownExerciseSentences = new Set<string>();
 
-export const getCachedExercise = (_subjectId: string, _type?: Exercise['type']): Exercise | null => {
-  return null;
+export const getCachedExercise = (subjectId: string, type?: Exercise['type']): Exercise | null => {
+  try {
+    const store = readLessonCacheStore();
+    const list = Array.isArray(store[subjectId]) ? store[subjectId] : [];
+    const filtered = type ? list.filter(ex => ex.type === type) : list;
+    const candidates = filtered.length > 0 ? filtered : list;
+    if (candidates.length === 0) return null;
+    const unseen = candidates.find(ex => !shownExerciseSentences.has(ex.originalSentence));
+    const chosen = unseen || candidates[Math.floor(Math.random() * candidates.length)];
+    if (chosen?.originalSentence) shownExerciseSentences.add(chosen.originalSentence);
+    return chosen ? { ...chosen, id: crypto.randomUUID(), isCached: true } : null;
+  } catch {
+    return null;
+  }
 };
 
-export const getCachedLessonsCount = (_subjectId?: string): number => {
-  return 0;
+export const getCachedLessonsCount = (subjectId?: string): number => {
+  try {
+    const store = readLessonCacheStore();
+    if (subjectId) {
+      return Array.isArray(store[subjectId]) ? store[subjectId].length : 0;
+    }
+    return Object.values(store).reduce((sum, arr) => sum + (Array.isArray(arr) ? arr.length : 0), 0);
+  } catch {
+    return 0;
+  }
 };
 
 export const clearLessonCache = () => {
@@ -1590,12 +1645,8 @@ export const clearLessonCache = () => {
 };
 
 export const preseedDefaultLessonCache = () => {
-  clearLessonCache();
+  // Keeps existing user offline cache intact instead of wiping offline data
 };
-
-if (typeof window !== 'undefined') {
-  clearLessonCache();
-}
 
 export const OFFLINE_INTERNET_REQUIRED_MESSAGE =
   'Нет подключения к интернету: эта онлайн-функция может быть недоступна без интернета. Уроки, тренажёры и скачанный офлайн-переводчик работают локально.';
@@ -2864,7 +2915,6 @@ export const generateDrawing = async (
     userLanguage: string = 'ru',
     difficultyLevel: 'easy' | 'medium' | 'hard' = 'hard'
 ): Promise<Exercise> => {
-    assertOnlineOrThrow();
     const cleanSubject = sanitizeSubjectName(subject);
     const uiLangName = getSpeakerLanguageName(userLanguage);
     const isArtCourse = subjectId === 'art' || /рисован|каллиграф|art|calligraph/i.test(cleanSubject);
@@ -2873,6 +2923,38 @@ export const generateDrawing = async (
       : difficultyLevel === 'medium'
       ? ['桜', '山', '川', 'А', 'Д', 'Δ', '☆']
       : ['○', '△', '◇', 'A', 'S', 'О', 'Л'];
+
+    const buildOfflineDrawingExercise = (): Exercise => {
+      const char = specificChar
+        ? String(specificChar).trim()
+        : isArtCourse
+        ? artPool[Math.floor(Math.random() * artPool.length)]
+        : getFallbackCharForLanguage(subjectId);
+      const instr = userLanguage === 'ru'
+        ? difficultyLevel === 'hard'
+          ? `Офлайн-письмо (Сложный): аккуратно выведите символ «${char}» с соблюдением нажима, наклона и пропорций штрихов.`
+          : difficultyLevel === 'medium'
+          ? `Офлайн-письмо (Средний): нарисуйте знак «${char}» по порядку основных штрихов.`
+          : `Офлайн-письмо (Лёгкий): обведите или напишите букву/символ «${char}».`
+        : difficultyLevel === 'hard'
+        ? `Offline Writing (Hard): carefully draw "${char}" following stroke balance and proportion.`
+        : `Offline Writing: draw the character "${char}".`;
+      return {
+        id: crypto.randomUUID(),
+        type: 'drawing',
+        originalSentence: isArtCourse ? `Calligraphy: ${char}` : 'Draw',
+        targetTranslation: '',
+        wordBank: [],
+        difficultyLevel,
+        isCached: true,
+        drawingData: { character: char, instruction: instr },
+      };
+    };
+
+    if (!isAppOnlineNow()) {
+      return buildOfflineDrawingExercise();
+    }
+
     const diffHint = difficultyLevel === 'hard'
       ? 'Write a detailed 2–3 line calligraphic technique instruction describing brush pressure, stroke angle, entry/exit flourishes, and balance.'
       : difficultyLevel === 'medium'

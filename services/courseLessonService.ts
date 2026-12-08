@@ -1409,15 +1409,153 @@ export const buildCourseLessonQueue = (options: LessonQueueOptions): Exercise[] 
     return merged.sort(() => 0.5 - Math.random());
   };
 
-  // Curated queue items only carry text/wordBank (no drawingData/readingData/illusionData/chessData),
-  // so their exercise type must be 'translation' or 'listening' (playable with wordBank).
   const isSpecialInteractiveType =
     options.exerciseType === 'drawing' ||
     options.exerciseType === 'reading' ||
     options.exerciseType === 'illusion' ||
-    options.exerciseType === 'roleplay' ||
-    options.exerciseType === 'ishihara' ||
-    options.exerciseType === 'chess';
+    options.exerciseType === 'ishihara';
+
+  // Generate 5 real offline Drawing/Writing exercises when exerciseType === 'drawing'
+  if (options.exerciseType === 'drawing') {
+    const getOfflineCharPool = (id: string, diff: 'easy' | 'medium' | 'hard'): string[] => {
+      const s = id.toLowerCase();
+      if (s === 'art') {
+        return diff === 'hard'
+          ? ['永', '龍', 'Φ', 'Ω', 'Ж', 'Щ']
+          : diff === 'medium'
+          ? ['桜', '山', '川', 'А', 'Δ', '☆']
+          : ['○', '△', '◇', 'A', 'S', 'О'];
+      }
+      if (s === 'cu') return ['А', 'Б', 'В', 'Ѣ', 'Ѧ', 'Ѳ', 'Ꙋ', 'Ж'];
+      if (s === 'ru' || s === 'be' || s === 'uk' || s === 'kk' || s === 'cv' || s.startsWith('rf-')) {
+        return ['А', 'Б', 'В', 'Г', 'Д', 'Ж', 'З', 'К', 'Л', 'М', 'П', 'Я'];
+      }
+      if (s === 'zh') return ['人', '口', '日', '月', '水', '火', '木', '山'];
+      if (s === 'ja') return ['あ', 'い', 'う', 'え', 'お', 'か', 'き', 'さ'];
+      if (s === 'ko') return ['ㄱ', 'ㄴ', 'ㄷ', 'ㄹ', 'ㅁ', 'ㅂ', 'ㅅ', 'ㅎ'];
+      if (s === 'ar') return ['ا', 'ب', 'ت', 'ج', 'د', 'ر', 'س', 'م'];
+      if (s === 'he' || s === 'yi') return ['א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ש', 'ת'];
+      if (s === 'el') return ['Α', 'Β', 'Γ', 'Δ', 'Θ', 'Λ', 'Π', 'Ω'];
+      if (s === 'eo') return ['Ĉ', 'Ĝ', 'Ĥ', 'Ĵ', 'Ŝ', 'Ŭ', 'A', 'E'];
+      if (s === 'sv' || s === 'no' || s === 'fi') return ['Å', 'Ä', 'Ö', 'Ø', 'Æ', 'A', 'S', 'L'];
+      if (s === 'de') return ['Ä', 'Ö', 'Ü', 'ß', 'A', 'B', 'G', 'S'];
+      if (s === 'tlh') return ['Q', 'q', 'D', 'H', 'S', 'p', 'r', 't'];
+      return ['A', 'B', 'C', 'D', 'E', 'M', 'R', 'S'];
+    };
+
+    const charPool = getOfflineCharPool(courseId, difficulty);
+    const chosenSeed = options.topicOverride ? [options.topicOverride.trim().slice(0, 2)] : [];
+    const mergedChars = [...chosenSeed, ...charPool.filter(c => c !== options.topicOverride)];
+
+    const result: Exercise[] = [];
+    for (let i = 0; i < 5; i++) {
+      const char = mergedChars[i % mergedChars.length] || 'A';
+      const isRuUi = userLanguage === 'ru';
+      const instruction = isRuUi
+        ? (difficulty === 'hard'
+            ? `Офлайн-письмо (Сложный): аккуратно выведите символ «${char}» с плавным нажимом и ровными пропорциями.`
+            : difficulty === 'medium'
+            ? `Офлайн-письмо (Средний): нарисуйте символ «${char}» по направляющим штрихам.`
+            : `Офлайн-письмо (Лёгкий): обведите и повторите символ «${char}».`)
+        : `Offline Writing: trace and draw "${char}" (${difficulty}).`;
+      result.push({
+        id: cryptoId(),
+        type: 'drawing',
+        originalSentence: courseId === 'art' ? `Calligraphy: ${char}` : 'Draw',
+        targetTranslation: '',
+        wordBank: [],
+        difficultyLevel: difficulty,
+        isCached: true,
+        drawingData: { character: char, instruction },
+      });
+    }
+    return result;
+  }
+
+  // Generate 5 real offline Reading (fill-blanks) exercises when exerciseType === 'reading'
+  if (options.exerciseType === 'reading') {
+    const isRuUi = userLanguage === 'ru';
+    const shuffledReading = [...sourceList].sort(() => 0.5 - Math.random());
+    const readingList: Exercise[] = [];
+    for (let i = 0; i < 5 && shuffledReading.length > 0; i++) {
+      const item = shuffledReading[i % shuffledReading.length];
+      const baseSentence = getTargetText(item) || item.original;
+      const words = baseSentence.split(/\s+/).filter(Boolean);
+      const blankIdx = words.length > 2 ? Math.min(words.length - 1, 1 + (i % (words.length - 1))) : 0;
+      const missingWord = words[blankIdx] || baseSentence;
+      const maskedWords = words.map((w, idx) => (idx === blankIdx ? '___' : w));
+      const distractors = (getWordBank(item) || []).filter(w => w.toLowerCase() !== missingWord.toLowerCase()).slice(0, 4);
+      readingList.push({
+        id: cryptoId(),
+        type: 'reading',
+        originalSentence: item.original,
+        targetTranslation: missingWord,
+        wordBank: ensureCompleteWordBank(missingWord, [missingWord, ...distractors]),
+        difficultyLevel: difficulty,
+        isCached: true,
+        readingData: {
+          title: isRuUi ? `Офлайн-чтение • ${course.localName || course.name}` : `Offline Reading • ${course.name}`,
+          text: `${item.original}\n\n${maskedWords.join(' ')}`,
+          mode: 'fill-blanks',
+          blanks: [{ id: 'b1', word: missingWord }],
+        },
+      });
+    }
+    if (readingList.length > 0) return readingList;
+  }
+
+  // Generate 5 real offline Sound Illusion exercises when exerciseType === 'illusion'
+  if (options.exerciseType === 'illusion') {
+    const isRuUi = userLanguage === 'ru';
+    const illusions = [
+      { soundText: 'Брейнсторм — Грин нидл', a: 'Brainstorm', b: 'Green Needle', ans: 'A' as const, expRu: 'Знаменитая звуковая иллюзия: мозг слышит то слово, на которое смотрит.', expEn: 'Famous auditory illusion: you hear whichever phrase you read.' },
+      { soundText: 'Янни — Лорел', a: 'Yanny', b: 'Laurel', ans: 'B' as const, expRu: 'Высокие и низкие частоты воспринимаются по-разному разными слушателями.', expEn: 'High vs low acoustic frequencies shape perception.' },
+      { soundText: 'Ба и Фа (Эффект Мак-Гурка)', a: 'Ba / Ба', b: 'Fa / Фа', ans: 'A' as const, expRu: 'Визуальная артикуляция влияет на воспринимаемый звук без интернета.', expEn: 'Visual articulation shifts perceived syllables (McGurk effect).' },
+      { soundText: 'Тон Шепарда (бесконечный подъём)', a: 'Высота растёт', b: 'Одинаковый аккорд', ans: 'A' as const, expRu: 'Наложение октав создаёт иллюзию бесконечного повышения тона.', expEn: 'Overlapping octaves create an endless rising pitch illusion.' },
+      { soundText: 'Крот — Грот (фонемная пара)', a: 'Крот', b: 'Грот', ans: 'A' as const, expRu: 'Различение звонкого /г/ и глухого /к/ в начальной позиции.', expEn: 'Voiced vs voiceless initial stop consonant contrast.' },
+    ];
+    return illusions.map(ill => ({
+      id: cryptoId(),
+      type: 'illusion',
+      originalSentence: ill.soundText,
+      targetTranslation: ill.ans,
+      wordBank: [],
+      difficultyLevel: difficulty,
+      isCached: true,
+      illusionData: {
+        soundText: ill.soundText,
+        optionA: ill.a,
+        optionB: ill.b,
+        correctOption: ill.ans,
+        explanation: isRuUi ? ill.expRu : ill.expEn,
+      },
+    }));
+  }
+
+  // Generate 5 offline Ishihara color vision SVG plates when exerciseType === 'ishihara'
+  if (options.exerciseType === 'ishihara') {
+    const plates = [
+      { num: '12', bg: '#7fb069', fg: '#e07a5f' },
+      { num: '74', bg: '#6b9080', fg: '#d9534f' },
+      { num: '29', bg: '#84a98c', fg: '#e76f51' },
+      { num: '45', bg: '#588157', fg: '#f4a261' },
+      { num: '8', bg: '#a3b18a', fg: '#c9184a' },
+    ];
+    return plates.map(p => {
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240"><circle cx="120" cy="120" r="115" fill="${p.bg}"/><circle cx="58" cy="68" r="18" fill="#52796f" opacity="0.65"/><circle cx="182" cy="74" r="20" fill="#52796f" opacity="0.65"/><circle cx="66" cy="176" r="19" fill="#52796f" opacity="0.65"/><circle cx="176" cy="172" r="17" fill="#52796f" opacity="0.65"/><text x="120" y="142" font-size="84" font-family="Arial,sans-serif" font-weight="900" text-anchor="middle" fill="${p.fg}">${p.num}</text></svg>`;
+      const base64 = typeof btoa === 'function' ? btoa(unescape(encodeURIComponent(svg))) : '';
+      return {
+        id: cryptoId(),
+        type: 'ishihara',
+        originalSentence: p.num,
+        targetTranslation: p.num,
+        wordBank: [],
+        difficultyLevel: difficulty,
+        isCached: true,
+        ishiharaData: { image: base64, number: p.num },
+      };
+    });
+  }
 
   // Shuffle source list slightly to avoid repeating in identical order
   const shuffled = [...sourceList].sort(() => 0.5 - Math.random());
