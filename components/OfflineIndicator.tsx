@@ -210,8 +210,8 @@ export const OfflineIndicator: React.FC<{ isRu?: boolean }> = ({ isRu = true }) 
           </p>
           <p className="text-xs text-slate-200 font-medium leading-relaxed">
             {isRu
-              ? 'Уроки, тренажёры и скачанный офлайн-переводчик работают локально. Однако часть онлайн-функций ИИ и облачной синхронизации может быть недоступна без интернета.'
-              : 'Lessons, practice, and downloaded offline translator work locally. Some online AI and cloud sync features may be unavailable without internet.'}
+              ? 'Уроки, офлайн-голос, тренажёры и скачанный офлайн-переводчик работают локально. Однако часть онлайн-функций ИИ и облачной синхронизации может быть недоступна без интернета.'
+              : 'Lessons, offline voice, practice, and downloaded offline translator work locally. Some online AI and cloud sync features may be unavailable without internet.'}
           </p>
         </div>
         <button

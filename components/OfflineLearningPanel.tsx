@@ -13,6 +13,12 @@ import {
   getCourseOfflineCategory,
   getOfflineLearningPacksState,
 } from '../services/offlineLearningService';
+import {
+  downloadAllOfflineVoicePacks,
+  getDownloadedOfflineVoicePacksCount,
+  OFFLINE_VOICE_PACKS,
+  speakWithOfflineVoice,
+} from '../services/offlineVoiceService';
 import { getCachedLessonsCount } from '../services/geminiService';
 
 export type OfflineLearningMode = 'lesson' | 'learning' | 'writing';
@@ -77,12 +83,26 @@ export const OfflineLearningPanel: React.FC<OfflineLearningPanelProps> = ({
   const handleDownloadAll = () => {
     playSound('fanfare');
     const next = downloadAllOfflineLearningPacks(allCourses.length > 0 ? allCourses : [currentCourse], userLanguage);
+    downloadAllOfflineVoicePacks();
     setPacksState(next);
     setCachedCount(getCachedLessonsCount());
     setToast(
       isRu
-        ? '✓ Все офлайн-уроки, обучение и письмо (Курс язык / Курс не язык / Курс бета / Курс не язык Бета) готовы без интернета!'
-        : '✓ All offline lessons, learning & writing packs saved for offline use!'
+        ? '✓ Все офлайн-уроки, обучение, письмо и офлайн-голоса готовы без интернета!'
+        : '✓ All offline lessons, learning, writing & offline voices saved locally!'
+    );
+  };
+
+  const handleTestCourseOfflineVoice = () => {
+    playSound('click');
+    const sample = isRu
+      ? `Офлайн-голос готов для курса ${currentCourse.localName || currentCourse.name}.`
+      : `Offline voice ready for ${currentCourse.name}.`;
+    void speakWithOfflineVoice(sample, currentCourse.id, false);
+    setToast(
+      isRu
+        ? `🔊 Озвучено офлайн-голосом (${currentCourse.localName || currentCourse.name})`
+        : `🔊 Spoken with Offline Voice (${currentCourse.name})`
     );
   };
 
@@ -128,7 +148,17 @@ export const OfflineLearningPanel: React.FC<OfflineLearningPanelProps> = ({
           </p>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-2 flex-wrap shrink-0">
+          <button
+            type="button"
+            onClick={handleTestCourseOfflineVoice}
+            className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-emerald-500/40 text-emerald-300 font-black text-xs uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap shrink-0"
+            title={isRu
+              ? `Проверить офлайн-голос (пакетов: ${getDownloadedOfflineVoicePacksCount()}/${OFFLINE_VOICE_PACKS.length})`
+              : `Test offline voice (${getDownloadedOfflineVoicePacksCount()}/${OFFLINE_VOICE_PACKS.length} packs)`}
+          >
+            {isRu ? '🔊 Офлайн-голос' : '🔊 Offline Voice'}
+          </button>
           <button
             type="button"
             onClick={handleDownloadAll}

@@ -778,16 +778,12 @@ export const playKlingonSpeech = async (
   isSlow: boolean = false,
   sourcePref: KlingonSpeechSource = 'auto'
 ): Promise<boolean> => {
-  if (!isAppOnlineNow()) {
-    notifyKlingonOffline();
-    return false;
-  }
   const speakableTlh = resolveKlingonSpeakableText(text);
   if (!speakableTlh) return false;
   const safeSlug = speakableTlh.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'klingon';
   const effectivePref = sourcePref === 'auto' ? getKlingonSpeechMode() : sourcePref;
 
-  // 1. Direct stream playback from hol.kag.org via /api/tts/klingon
+  // 1. Direct stream playback from hol.kag.org via /api/tts/klingon (only when online)
   if (effectivePref !== 'client' && isAppOnlineNow()) {
     const streamOk = await playDirectKlingonAudioStream(speakableTlh, isSlow);
     if (streamOk) {

@@ -225,7 +225,9 @@ export interface UserProgress {
   language: SupportedAppLanguage;
   country: string;
   preferredVoice?: string;
-  voiceProvider?: 'fish' | 'fish-drama-3' | 'gemini' | 'google' | 'yandex' | 'system' | 'sapi53' | 'speechgen';
+  voiceProvider?: 'offline' | 'fish' | 'fish-drama-3' | 'gemini' | 'google' | 'yandex' | 'system' | 'sapi53' | 'speechgen';
+  offlineVoiceProfile?: 'classic' | 'warm' | 'bright' | 'deep';
+  offlineVoiceUri?: string;
   speechGenVoice?: string;
   speechGenFormat?: 'mp3' | 'ogg' | 'opus' | 'wav' | 'flac';
   speechGenEmail?: string;

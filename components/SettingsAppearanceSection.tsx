@@ -6,6 +6,7 @@ import { LanguageLockModal } from './LanguageLockModal';
 import { getLanguageLockedToastMessage } from '../services/languageLockService';
 import { canUserAccessFishModel } from '../services/fishAudioConfig';
 import { speakWithSpeechGenApi } from '../services/geminiService';
+import { OfflineVoiceCard } from './OfflineVoiceCard';
 import { 
   getDomainSimMode, 
   setDomainSimMode, 
@@ -868,6 +869,7 @@ export const SettingsAppearanceSection: React.FC<SettingsAppearanceSectionProps>
                   user.fishModel === 's2-pro' ? 'S2 Pro' :
                   'S2.1 Pro Free'
                 })`
+              : user.voiceProvider === 'offline' ? (isRu ? 'Офлайн-голос 🔊' : 'Offline Voice 🔊')
               : user.voiceProvider === 'speechgen' ? 'SpeechGen API (Nikolai HD) 🎙️'
               : user.voiceProvider === 'google' ? 'Google'
               : user.voiceProvider === 'yandex' ? 'Yandex'
@@ -877,7 +879,39 @@ export const SettingsAppearanceSection: React.FC<SettingsAppearanceSectionProps>
           </span>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          {/* Офлайн-голос (100% без интернета) */}
+          <button
+            type="button"
+            onClick={() => {
+              playSound('select');
+              setUser(prev => {
+                const updated: UserProgress = {
+                  ...prev,
+                  voiceProvider: 'offline',
+                };
+                try { localStorage.setItem(STORAGE_KEY, JSON.stringify(updated)); } catch {}
+                return updated;
+              });
+              setToast(isRu ? '🔊 Включён «Офлайн-голос» — работает без интернета' : '🔊 Offline Voice enabled — works without internet');
+            }}
+            className={`p-3.5 rounded-2xl border-2 text-left transition-all flex flex-col justify-between cursor-pointer active:scale-95 ${
+              user.voiceProvider === 'offline'
+                ? 'bg-emerald-600/90 border-emerald-300 text-white shadow-lg ring-2 ring-emerald-400/50'
+                : 'bg-black/40 hover:bg-black/60 border-gray-700 text-gray-200'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-1">
+              <span className="text-xl">🔊</span>
+              <span className="text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-500/40">
+                {isRu ? 'Офлайн' : 'Offline'}
+              </span>
+            </div>
+            <div className="mt-2">
+              <span className="font-extrabold text-xs block text-white">{isRu ? 'Офлайн-голос' : 'Offline Voice'}</span>
+              <span className="text-[10px] text-emerald-200 block font-medium">{isRu ? 'Без интернета' : 'No internet needed'}</span>
+            </div>
+          </button>
           {/* Fish Audio (Default Free: S2.1 Pro Free) */}
           <button
             type="button"
@@ -1085,6 +1119,16 @@ export const SettingsAppearanceSection: React.FC<SettingsAppearanceSectionProps>
               <span className="text-[10px] text-amber-200 block font-medium">Speech • Nikolai HD</span>
             </div>
           </button>
+        </div>
+
+        {/* Офлайн-голос (Offline Voice) — Profiles, Packs & Local Voice Tester */}
+        <div className="mt-4 pt-4 border-t border-gray-700/70">
+          <OfflineVoiceCard
+            user={user}
+            setUser={setUser}
+            setToast={(m) => setToast(m)}
+            storageKey={STORAGE_KEY}
+          />
         </div>
 
         {/* SpeechGen API Speech Details, Voice Picker, Credentials & Test Bar */}

@@ -16,6 +16,7 @@ import {
 } from '../services/offlineTranslatorService';
 import { VolumeIcon, CloseIcon } from './Icons';
 import { censorText } from '../services/censorshipService';
+import { speakWithOfflineVoice } from '../services/offlineVoiceService';
 
 const FlagThumb: React.FC<{ flagCode: string; code: string; className?: string }> = ({
   flagCode,
@@ -588,6 +589,20 @@ export const TranslatorScreen: React.FC<TranslatorScreenProps> = ({
                   : Object.keys(offlinePacks).length >= TRANSLATION_LANGUAGES.length
                   ? (isRu ? '✓ Офлайн-переводчик готов (Все)' : '✓ All Packs Ready')
                   : (isRu ? '📥 Скачать все пакеты' : '📥 Download All Packs')}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  playSound('click');
+                  const sample = outputText.trim() || inputText.trim() || (isRu ? 'Привет! Офлайн-голос работает без интернета.' : 'Hello! Offline voice works offline.');
+                  const sampleLang = outputText.trim() ? targetLang : sourceLang;
+                  void speakWithOfflineVoice(sample, sampleLang, false);
+                  setToast(isRu ? `🔊 Озвучено офлайн-голосом (${getLangName(sampleLang)})` : `🔊 Spoken offline (${getLangName(sampleLang)})`);
+                }}
+                className="px-3.5 py-2 rounded-xl bg-gray-800 hover:bg-gray-700 border border-emerald-500/40 text-xs font-black text-emerald-300 uppercase tracking-wider transition-all whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                {isRu ? '🔊 Офлайн-голос' : '🔊 Offline Voice'}
               </button>
 
               <button
@@ -1268,9 +1283,9 @@ export const TranslatorScreen: React.FC<TranslatorScreenProps> = ({
 
                   <button
                     type="button"
-                    onClick={() => speakText(outputText, targetLang, false, preferredVoice, voiceProvider)}
+                    onClick={() => speakText(outputText, targetLang, false, preferredVoice, translatorEngine === 'offline' || !isNetworkOnline ? 'offline' : voiceProvider)}
                     className="p-2 bg-sky-500/20 hover:bg-sky-500/40 text-sky-300 rounded-xl transition-all cursor-pointer hover:scale-110 active:scale-95"
-                    title={isRu ? 'Озвучить произношение' : 'Pronounce'}
+                    title={isRu ? 'Озвучить произношение (онлайн / офлайн-голос)' : 'Pronounce (online / offline voice)'}
                   >
                     <VolumeIcon className="w-5 h-5" />
                   </button>

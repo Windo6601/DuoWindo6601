@@ -31,6 +31,7 @@ import {
   resolveSpeechGenCisVoice,
 } from "./multilingualTtsHelper";
 import { isAppOnlineNow, setAppOnlineState } from "./networkState";
+import { cacheOfflineAudioClip, speakWithOfflineVoice } from "./offlineVoiceService";
 import { DUOLINGO_FAMILY_SAFE_AI_RULE, censorText } from "./censorshipService";
 
 export enum Type {
@@ -1363,7 +1364,7 @@ export const speakText = async (
   lang: string = 'en', 
   slow: boolean = false, 
   voiceName: string = 'Kore', 
-  provider: 'fish' | 'fish-drama-3' | 'grok' | 'gemini' | 'google' | 'yandex' | 'system' | 'sapi53' | 'speechgen' = 'gemini'
+  provider: 'offline' | 'fish' | 'fish-drama-3' | 'grok' | 'gemini' | 'google' | 'yandex' | 'system' | 'sapi53' | 'speechgen' = 'gemini'
 ) => {
   if (!text) return;
   const cleanText = text
@@ -1377,9 +1378,8 @@ export const speakText = async (
 
   const effectiveLang = resolveSpeechLanguage(cleanText, lang);
 
-  if (!isAppOnlineNow()) {
-    notifyNetworkOffline();
-    fallbackSpeak(cleanText, effectiveLang, slow, 'system');
+  if (provider === 'offline' || !isAppOnlineNow()) {
+    await speakWithOfflineVoice(cleanText, effectiveLang, slow);
     return;
   }
 
@@ -1417,6 +1417,7 @@ export const speakText = async (
         return;
       } catch {}
     }
+    await speakWithOfflineVoice(cleanText, 'cu', slow);
     return;
   }
 
@@ -1427,14 +1428,14 @@ export const speakText = async (
       await speakWithSpeechGenApi(cleanText, effectiveLang, slow, cisOrPreferredVoice, prefs.format);
       return;
     } catch (e) {
-      console.warn('SpeechGen API Speech failed, falling back to Google TTS / System:', e);
+      console.warn('SpeechGen API Speech failed, falling back to Google TTS / Offline Voice:', e);
       if (isAppOnlineNow()) {
         try {
           await speakWithGoogleServerTts(cleanText, effectiveLang, slow);
           return;
         } catch {}
       }
-      fallbackSpeak(cleanText, effectiveLang, slow, 'system');
+      await speakWithOfflineVoice(cleanText, effectiveLang, slow);
       return;
     }
   }
@@ -1480,9 +1481,8 @@ export const speakText = async (
   }
 
   if (provider === 'google' || provider === 'yandex' || provider === 'system' || provider === 'sapi53') {
-      if (!isAppOnlineNow()) {
-        notifyNetworkOffline();
-        fallbackSpeak(cleanText, effectiveLang, slow, 'system');
+      if (!isAppOnlineNow() || provider === 'system' || provider === 'sapi53') {
+        await speakWithOfflineVoice(cleanText, effectiveLang, slow);
         return;
       }
       if (CIS_SPEECHGEN_LANGS.has(normalizeCourseLangCode(effectiveLang)) && provider === 'google') {
@@ -1539,27 +1539,30 @@ export const speakText = async (
           finalBase64 = btoa(binary);
         }
         audioCache.set(cacheKey, finalBase64);
+        cacheOfflineAudioClip(cleanText, effectiveLang, `data:audio/wav;base64,${finalBase64}`);
         return playWav(finalBase64);
       }
     }
     throw new Error(`Gemini TTS status ${res.status}`);
   } catch (error) {
-    try {
-      await speakWithGoogleServerTts(cleanText, effectiveLang, slow);
-      return;
-    } catch {}
-    try {
-      await speakWithFishAudio(cleanText, effectiveLang, slow, 's2.1-pro-free');
-      return;
-    } catch (fishErr) {
-      console.warn("Fish Audio fallback failed, using Web Speech:", fishErr);
+    if (isAppOnlineNow()) {
+      try {
+        await speakWithGoogleServerTts(cleanText, effectiveLang, slow);
+        return;
+      } catch {}
+      try {
+        await speakWithFishAudio(cleanText, effectiveLang, slow, 's2.1-pro-free');
+        return;
+      } catch (fishErr) {
+        console.warn("Fish Audio fallback failed, using Offline Voice:", fishErr);
+      }
     }
     if (!isAppOnlineNow() || isNetworkDisconnectError(error)) {
       notifyNetworkOffline();
-      return;
+    } else {
+      console.warn("TTS failed, using Offline Voice fallback:", error);
     }
-    console.warn("TTS failed, using system speech fallback:", error);
-    fallbackSpeak(cleanText, effectiveLang, slow, 'system');
+    await speakWithOfflineVoice(cleanText, effectiveLang, slow);
   }
 };
 
