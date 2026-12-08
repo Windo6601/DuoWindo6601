@@ -94,20 +94,7 @@ export const AudioWhatHeardQuiz: React.FC<AudioWhatHeardQuizProps> = ({
     setKlingonSpeechModeState(getKlingonSpeechMode());
   }, [currentCourse.id]);
 
-  useEffect(() => {
-    if (!isOnline) {
-      setCurrentIdx(0);
-      setSelectedChoice(null);
-      setFeedbackStatus('idle');
-    }
-  }, [isOnline]);
-
   const requireOnline = (): boolean => {
-    if (!isOnline || !isRuntimeOnline()) {
-      playSound('wrong');
-      notifyNetworkOffline();
-      return false;
-    }
     return true;
   };
 

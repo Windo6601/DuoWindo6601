@@ -2,18 +2,13 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
 import { ErrorBoundary } from './components/ErrorBoundary';
-// Completely disable offline mode on us-east1.run.app and ai.studio:
-// unregister any legacy Service Workers and clear offline CacheStorage entries on startup.
-if (typeof window !== 'undefined') {
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.getRegistrations()
-      .then((registrations) => Promise.all(registrations.map((reg) => reg.unregister())))
-      .catch(() => {});
-  }
-  if ('caches' in window) {
-    window.caches.keys()
-      .then((keys) => Promise.all(keys.map((k) => window.caches.delete(k))))
-      .catch(() => {});
+import { registerSW } from 'virtual:pwa-register';
+
+if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
+  try {
+    registerSW({ immediate: true });
+  } catch {
+    // Graceful no-op in restricted iframe contexts
   }
 }
 

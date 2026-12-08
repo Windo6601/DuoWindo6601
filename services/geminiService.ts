@@ -1379,6 +1379,7 @@ export const speakText = async (
 
   if (!isAppOnlineNow()) {
     notifyNetworkOffline();
+    fallbackSpeak(cleanText, effectiveLang, slow, 'system');
     return;
   }
 
@@ -1481,6 +1482,7 @@ export const speakText = async (
   if (provider === 'google' || provider === 'yandex' || provider === 'system' || provider === 'sapi53') {
       if (!isAppOnlineNow()) {
         notifyNetworkOffline();
+        fallbackSpeak(cleanText, effectiveLang, slow, 'system');
         return;
       }
       if (CIS_SPEECHGEN_LANGS.has(normalizeCourseLangCode(effectiveLang)) && provider === 'google') {
@@ -1596,7 +1598,7 @@ if (typeof window !== 'undefined') {
 }
 
 export const OFFLINE_INTERNET_REQUIRED_MESSAGE =
-  'Нет подключения к интернету. Для работы DuoWindo6601 нужен интернет. Включите Wi-Fi или мобильные данные и попробуйте снова';
+  'Нет подключения к интернету: эта онлайн-функция может быть недоступна без интернета. Уроки, тренажёры и скачанный офлайн-переводчик работают локально.';
 
 export const isRuntimeOnline = (): boolean => {
   return isAppOnlineNow();

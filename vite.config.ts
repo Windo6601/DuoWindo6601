@@ -16,7 +16,7 @@ export default defineConfig(() => {
         tailwindcss(),
         react({ fastRefresh: false }),
         VitePWA({
-          selfDestroying: true,
+          selfDestroying: false,
           registerType: 'autoUpdate',
           includeAssets: [
             'favicon.png',
@@ -32,7 +32,7 @@ export default defineConfig(() => {
             id: '/',
             name: 'DuoWindo6601',
             short_name: 'DuoWindo',
-            description: 'Онлайн-платформа изучения языков и логики DuoWindo6601 (работает без VPN и с VPN, без офлайн-режима).',
+            description: 'Образовательная платформа DuoWindo6601: языки, курсы и офлайн-переводчик (работает онлайн и без интернета).',
             theme_color: '#131F24',
             background_color: '#131F24',
             display: 'standalone',
@@ -74,17 +74,42 @@ export default defineConfig(() => {
             ]
           },
           workbox: {
-            globPatterns: [],
-            navigateFallbackDenylist: [/.*/],
+            maximumFileSizeToCacheInBytes: 15 * 1024 * 1024,
+            globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2,ttf,otf}'],
+            navigateFallback: '/index.html',
+            navigateFallbackDenylist: [/^\/api\//],
             runtimeCaching: [
               {
-                urlPattern: /.*/i,
+                urlPattern: /^\/api\/.*/i,
                 handler: 'NetworkOnly',
+              },
+              {
+                urlPattern: /\.(?:png|jpg|jpeg|svg|gif|webp|woff2|ttf|otf)$/i,
+                handler: 'CacheFirst',
+                options: {
+                  cacheName: 'duowindo-static-assets-v1',
+                  expiration: {
+                    maxEntries: 200,
+                    maxAgeSeconds: 60 * 60 * 24 * 30,
+                  },
+                },
+              },
+              {
+                urlPattern: /^https:\/\/flagcdn\.com\/.*/i,
+                handler: 'CacheFirst',
+                options: {
+                  cacheName: 'duowindo-flags-cache-v1',
+                  expiration: {
+                    maxEntries: 80,
+                    maxAgeSeconds: 60 * 60 * 24 * 30,
+                  },
+                },
               },
             ],
           },
           devOptions: {
-            enabled: false,
+            enabled: true,
+            type: 'module',
           },
         }),
         {

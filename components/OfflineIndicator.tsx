@@ -161,17 +161,7 @@ export const OfflineIndicator: React.FC<{ isRu?: boolean }> = ({ isRu = true }) 
     };
   }, []);
 
-  useEffect(() => {
-    if (typeof document === 'undefined') return undefined;
-    if (!manualOnline) {
-      const prevOverflow = document.body.style.overflow;
-      document.body.style.overflow = 'hidden';
-      return () => {
-        document.body.style.overflow = prevOverflow;
-      };
-    }
-    return undefined;
-  }, [manualOnline]);
+  const [dismissed, setDismissed] = useState(false);
 
   const handleRetryConnection = useCallback(async () => {
     setChecking(true);
@@ -179,46 +169,73 @@ export const OfflineIndicator: React.FC<{ isRu?: boolean }> = ({ isRu = true }) 
       const ok = await verifyServerConnectivity(4500);
       setManualOnline(ok);
       setAppOnlineState(ok, true);
+      if (ok) {
+        setDismissed(false);
+      }
     } finally {
       setChecking(false);
     }
   }, [verifyServerConnectivity]);
 
-  if (browserOnline && manualOnline && (typeof navigator === 'undefined' || navigator.onLine)) return null;
+  const isOffline = !browserOnline || !manualOnline || (typeof navigator !== 'undefined' && !navigator.onLine);
+
+  useEffect(() => {
+    if (!isOffline) {
+      setDismissed(false);
+    }
+  }, [isOffline]);
+
+  if (!isOffline) return null;
+
+  if (dismissed) {
+    return (
+      <button
+        type="button"
+        onClick={() => setDismissed(false)}
+        className="fixed bottom-4 left-4 z-[90] px-3.5 py-2 rounded-xl bg-slate-900/95 hover:bg-slate-800 border border-amber-500/50 text-amber-200 text-xs font-bold shadow-xl flex items-center gap-2 cursor-pointer transition-all whitespace-nowrap shrink-0"
+        title={isRu ? 'Показать статус офлайн-режима' : 'Show offline mode details'}
+      >
+        <span>📡</span>
+        <span>{isRu ? 'Офлайн-режим' : 'Offline Mode'}</span>
+      </button>
+    );
+  }
 
   return (
-    <div className="fixed inset-0 z-[300] bg-slate-950/95 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-200">
-      <div className="bg-duo-card border-2 border-red-500/70 rounded-3xl max-w-md w-full p-6 sm:p-8 text-center shadow-2xl space-y-5 text-white">
-        <div className="w-16 h-16 mx-auto rounded-2xl bg-red-500/20 border-2 border-red-500/50 flex items-center justify-center text-3xl shadow-inner">
-          📡
-        </div>
-
-        <div className="space-y-2">
-          <h2 className="text-xl sm:text-2xl font-black tracking-wide text-white">
-            {isRu ? 'Нет подключения к интернету' : 'No Internet Connection'}
-          </h2>
-          <p className="text-sm font-bold text-gray-300 leading-relaxed">
+    <div className="fixed bottom-4 left-4 right-4 sm:right-auto z-[90] max-w-md bg-slate-900/95 backdrop-blur-md border border-amber-500/50 rounded-2xl p-4 shadow-2xl text-white">
+      <div className="flex items-start justify-between gap-3">
+        <div className="space-y-1 min-w-0">
+          <p className="text-xs font-black uppercase tracking-wider text-amber-300">
+            {isRu ? '📡 Офлайн-режим (Без интернета)' : '📡 Offline Mode (No Internet)'}
+          </p>
+          <p className="text-xs text-slate-200 font-medium leading-relaxed">
             {isRu
-              ? 'Для работы DuoWindo6601 нужен интернет. Включите Wi-Fi или мобильные данные и попробуйте снова'
-              : 'DuoWindo6601 requires an internet connection. Turn on Wi-Fi or mobile data and try again.'}
+              ? 'Уроки, тренажёры и скачанный офлайн-переводчик работают локально. Однако часть онлайн-функций ИИ и облачной синхронизации может быть недоступна без интернета.'
+              : 'Lessons, practice, and downloaded offline translator work locally. Some online AI and cloud sync features may be unavailable without internet.'}
           </p>
         </div>
-
-        <div className="bg-emerald-950/50 border border-emerald-500/40 rounded-2xl px-4 py-2.5 text-xs font-bold text-emerald-300">
-          {isRu
-            ? '🌐 Работает без VPN и использует VPN'
-            : '🌐 Works without VPN and with VPN'}
-        </div>
-
+        <button
+          type="button"
+          onClick={() => setDismissed(true)}
+          className="text-slate-400 hover:text-white text-xs font-bold p-1 rounded-lg cursor-pointer shrink-0"
+          aria-label={isRu ? 'Свернуть' : 'Minimize'}
+        >
+          ✕
+        </button>
+      </div>
+      <div className="mt-3 flex items-center justify-between gap-3">
+        <span className="text-[11px] font-bold text-emerald-300">
+          {isRu ? 'Локальный режим активен' : 'Local mode active'}
+        </span>
         <button
           type="button"
           onClick={() => void handleRetryConnection()}
           disabled={checking}
-          className="w-full py-3.5 px-6 bg-duo-green hover:brightness-110 disabled:opacity-60 text-white font-black text-sm uppercase tracking-wider rounded-2xl border-b-4 border-duo-greenDark active:border-b-0 active:translate-y-0.5 transition-all shadow-lg cursor-pointer"
+          className="px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-60 text-slate-950 font-black text-xs uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap shrink-0"
         >
           {checking
-            ? (isRu ? 'Проверка подключения...' : 'Checking connection...')
-            : (isRu ? 'Попробовать снова' : 'Try Again')}
+            ? (isRu ? 'Проверка...' : 'Checking...')
+            : (isRu ? 'Проверить сеть' : 'Check Network')}
         </button>
       </div>
     </div>

@@ -169,22 +169,7 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
     };
   }, [currentCourse.id]);
 
-  useEffect(() => {
-    if (!isOnline) {
-      stopActiveIllusion();
-      setActiveLesson(false);
-      setLessonCompleted(false);
-      setSelectedLetter(null);
-    }
-  }, [isOnline]);
-
   const requireOnline = (): boolean => {
-    if (typeof navigator !== 'undefined' && !navigator.onLine) {
-      playSound('wrong');
-      triggerHapticFeedback('warning');
-      notifyNetworkOffline();
-      return false;
-    }
     return true;
   };
 

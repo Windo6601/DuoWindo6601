@@ -40,11 +40,6 @@ export const SoundIllusionLab: React.FC<SoundIllusionLabProps> = ({
   const playTimerRef = useRef<any>(null);
 
   const requireOnline = (): boolean => {
-    if (!isOnline || !isRuntimeOnline()) {
-      playSound('wrong');
-      notifyNetworkOffline();
-      return false;
-    }
     return true;
   };
 
@@ -57,14 +52,6 @@ export const SoundIllusionLab: React.FC<SoundIllusionLabProps> = ({
   };
 
   const currentIllusion: SoundIllusionItem = SOUND_ILLUSIONS_CATALOG[selectedIllusionIdx] || SOUND_ILLUSIONS_CATALOG[0];
-
-  useEffect(() => {
-    if (!isOnline) {
-      stopActiveIllusion();
-      if (playTimerRef.current) clearTimeout(playTimerRef.current);
-      setIsPlaying(false);
-    }
-  }, [isOnline]);
 
   useEffect(() => {
     return () => {

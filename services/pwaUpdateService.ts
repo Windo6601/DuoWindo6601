@@ -150,26 +150,21 @@ export async function computePatchSha256Short(): Promise<string> {
 
 export async function preparePwaCachesAndWorker(): Promise<void> {
   try {
-    if (typeof window !== 'undefined' && 'caches' in window) {
-      const keys = await window.caches.keys();
-      await Promise.all(keys.map((k) => window.caches.delete(k)));
-    }
-  } catch {
-    // Ignore cache clear failure
-  }
-
-  try {
     if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
       const regs = await navigator.serviceWorker.getRegistrations();
-      await Promise.all(regs.map((r) => r.unregister()));
+      await Promise.all(regs.map((r) => r.update().catch(() => undefined)));
     }
   } catch {
-    // Ignore service worker cleanup failure
+    // Ignore service worker update failure offline
   }
 }
 
 export async function verifyServiceWorkerRegistration(): Promise<boolean> {
   try {
+    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+      const reg = await navigator.serviceWorker.getRegistration();
+      if (reg?.active || reg?.waiting || reg?.installing) return true;
+    }
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
       return false;
     }

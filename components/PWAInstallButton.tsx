@@ -79,7 +79,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
             <div>
               <h4 className="text-white font-black text-sm uppercase tracking-wider flex items-center gap-2 flex-wrap">
                 <span>{isRu ? 'Установить DuoWindo6601 PWA' : 'Install DuoWindo6601 PWA'}</span>
-                <span className="bg-emerald-500 text-[10px] text-white px-2 py-0.5 rounded-full font-black uppercase">{isRu ? 'Онлайн PWA' : 'Online PWA'}</span>
+                <span className="bg-emerald-500 text-[10px] text-white px-2 py-0.5 rounded-full font-black uppercase">{isRu ? 'Онлайн + Офлайн PWA' : 'Online + Offline PWA'}</span>
               </h4>
               <div className="flex flex-wrap items-center gap-2 mt-1">
                 <p className="text-xs text-blue-200 font-bold">
@@ -222,7 +222,7 @@ export const PWAInstructionModal: React.FC<{
               {isRu ? 'Установка DuoWindo6601' : 'Install DuoWindo6601'}
             </h3>
             <p className="text-xs text-blue-300 font-bold uppercase tracking-wider">
-              {isRu ? 'PWA-приложение (Онлайн • Без VPN и с VPN)' : 'Progressive Web App (Online • Works with & without VPN)'}
+              {isRu ? 'PWA-приложение (Онлайн + Офлайн • Без VPN и с VPN)' : 'Progressive Web App (Online + Offline • With & without VPN)'}
             </p>
           </div>
           <button 
@@ -358,7 +358,7 @@ export const PWAInstructionModal: React.FC<{
               </div>
               <div className="flex items-start gap-1.5">
                 <span className="text-emerald-400 font-bold">✓</span>
-                <span><strong>{isRu ? 'Service Worker & Манифест:' : 'Service Worker & Manifest:'}</strong> {isRu ? 'манифест и Service Worker активны (работает онлайн).' : 'manifest and Service Worker are active (online mode).'}</span>
+                <span><strong>{isRu ? 'Service Worker & Манифест:' : 'Service Worker & Manifest:'}</strong> {isRu ? 'манифест и Service Worker активны (работает онлайн и офлайн).' : 'manifest and Service Worker active (online & offline ready).'}</span>
               </div>
               <div className="flex items-start gap-1.5">
                 <span className="text-emerald-400 font-bold">✓</span>

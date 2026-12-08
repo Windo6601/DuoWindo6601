@@ -47,12 +47,6 @@ export const ProgrammingCourseHub: React.FC<ProgrammingCourseHubProps> = ({
   const [notificationTime, setNotificationTime] = useState<string>('10:55');
 
   const requireOnline = (): boolean => {
-    if (!isOnline || !isAppOnlineNow()) {
-      playSound('wrong');
-      notifyNetworkOffline();
-      setToast(OFFLINE_INTERNET_REQUIRED_MESSAGE);
-      return false;
-    }
     return true;
   };
 

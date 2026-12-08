@@ -1,7 +1,52 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { translateText, OFFLINE_INTERNET_REQUIRED_MESSAGE, isNetworkDisconnectError, notifyNetworkOffline } from '../services/geminiService';
+import { translateText, isNetworkDisconnectError, notifyNetworkOffline } from '../services/geminiService';
+import {
+  areOfflinePairPacksReady,
+  downloadAllOfflineLanguagePacks,
+  downloadOfflineLanguagePack,
+  getDownloadedOfflinePacks,
+  getOfflineTranslatorMode,
+  getPackSizeLabel,
+  isOfflinePackReady,
+  OfflinePackMeta,
+  removeOfflineLanguagePack,
+  saveToOfflineTranslationCache,
+  setOfflineTranslatorMode,
+  translateOfflineText,
+} from '../services/offlineTranslatorService';
 import { VolumeIcon, CloseIcon } from './Icons';
 import { censorText } from '../services/censorshipService';
+
+const FlagThumb: React.FC<{ flagCode: string; code: string; className?: string }> = ({
+  flagCode,
+  code,
+  className = 'w-5 h-3.5 rounded-xs object-cover shrink-0',
+}) => {
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [flagCode]);
+
+  if (failed) {
+    return (
+      <span
+        className={`inline-flex items-center justify-center bg-slate-700 text-slate-200 font-black text-[9px] uppercase rounded-xs border border-slate-600 shrink-0 ${className}`}
+      >
+        {code.slice(0, 2)}
+      </span>
+    );
+  }
+
+  return (
+    <img
+      src={`https://flagcdn.com/w40/${flagCode}.png`}
+      alt=""
+      onError={() => setFailed(true)}
+      className={className}
+    />
+  );
+};
 
 interface TranslatorScreenProps {
   userLanguage: string;
@@ -83,6 +128,19 @@ export const TranslatorScreen: React.FC<TranslatorScreenProps> = ({
   const [showSourceSelector, setShowSourceSelector] = useState<boolean>(false);
   const [showTargetSelector, setShowTargetSelector] = useState<boolean>(false);
   const [selectorSearch, setSelectorSearch] = useState<string>('');
+
+  // Offline translator & downloadable packs state
+  const [offlinePacks, setOfflinePacks] = useState<Record<string, OfflinePackMeta>>(() =>
+    getDownloadedOfflinePacks()
+  );
+  const [downloadingLangs, setDownloadingLangs] = useState<Record<string, number>>({});
+  const [isDownloadingAll, setIsDownloadingAll] = useState<boolean>(false);
+  const [bulkProgress, setBulkProgress] = useState<{ done: number; total: number } | null>(null);
+  const [translatorEngine, setTranslatorEngine] = useState<'auto' | 'offline'>(() =>
+    getOfflineTranslatorMode()
+  );
+  const [showOfflinePackDrawer, setShowOfflinePackDrawer] = useState<boolean>(false);
+  const [missingPairPrompt, setMissingPairPrompt] = useState<string[] | null>(null);
 
   // Network state detection
   const [isNetworkOnline, setIsNetworkOnline] = useState<boolean>(() => {
@@ -198,7 +256,96 @@ export const TranslatorScreen: React.FC<TranslatorScreenProps> = ({
     }
   };
 
-  // Perform online Gemini AI translation (works without VPN and with VPN)
+  const handleToggleEngine = (mode: 'auto' | 'offline') => {
+    playSound('select');
+    setTranslatorEngine(mode);
+    setOfflineTranslatorMode(mode);
+    setMissingPairPrompt(null);
+    setToast(
+      mode === 'offline'
+        ? (isRu ? '📥 Включён режим офлайн-переводчика' : '📥 Switched to Offline Translator mode')
+        : (isRu ? '🌐 Включён режим Авто (Онлайн ИИ + Офлайн)' : '🌐 Switched to Auto mode (Online AI + Offline)')
+    );
+  };
+
+  const handleDownloadPack = async (code: string) => {
+    if (downloadingLangs[code] !== undefined) return;
+    playSound('click');
+    setDownloadingLangs(prev => ({ ...prev, [code]: 5 }));
+    try {
+      await downloadOfflineLanguagePack(code, (pct) => {
+        setDownloadingLangs(prev => ({ ...prev, [code]: pct }));
+      });
+      setOfflinePacks(getDownloadedOfflinePacks());
+      setMissingPairPrompt(prev => prev ? prev.filter(c => c !== code) : null);
+      playSound('success');
+      const langOpt = TRANSLATION_LANGUAGES.find(l => l.code === code);
+      const label = langOpt ? (isRu ? langOpt.nameRu : langOpt.nameEn) : code.toUpperCase();
+      setToast(
+        isRu
+          ? `✅ Офлайн-переводчик готов для: ${label}`
+          : `✅ Offline translator ready for: ${label}`
+      );
+    } finally {
+      setDownloadingLangs(prev => {
+        const next = { ...prev };
+        delete next[code];
+        return next;
+      });
+    }
+  };
+
+  const handleRemovePack = (code: string) => {
+    playSound('click');
+    const next = removeOfflineLanguagePack(code);
+    setOfflinePacks({ ...next });
+    const langOpt = TRANSLATION_LANGUAGES.find(l => l.code === code);
+    const label = langOpt ? (isRu ? langOpt.nameRu : langOpt.nameEn) : code.toUpperCase();
+    setToast(
+      isRu
+        ? `🗑️ Офлайн-пакет удалён: ${label}`
+        : `🗑️ Removed offline pack: ${label}`
+    );
+  };
+
+  const handleDownloadAllPacks = async () => {
+    if (isDownloadingAll) return;
+    playSound('click');
+    setIsDownloadingAll(true);
+    const codes = TRANSLATION_LANGUAGES.map(l => l.code);
+    setBulkProgress({ done: 0, total: codes.length });
+    try {
+      const updated = await downloadAllOfflineLanguagePacks(codes, (done, total) => {
+        setBulkProgress({ done, total });
+      });
+      setOfflinePacks({ ...updated });
+      setMissingPairPrompt(null);
+      playSound('success');
+      setToast(
+        isRu
+          ? `✅ Все ${codes.length} офлайн-пакетов скачаны — офлайн-переводчик готов!`
+          : `✅ All ${codes.length} offline packs downloaded — translator ready!`
+      );
+    } finally {
+      setIsDownloadingAll(false);
+      setBulkProgress(null);
+    }
+  };
+
+  const handleDownloadPairNow = async (overrideCodes?: string[]) => {
+    const codes = Array.from(new Set(overrideCodes && overrideCodes.length > 0 ? overrideCodes : [sourceLang, targetLang]));
+    for (const c of codes) {
+      if (!isOfflinePackReady(c)) {
+        await handleDownloadPack(c);
+      }
+    }
+    setMissingPairPrompt(null);
+    if (inputText.trim()) {
+      setTimeout(() => void handleTranslate(inputText, targetLang, sourceLang), 80);
+    }
+  };
+
+  // Run translation (Gemini AI online when available, or downloaded Offline Translator)
   const handleTranslate = async (
     textToTranslate: string = inputText,
     overrideTarget: string = targetLang,
@@ -206,17 +353,6 @@ export const TranslatorScreen: React.FC<TranslatorScreenProps> = ({
   ) => {
     const cleanText = textToTranslate.trim();
     if (!cleanText) return;
-
-    if (!isNetworkOnline || (typeof navigator !== 'undefined' && !navigator.onLine)) {
-      notifyNetworkOffline();
-      setToast(
-        isRu
-          ? `📡 ${OFFLINE_INTERNET_REQUIRED_MESSAGE}`
-          : '📡 No internet connection. DuoWindo6601 requires internet. Turn on Wi-Fi or mobile data and try again.'
-      );
-      playSound('wrong');
-      return;
-    }
 
     const inputCheck = censorText(cleanText, {
       source: 'translator',
@@ -229,8 +365,68 @@ export const TranslatorScreen: React.FC<TranslatorScreenProps> = ({
       return;
     }
 
+    const currentlyOffline =
+      !isNetworkOnline || (typeof navigator !== 'undefined' && !navigator.onLine);
+    const useOfflineDirectly = translatorEngine === 'offline' || currentlyOffline;
+
+    const runOfflineFlow = (): boolean => {
+      const offlineRes = translateOfflineText(inputCheck.cleanText, overrideSource, overrideTarget);
+      if (offlineRes.method === 'missing-pack') {
+        setMissingPairPrompt(offlineRes.missingPacks);
+        setOutputText('');
+        setTranslationSourceInfo('');
+        playSound('wrong');
+        setToast(
+          isRu
+            ? '📥 Нет подключения к интернету: скачайте офлайн-пакеты для выбранных языков (онлайн-функция ИИ недоступна).'
+            : '📥 No internet: download offline packs for selected languages (online AI feature may be unavailable).'
+        );
+        return false;
+      }
+
+      setMissingPairPrompt(null);
+      setOutputText(offlineRes.translatedText || inputCheck.cleanText);
+      const methodLabelRu =
+        offlineRes.method === 'cache'
+          ? 'сохранённый кэш'
+          : offlineRes.method === 'phrasebook'
+          ? 'разговорник'
+          : offlineRes.method === 'word-by-word'
+          ? 'локальный словарь'
+          : 'частичный словарь (часть онлайн-функций ИИ может быть недоступна без интернета)';
+      const methodLabelEn =
+        offlineRes.method === 'cache'
+          ? 'saved cache'
+          : offlineRes.method === 'phrasebook'
+          ? 'phrasebook'
+          : offlineRes.method === 'word-by-word'
+          ? 'local dictionary'
+          : 'partial dictionary (full AI features may be unavailable offline)';
+
+      setTranslationSourceInfo(
+        isRu
+          ? `📦 Офлайн-переводчик готов · ${methodLabelRu}`
+          : `📦 Offline Translator Ready · ${methodLabelEn}`
+      );
+      if (offlineRes.coverage === 0) {
+        setToast(offlineRes.noteRu);
+      }
+      playSound('success');
+      return true;
+    };
+
+    if (useOfflineDirectly) {
+      if (currentlyOffline) {
+        notifyNetworkOffline();
+      }
+      playSound('click');
+      runOfflineFlow();
+      return;
+    }
+
     playSound('click');
     setIsLoading(true);
+    setMissingPairPrompt(null);
 
     const targetOpt = TRANSLATION_LANGUAGES.find(l => l.code === overrideTarget) || getTargetOption();
     const sourceOpt = TRANSLATION_LANGUAGES.find(l => l.code === overrideSource) || getSourceOption();
@@ -246,13 +442,15 @@ export const TranslatorScreen: React.FC<TranslatorScreenProps> = ({
       });
 
       setOutputText(outputCheck.cleanText);
+      saveToOfflineTranslationCache(overrideSource, overrideTarget, inputCheck.cleanText, outputCheck.cleanText);
+
       if (inputCheck.isFlagged || outputCheck.isFlagged) {
         setToast(inputCheck.warningMessage || outputCheck.warningMessage);
       }
       setTranslationSourceInfo(
         isRu
-          ? '🌐 Онлайн-перевод (DuoWindo6601 Gemini AI • Без VPN и с VPN)'
-          : '🌐 Online Translation (DuoWindo6601 Gemini AI • With & Without VPN)'
+          ? '🌐 Онлайн-перевод (DuoWindo6601 Gemini AI · Без VPN и с VPN)'
+          : '🌐 Online Translation (DuoWindo6601 Gemini AI · With & Without VPN)'
       );
       playSound('success');
     } catch (err: any) {
@@ -261,18 +459,26 @@ export const TranslatorScreen: React.FC<TranslatorScreenProps> = ({
         String(err?.message || '').includes('Нет подключения к интернету');
       if (offlineErr) {
         notifyNetworkOffline();
-        setToast(
-          isRu
-            ? `📡 ${OFFLINE_INTERNET_REQUIRED_MESSAGE}`
-            : '📡 No internet connection. DuoWindo6601 requires internet. Turn on Wi-Fi or mobile data and try again.'
-        );
+        setIsNetworkOnline(false);
+        // Seamlessly fall back to downloaded offline packs if ready!
+        if (areOfflinePairPacksReady(overrideSource, overrideTarget)) {
+          runOfflineFlow();
+        } else {
+          setMissingPairPrompt([overrideSource, overrideTarget].filter(c => !isOfflinePackReady(c)));
+          setToast(
+            isRu
+              ? '📡 Нет интернета: онлайн-функция недоступна. Нажмите «Скачать» для офлайн-переводчика.'
+              : '📡 Offline: online AI feature unavailable. Tap Download to enable offline translator.'
+          );
+          playSound('wrong');
+        }
       } else {
         setToast(
           err?.message ||
             (isRu ? '⚠️ Ошибка онлайн-перевода Gemini AI. Попробуйте снова.' : '⚠️ Online Gemini AI translation error. Please try again.')
         );
+        playSound('wrong');
       }
-      playSound('wrong');
     } finally {
       setIsLoading(false);
     }
@@ -296,43 +502,185 @@ export const TranslatorScreen: React.FC<TranslatorScreenProps> = ({
             <div
               className={`px-3 py-1.5 rounded-xl text-xs font-black flex items-center space-x-1.5 border ${
                 !isNetworkOnline
-                  ? 'bg-red-950/80 border-red-500/60 text-red-300 shadow-md'
+                  ? 'bg-amber-950/70 border-amber-500/50 text-amber-200 shadow-md'
                   : 'bg-emerald-950/70 border-emerald-500/40 text-emerald-300'
               }`}
             >
               <span>{!isNetworkOnline ? '📡' : '🌐'}</span>
-              <span>
+              <span className="whitespace-nowrap">
                 {!isNetworkOnline
-                  ? (isRu ? 'Нет подключения к интернету' : 'No Internet')
-                  : (isRu ? 'Gemini AI Онлайн • Без VPN и с VPN' : 'Gemini AI Online • VPN & No-VPN')}
+                  ? (isRu ? 'Офлайн-режим · Переводчик готов' : 'Offline Mode · Local Ready')
+                  : (isRu ? 'Онлайн + Офлайн · Без VPN и с VPN' : 'Online + Offline · VPN & No-VPN')}
               </span>
             </div>
           </div>
         </div>
 
-        {/* HEADER HERO */}
-        <div ref={topTranslatorRef} className="bg-gradient-to-r from-sky-950/70 via-gray-900 to-indigo-950/70 border-2 border-sky-500/40 rounded-3xl p-5 sm:p-6 mb-6 shadow-2xl flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center space-x-4">
-            <div className="w-14 h-14 rounded-2xl bg-sky-500/20 border-2 border-sky-400/40 flex items-center justify-center text-3xl shadow-inner shrink-0">
-              📖
-            </div>
-            <div>
-              <div className="flex items-center space-x-2 flex-wrap">
+        {/* HEADER HERO + OFFLINE TRANSLATOR ENGINE BAR */}
+        <div ref={topTranslatorRef} className="bg-gradient-to-r from-sky-950/70 via-gray-900 to-indigo-950/70 border-2 border-sky-500/40 rounded-3xl p-5 sm:p-6 mb-6 shadow-2xl space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-center space-x-4">
+              <div className="w-14 h-14 rounded-2xl bg-sky-500/20 border-2 border-sky-400/40 flex items-center justify-center text-3xl shadow-inner shrink-0">
+                📖
+              </div>
+              <div>
                 <h1 className="text-2xl sm:text-3xl font-black text-white uppercase tracking-tight">
                   {isRu ? 'Переводчик DuoWindo6601' : 'DuoWindo6601 Translator'}
                 </h1>
-                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-sky-500/20 text-sky-300 border border-sky-500/40">
-                  {isRu ? 'Gemini AI Онлайн 🌐' : 'Gemini AI Online 🌐'}
-                </span>
+                <p className="text-xs sm:text-sm text-gray-300 font-bold mt-1">
+                  {isRu
+                    ? 'Переключайте языки стран ⇄ · Онлайн Gemini AI и скачиваемый офлайн-переводчик (часть функций ИИ может быть недоступна без интернета)'
+                    : 'Switch country languages ⇄ · Online Gemini AI & downloadable offline translator (full AI features may be unavailable offline)'}
+                </p>
               </div>
-              <p className="text-xs sm:text-sm text-gray-300 font-bold mt-1">
-                {isRu 
-                  ? 'Переключайте языки стран ⇄ и переводите через Gemini AI • Работает без VPN и использует VPN'
-                  : 'Switch country languages ⇄ and translate via Gemini AI • Works without VPN and with VPN'}
-              </p>
+            </div>
+            <div className="text-3xl hidden sm:block select-none">🦉</div>
+          </div>
+
+          {/* OFFLINE PACK MANAGER BAR */}
+          <div className="pt-3 border-t border-gray-800/90 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center bg-gray-900 p-1 rounded-xl border border-gray-700/80 text-xs font-black">
+                <button
+                  type="button"
+                  onClick={() => handleToggleEngine('auto')}
+                  className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+                    translatorEngine === 'auto'
+                      ? 'bg-sky-600 text-white shadow'
+                      : 'text-gray-400 hover:text-white'
+                  }`}
+                >
+                  {isRu ? '🌐 Авто (ИИ + Офлайн)' : '🌐 Auto (AI + Offline)'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleToggleEngine('offline')}
+                  className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+                    translatorEngine === 'offline'
+                      ? 'bg-emerald-600 text-white shadow'
+                      : 'text-gray-400 hover:text-white'
+                  }`}
+                >
+                  {isRu ? '📥 Офлайн-переводчик' : '📥 Offline Translator'}
+                </button>
+              </div>
+
+              <span className="text-xs font-bold text-gray-300 px-1">
+                {isRu
+                  ? `Пакеты: ${Object.keys(offlinePacks).length} / ${TRANSLATION_LANGUAGES.length} готово`
+                  : `Packs ready: ${Object.keys(offlinePacks).length} / ${TRANSLATION_LANGUAGES.length}`}
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => void handleDownloadAllPacks()}
+                disabled={isDownloadingAll || Object.keys(offlinePacks).length >= TRANSLATION_LANGUAGES.length}
+                className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+                  Object.keys(offlinePacks).length >= TRANSLATION_LANGUAGES.length
+                    ? 'bg-emerald-900/70 border border-emerald-500/50 text-emerald-200 cursor-default'
+                    : 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-md'
+                }`}
+              >
+                {isDownloadingAll && bulkProgress
+                  ? (isRu ? `Скачивание ${bulkProgress.done}/${bulkProgress.total}...` : `Downloading ${bulkProgress.done}/${bulkProgress.total}...`)
+                  : Object.keys(offlinePacks).length >= TRANSLATION_LANGUAGES.length
+                  ? (isRu ? '✓ Офлайн-переводчик готов (Все)' : '✓ All Packs Ready')
+                  : (isRu ? '📥 Скачать все пакеты' : '📥 Download All Packs')}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  playSound('click');
+                  setShowOfflinePackDrawer(prev => !prev);
+                }}
+                className="px-3.5 py-2 rounded-xl bg-gray-800 hover:bg-gray-700 border border-gray-700 text-xs font-black text-sky-300 uppercase tracking-wider transition-all whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                {showOfflinePackDrawer
+                  ? (isRu ? 'Скрыть пакеты ▲' : 'Hide Packs ▲')
+                  : (isRu ? 'Выбрать языки ▼' : 'Manage Packs ▼')}
+              </button>
             </div>
           </div>
-          <div className="text-3xl hidden sm:block animate-bounce select-none">🦉</div>
+
+          {showOfflinePackDrawer && (
+            <div className="bg-gray-950/80 border border-gray-800 rounded-2xl p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs font-black text-white uppercase tracking-wider">
+                  {isRu ? 'Скачать языковые пакеты для работы без интернета' : 'Download Offline Language Packs'}
+                </p>
+                <span className="text-[11px] font-bold text-gray-400">
+                  {isRu
+                    ? 'Словари сохраняются в браузере · Сложный ИИ-перевод может быть недоступен без интернета'
+                    : 'Dictionaries saved locally · Full AI translation may be unavailable offline'}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-72 overflow-y-auto pr-1">
+                {TRANSLATION_LANGUAGES.map(lang => {
+                  const ready = Boolean(offlinePacks[lang.code]?.status === 'ready');
+                  const pct = downloadingLangs[lang.code];
+                  const isDl = pct !== undefined;
+                  return (
+                    <div
+                      key={lang.code}
+                      className={`p-2.5 rounded-xl border flex items-center justify-between gap-2 ${
+                        ready
+                          ? 'bg-emerald-950/35 border-emerald-500/40'
+                          : 'bg-gray-900/90 border-gray-800'
+                      }`}
+                    >
+                      <div className="flex items-center space-x-2 min-w-0">
+                        <FlagThumb flagCode={lang.flagCode} code={lang.code} className="w-5 h-3.5 rounded-xs object-cover shrink-0" />
+                        <div className="min-w-0">
+                          <span className="text-xs font-black text-white block truncate">
+                            {isRu ? lang.nameRu : lang.nameEn}
+                          </span>
+                          <span className="text-[10px] font-bold text-gray-400 block">
+                            {ready
+                              ? (isRu ? `Готов · ${getPackSizeLabel(lang.code)}` : `Ready · ${getPackSizeLabel(lang.code)}`)
+                              : getPackSizeLabel(lang.code)}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="shrink-0 flex items-center gap-1">
+                        {isDl ? (
+                          <span className="px-2.5 py-1 rounded-lg bg-sky-900/60 text-sky-200 text-[11px] font-black whitespace-nowrap">
+                            {pct}%
+                          </span>
+                        ) : ready ? (
+                          <>
+                            <span className="px-2 py-1 rounded-lg bg-emerald-600/30 text-emerald-300 text-[11px] font-black whitespace-nowrap">
+                              ✓ {isRu ? 'Готов' : 'Ready'}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => handleRemovePack(lang.code)}
+                              className="p-1 rounded-lg bg-gray-800 hover:bg-red-900/60 text-gray-400 hover:text-red-200 text-[10px] font-bold cursor-pointer"
+                              title={isRu ? 'Удалить пакет' : 'Remove pack'}
+                            >
+                              ✕
+                            </button>
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => void handleDownloadPack(lang.code)}
+                            className="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-black whitespace-nowrap shrink-0 cursor-pointer"
+                          >
+                            {isRu ? 'Скачать' : 'Download'}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
 
         {/* ============================================================== */}
@@ -442,10 +790,10 @@ export const TranslatorScreen: React.FC<TranslatorScreenProps> = ({
                   className={`shrink-0 flex items-center space-x-2 px-3 py-2 rounded-2xl border-2 transition-all cursor-pointer shadow-md ${activeBg} ${activeBorder}`}
                   title={`${isRu ? lang.nameRu : lang.nameEn} (${isRu ? lang.countryRu : lang.countryEn})`}
                 >
-                  <img 
-                    src={`https://flagcdn.com/w40/${lang.flagCode}.png`} 
-                    alt="" 
-                    className="w-5 h-3.5 object-cover rounded-xs shadow-xs shrink-0" 
+                  <FlagThumb
+                    flagCode={lang.flagCode}
+                    code={lang.code}
+                    className="w-5 h-3.5 object-cover rounded-xs shadow-xs shrink-0"
                   />
                   <div className="text-left">
                     <div className="flex items-center gap-1.5">
@@ -494,28 +842,60 @@ export const TranslatorScreen: React.FC<TranslatorScreenProps> = ({
         {/* ============================================================== */}
         <div className="bg-duo-card border-2 border-gray-700 rounded-3xl p-4 sm:p-6 shadow-2xl mb-8 space-y-5">
           
-          {/* DIRECTION PREVIEW BAR */}
+          {/* DIRECTION PREVIEW BAR + OFFLINE PAIR STATUS */}
           <div className="bg-black/40 border border-gray-800 rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center space-x-2 text-xs font-black">
+            <div className="flex flex-wrap items-center gap-2 text-xs font-black">
               <span className="text-gray-400">{isRu ? 'Направление:' : 'Route:'}</span>
               <span className="px-2.5 py-1 rounded-xl bg-sky-950/80 border border-sky-500/40 text-sky-300 flex items-center space-x-1.5">
-                <img src={`https://flagcdn.com/w40/${getSourceOption().flagCode}.png`} className="w-4 h-3 rounded-xs" alt="" />
+                <FlagThumb flagCode={getSourceOption().flagCode} code={getSourceOption().code} className="w-4 h-3 rounded-xs shrink-0" />
                 <span>{isRu ? getSourceOption().nameRu : getSourceOption().nameEn}</span>
               </span>
               <span className="text-gray-400">➔</span>
               <span className="px-2.5 py-1 rounded-xl bg-emerald-950/80 border border-emerald-500/40 text-emerald-300 flex items-center space-x-1.5">
-                <img src={`https://flagcdn.com/w40/${getTargetOption().flagCode}.png`} className="w-4 h-3 rounded-xs" alt="" />
+                <FlagThumb flagCode={getTargetOption().flagCode} code={getTargetOption().code} className="w-4 h-3 rounded-xs shrink-0" />
                 <span>{isRu ? getTargetOption().nameRu : getTargetOption().nameEn}</span>
               </span>
             </div>
 
-            <div className="flex items-center space-x-2">
-              <span className="text-[11px] font-black text-emerald-400 bg-emerald-950/60 border border-emerald-500/30 px-2.5 py-0.5 rounded-full flex items-center space-x-1">
-                <span>🌐</span>
-                <span>{isRu ? 'Онлайн Gemini AI • Без VPN и с VPN' : 'Online Gemini AI • With & Without VPN'}</span>
-              </span>
+            <div className="flex items-center gap-2">
+              {Boolean(offlinePacks[sourceLang]?.status === 'ready' && offlinePacks[targetLang]?.status === 'ready') ? (
+                <span className="text-xs font-black text-emerald-300 whitespace-nowrap">
+                  ✓ {isRu ? 'Офлайн-переводчик для пары готов' : 'Offline pair ready'}
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => void handleDownloadPairNow()}
+                  className="px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/50 text-amber-200 text-xs font-black transition-all cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  📥 {isRu ? 'Скачать офлайн-пару' : 'Download offline pair'}
+                </button>
+              )}
             </div>
           </div>
+
+          {/* MISSING OFFLINE PACKS INLINE NOTICE */}
+          {missingPairPrompt && missingPairPrompt.length > 0 && (
+            <div className="bg-amber-950/60 border border-amber-500/50 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="space-y-1">
+                <p className="text-xs font-black text-amber-200 uppercase tracking-wider">
+                  {isRu ? '📡 Нет подключения к интернету · Нужен офлайн-пакет' : '📡 No Internet · Offline Pack Needed'}
+                </p>
+                <p className="text-xs text-amber-100/90 font-medium leading-relaxed">
+                  {isRu
+                    ? 'В офлайн-режиме онлайн-функция Gemini AI может быть недоступна без интернета. Скачайте офлайн-переводчик для выбранных языков, чтобы переводить без сети.'
+                    : 'Online Gemini AI may be unavailable without internet. Download the offline translator packs for these languages to translate offline.'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => void handleDownloadPairNow(missingPairPrompt)}
+                className="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black uppercase tracking-wider cursor-pointer whitespace-nowrap shrink-0 shadow-md"
+              >
+                {isRu ? '📥 Скачать сейчас' : '📥 Download Now'}
+              </button>
+            </div>
+          )}
 
           {/* COUNTRY & LANGUAGE SELECTORS BAR */}
           <div className="bg-gray-800/90 border border-gray-700/80 rounded-2xl p-3 sm:p-4 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 shadow-inner">
@@ -537,10 +917,10 @@ export const TranslatorScreen: React.FC<TranslatorScreenProps> = ({
                   className="w-full p-2.5 sm:p-3 bg-gray-900/90 hover:bg-gray-850 border-2 border-gray-700 hover:border-sky-500 rounded-xl text-left flex items-center justify-between transition-all cursor-pointer shadow-md group"
                 >
                   <div className="flex items-center space-x-2.5 min-w-0">
-                    <img 
-                      src={`https://flagcdn.com/w40/${getSourceOption().flagCode}.png`} 
-                      alt="" 
-                      className="w-6 h-4 object-cover rounded-sm shadow-sm shrink-0" 
+                    <FlagThumb
+                      flagCode={getSourceOption().flagCode}
+                      code={getSourceOption().code}
+                      className="w-6 h-4 object-cover rounded-sm shadow-sm shrink-0"
                     />
                     <div className="truncate">
                       <span className="font-black text-sm text-white block truncate">
@@ -613,7 +993,7 @@ export const TranslatorScreen: React.FC<TranslatorScreenProps> = ({
                                 }`}
                               >
                                 <div className="flex items-center space-x-2.5">
-                                  <img src={`https://flagcdn.com/w40/${lang.flagCode}.png`} className="w-5 h-3.5 rounded-sm object-cover" alt="" />
+                                  <FlagThumb flagCode={lang.flagCode} code={lang.code} className="w-5 h-3.5 rounded-sm object-cover shrink-0" />
                                   <div>
                                     <div className="flex items-center gap-1.5">
                                       <span className={`text-xs font-bold block ${lang.fontClass || ''}`}>{isRu ? lang.nameRu : lang.nameEn}</span>
@@ -670,10 +1050,10 @@ export const TranslatorScreen: React.FC<TranslatorScreenProps> = ({
                   className="w-full p-2.5 sm:p-3 bg-gray-900/90 hover:bg-gray-850 border-2 border-gray-700 hover:border-emerald-500 rounded-xl text-left flex items-center justify-between transition-all cursor-pointer shadow-md group"
                 >
                   <div className="flex items-center space-x-2.5 min-w-0">
-                    <img 
-                      src={`https://flagcdn.com/w40/${getTargetOption().flagCode}.png`} 
-                      alt="" 
-                      className="w-6 h-4 object-cover rounded-sm shadow-sm shrink-0" 
+                    <FlagThumb
+                      flagCode={getTargetOption().flagCode}
+                      code={getTargetOption().code}
+                      className="w-6 h-4 object-cover rounded-sm shadow-sm shrink-0"
                     />
                     <div className="truncate">
                       <span className={`font-black text-sm text-white block truncate ${getTargetOption().fontClass || ''}`}>
@@ -748,7 +1128,7 @@ export const TranslatorScreen: React.FC<TranslatorScreenProps> = ({
                                 }`}
                               >
                                 <div className="flex items-center space-x-2.5">
-                                  <img src={`https://flagcdn.com/w40/${lang.flagCode}.png`} className="w-5 h-3.5 rounded-sm object-cover" alt="" />
+                                  <FlagThumb flagCode={lang.flagCode} code={lang.code} className="w-5 h-3.5 rounded-sm object-cover shrink-0" />
                                   <div>
                                     <div className="flex items-center gap-1.5">
                                       <span className={`text-xs font-bold block ${lang.fontClass || ''}`}>{isRu ? lang.nameRu : lang.nameEn}</span>
@@ -916,41 +1296,72 @@ export const TranslatorScreen: React.FC<TranslatorScreenProps> = ({
           )}
         </div>
 
-        {/* SEPARATED ONLINE LANGUAGES DIRECTORY (STANDARD + BETA COURSES) */}
+        {/* SEPARATED LANGUAGES DIRECTORY (STANDARD + BETA COURSES) WITH OFFLINE PACK DOWNLOADS */}
         <div className="space-y-5">
           {/* 1. Основные языки мира и СНГ */}
           <div className="bg-gray-900/80 border border-sky-500/30 rounded-3xl p-5 sm:p-6 shadow-xl space-y-4">
             <div className="flex items-center justify-between flex-wrap gap-2">
               <div>
                 <h2 className="text-lg font-black text-white uppercase tracking-tight">
-                  {isRu ? '🌐 Основные языки онлайн-переводчика' : '🌐 Standard Online Translator Languages'}
+                  {isRu ? '🌐 Основные языки переводчика (Онлайн и Офлайн)' : '🌐 Standard Translator Languages (Online & Offline)'}
                 </h2>
                 <p className="text-xs text-gray-400 font-bold">
                   {isRu
-                    ? 'Для перевода требуется подключение к интернету. Работает без VPN и использует VPN.'
-                    : 'Internet connection required for translation. Works without VPN and with VPN.'}
+                    ? 'Скачайте пакет для работы без интернета. Онлайн-функции ИИ могут быть недоступны без интернета.'
+                    : 'Download a pack to work without internet. Online AI features may be unavailable offline.'}
                 </p>
               </div>
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5">
-              {TRANSLATION_LANGUAGES.filter(l => !l.isBeta).map((lang) => (
-                <button
-                  key={lang.code}
-                  type="button"
-                  onClick={() => handleSwitchLanguage(lang.code, ribbonAssignMode === 'target')}
-                  className={`p-3 rounded-2xl border text-left flex items-center space-x-2.5 transition-all cursor-pointer ${
-                    targetLang === lang.code
-                      ? 'bg-emerald-950/70 border-emerald-400 text-emerald-200'
-                      : 'bg-gray-850 border-gray-700/70 hover:border-sky-500/60 text-gray-200'
-                  }`}
-                >
-                  <img src={`https://flagcdn.com/w40/${lang.flagCode}.png`} alt="" className="w-6 h-4 rounded-xs object-cover shrink-0" />
-                  <div className="min-w-0">
-                    <span className={`text-xs font-black block truncate ${lang.fontClass || ''}`}>{isRu ? lang.nameRu : lang.nameEn}</span>
-                    <span className="text-[10px] text-gray-400 font-bold block truncate">{isRu ? lang.countryRu : lang.countryEn}</span>
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5">
+              {TRANSLATION_LANGUAGES.filter(l => !l.isBeta).map((lang) => {
+                const isReady = Boolean(offlinePacks[lang.code]?.status === 'ready');
+                const dlPct = downloadingLangs[lang.code];
+                const isDl = dlPct !== undefined;
+                return (
+                  <div
+                    key={lang.code}
+                    className={`p-3 rounded-2xl border flex items-center justify-between gap-2 transition-all ${
+                      targetLang === lang.code
+                        ? 'bg-emerald-950/70 border-emerald-400 text-emerald-200'
+                        : 'bg-gray-850 border-gray-700/70 hover:border-sky-500/60 text-gray-200'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => handleSwitchLanguage(lang.code, ribbonAssignMode === 'target')}
+                      className="flex items-center space-x-2.5 min-w-0 flex-1 text-left cursor-pointer"
+                    >
+                      <FlagThumb flagCode={lang.flagCode} code={lang.code} className="w-6 h-4 rounded-xs object-cover shrink-0" />
+                      <div className="min-w-0">
+                        <span className={`text-xs font-black block truncate ${lang.fontClass || ''}`}>{isRu ? lang.nameRu : lang.nameEn}</span>
+                        <span className="text-[10px] text-gray-400 font-bold block truncate">{isRu ? lang.countryRu : lang.countryEn}</span>
+                      </div>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!isReady && !isDl) void handleDownloadPack(lang.code);
+                      }}
+                      disabled={isDl}
+                      className={`px-2 py-1 rounded-lg text-[10px] font-black whitespace-nowrap shrink-0 transition-all ${
+                        isDl
+                          ? 'bg-sky-900/70 text-sky-200'
+                          : isReady
+                          ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 cursor-default'
+                          : 'bg-sky-600 hover:bg-sky-500 text-white cursor-pointer'
+                      }`}
+                      title={isReady ? (isRu ? 'Офлайн-переводчик готов' : 'Offline pack ready') : (isRu ? 'Скачать офлайн-пакет' : 'Download offline pack')}
+                    >
+                      {isDl
+                        ? `${dlPct}%`
+                        : isReady
+                        ? (isRu ? '✓ Готов' : '✓ Ready')
+                        : (isRu ? 'Скачать' : 'Get')}
+                    </button>
                   </div>
-                </button>
-              ))}
+                );
+              })}
             </div>
           </div>
 
@@ -964,42 +1375,67 @@ export const TranslatorScreen: React.FC<TranslatorScreenProps> = ({
                 </h2>
                 <p className="text-xs text-purple-200/80 font-bold">
                   {isRu
-                    ? 'Эсперанто (Esperanto), Латынь (Lingua Latina), Шведский, Норвежский (Norsk), Высокий валирийский (шрифт), Клингонский (шрифт), Идиш'
-                    : 'Esperanto, Latin (Lingua Latina), Swedish, Norwegian (Norsk), High Valyrian (custom font), Klingon (custom font), Yiddish'}
+                    ? 'Эсперанто, Латынь, Шведский, Норвежский, Высокий валирийский, Клингонский, Церковнославянский, Идиш'
+                    : 'Esperanto, Latin, Swedish, Norwegian, High Valyrian, Klingon, Church Slavonic, Yiddish'}
                 </p>
               </div>
-              <span className="px-3 py-1 rounded-full bg-purple-500/20 border border-purple-400/50 text-[10px] font-black text-purple-200 uppercase">
-                BETA • ONLINE
+              <span className="text-xs font-black text-purple-300 uppercase">
+                BETA · ONLINE & OFFLINE
               </span>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
-              {TRANSLATION_LANGUAGES.filter(l => l.isBeta).map((lang) => (
-                <button
-                  key={lang.code}
-                  type="button"
-                  onClick={() => handleSwitchLanguage(lang.code, ribbonAssignMode === 'target')}
-                  className={`p-3.5 rounded-2xl border-2 text-left flex items-center justify-between gap-2 transition-all cursor-pointer ${
-                    targetLang === lang.code
-                      ? 'bg-emerald-950/75 border-emerald-400 text-emerald-200'
-                      : 'bg-gray-900/90 border-purple-500/35 hover:border-purple-400 text-gray-100'
-                  }`}
-                >
-                  <div className="flex items-center space-x-2.5 min-w-0">
-                    <img src={`https://flagcdn.com/w40/${lang.flagCode}.png`} alt="" className="w-6 h-4 rounded-xs object-cover shrink-0" />
-                    <div className="min-w-0">
-                      <span className={`text-sm font-black block truncate ${lang.fontClass || ''}`}>
-                        {isRu ? lang.nameRu : lang.nameEn}
-                      </span>
-                      <span className="text-[10px] text-purple-300/80 font-bold block truncate">
-                        {isRu ? lang.countryRu : lang.countryEn}
-                      </span>
-                    </div>
+              {TRANSLATION_LANGUAGES.filter(l => l.isBeta).map((lang) => {
+                const isReady = Boolean(offlinePacks[lang.code]?.status === 'ready');
+                const dlPct = downloadingLangs[lang.code];
+                const isDl = dlPct !== undefined;
+                return (
+                  <div
+                    key={lang.code}
+                    className={`p-3.5 rounded-2xl border-2 flex items-center justify-between gap-2 transition-all ${
+                      targetLang === lang.code
+                        ? 'bg-emerald-950/75 border-emerald-400 text-emerald-200'
+                        : 'bg-gray-900/90 border-purple-500/35 hover:border-purple-400 text-gray-100'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => handleSwitchLanguage(lang.code, ribbonAssignMode === 'target')}
+                      className="flex items-center space-x-2.5 min-w-0 flex-1 text-left cursor-pointer"
+                    >
+                      <FlagThumb flagCode={lang.flagCode} code={lang.code} className="w-6 h-4 rounded-xs object-cover shrink-0" />
+                      <div className="min-w-0">
+                        <span className={`text-sm font-black block truncate ${lang.fontClass || ''}`}>
+                          {isRu ? lang.nameRu : lang.nameEn}
+                        </span>
+                        <span className="text-[10px] text-purple-300/80 font-bold block truncate">
+                          {isRu ? lang.countryRu : lang.countryEn}
+                        </span>
+                      </div>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!isReady && !isDl) void handleDownloadPack(lang.code);
+                      }}
+                      disabled={isDl}
+                      className={`px-2.5 py-1 rounded-lg text-[10px] font-black whitespace-nowrap shrink-0 transition-all ${
+                        isDl
+                          ? 'bg-purple-800 text-purple-100'
+                          : isReady
+                          ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 cursor-default'
+                          : 'bg-purple-600 hover:bg-purple-500 text-white cursor-pointer'
+                      }`}
+                    >
+                      {isDl
+                        ? `${dlPct}%`
+                        : isReady
+                        ? (isRu ? '✓ Готов' : '✓ Ready')
+                        : (isRu ? 'Скачать' : 'Get')}
+                    </button>
                   </div>
-                  <span className="px-2 py-0.5 rounded-md bg-purple-600/30 border border-purple-400/50 text-[9px] font-black text-purple-200 uppercase shrink-0">
-                    BETA
-                  </span>
-                </button>
-              ))}
+                );
+              })}
             </div>
           </div>
         </div>

@@ -140,23 +140,7 @@ export const MusicStudioModal: React.FC<MusicStudioModalProps> = ({
   const isOnline = useOnlineStatus();
   const audioCtxRef = useRef<AudioContext | null>(null);
 
-  useEffect(() => {
-    if (isOpen && !isOnline) {
-      setIsPlayingMelody(false);
-      setRepeatStage('idle');
-      notifyNetworkOffline();
-      onClose();
-    }
-  }, [isOpen, isOnline, onClose]);
-
   const requireOnline = (): boolean => {
-    if (!isOnline || !isRuntimeOnline()) {
-      setIsPlayingMelody(false);
-      setRepeatStage('idle');
-      notifyNetworkOffline();
-      onClose();
-      return false;
-    }
     return true;
   };
 

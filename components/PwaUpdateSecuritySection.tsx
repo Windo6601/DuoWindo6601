@@ -151,8 +151,8 @@ export const PwaUpdateSecuritySection: React.FC<PwaUpdateSecuritySectionProps> =
       setIsCheckingAppUpdate(false);
       setAppUpdateStatus(
         isRu
-          ? `✅ Приложение DuoWindo6601 актуально (версия v${activeDisplayVersion} • ${APP_PWA_CORE_VERSION} Online Core). Работает только онлайн (без офлайн-режима), без VPN и с VPN!`
-          : `✅ DuoWindo6601 is up to date (v${activeDisplayVersion} • ${APP_PWA_CORE_VERSION} Online Core). Online-only (no offline mode), works without VPN and with VPN!`
+          ? `✅ Приложение DuoWindo6601 актуально (версия v${activeDisplayVersion} • ${APP_PWA_CORE_VERSION} Hybrid Core). Поддерживает онлайн и офлайн-режим (уроки и офлайн-переводчик); без VPN и с VPN!`
+          : `✅ DuoWindo6601 is up to date (v${activeDisplayVersion} • ${APP_PWA_CORE_VERSION} Hybrid Core). Supports Online + Offline mode (lessons & offline translator); works with & without VPN!`
       );
     }, 900);
   };
@@ -425,7 +425,7 @@ export const PwaUpdateSecuritySection: React.FC<PwaUpdateSecuritySectionProps> =
             <div className="flex justify-between py-1 border-b border-gray-800">
               <span className="text-gray-400">{isRu ? 'Режим работы сети:' : 'Network Mode:'}</span>
               <span className={`font-bold ${isModern ? 'text-emerald-400' : 'text-red-400'}`}>
-                {isModern ? (isRu ? 'Онлайн (Без офлайн-режима • VPN / без VPN)' : 'Online-Only (No Offline • VPN / No VPN)') : 'Не поддерживается (Старая ОС)'}
+                {isModern ? (isRu ? 'Онлайн + Офлайн-режим (VPN / без VPN)' : 'Online + Offline Mode (VPN / No VPN)') : 'Не поддерживается (Старая ОС)'}
               </span>
             </div>
             <div className="flex justify-between py-1 border-b border-gray-800">

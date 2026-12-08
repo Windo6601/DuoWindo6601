@@ -58,19 +58,7 @@ export const LetterWordsLearning: React.FC<LetterWordsLearningProps> = ({
     setKlingonSpeechModeState(getKlingonSpeechMode());
   }, [currentCourse.id]);
 
-  useEffect(() => {
-    if (!isOnline) {
-      setActiveQuizExercise(null);
-      setSelectedWord(null);
-    }
-  }, [isOnline]);
-
   const requireOnline = (): boolean => {
-    if (!isOnline || !isRuntimeOnline()) {
-      playSound('wrong');
-      notifyNetworkOffline();
-      return false;
-    }
     return true;
   };
 
