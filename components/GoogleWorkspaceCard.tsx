@@ -1,11 +1,5 @@
 import React, { useState } from 'react';
-import {
-  getWorkspaceAccessToken,
-  signInWithGoogleWorkspace,
-  isWorkspaceDemoMode,
-  setWorkspaceDemoMode,
-  isWorkspaceConnected,
-} from '../services/workspaceService';
+import { getWorkspaceAccessToken, signInWithGoogleWorkspace } from '../services/workspaceService';
 import { UserProgress, Course } from '../types';
 import { playSound } from '../services/audioService';
 
@@ -24,9 +18,6 @@ export const GoogleWorkspaceCard: React.FC<GoogleWorkspaceCardProps> = ({
 }) => {
   const isRu = lang === 'ru';
   const hasToken = Boolean(getWorkspaceAccessToken());
-  const isDemo = isWorkspaceDemoMode();
-  const isConnected = hasToken || isDemo;
-
   const [isAuthenticating, setIsAuthenticating] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
 
@@ -46,14 +37,6 @@ export const GoogleWorkspaceCard: React.FC<GoogleWorkspaceCardProps> = ({
     }
   };
 
-  const handleQuickDemo = () => {
-    playSound('click');
-    setWorkspaceDemoMode(true);
-    setAuthError(null);
-    playSound('fanfare');
-    onOpenWorkspaceModal('calendar');
-  };
-
   return (
     <div className="w-full bg-duo-card rounded-3xl border-2 border-indigo-500/50 p-5 md:p-6 shadow-xl space-y-4 md:col-span-2 relative overflow-hidden">
       {/* Background Accent glow */}
@@ -71,17 +54,11 @@ export const GoogleWorkspaceCard: React.FC<GoogleWorkspaceCardProps> = ({
                 {isRu ? 'Интеграция Google Workspace' : 'Google Workspace Suite'}
               </h3>
               <span className={`text-[10px] font-black px-2.5 py-0.5 rounded-full uppercase tracking-wider ${
-                isConnected
-                  ? isDemo
-                    ? 'bg-purple-500/20 text-purple-300 border border-purple-500/40'
-                    : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                hasToken
+                  ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
                   : 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
               }`}>
-                {isConnected
-                  ? isDemo
-                    ? (isRu ? '🧪 Демо-режим' : '🧪 Demo Mode')
-                    : (isRu ? '✅ Подключено' : '✅ Active')
-                  : (isRu ? '⚠️ Требуется вход' : '⚠️ Connect Needed')}
+                {hasToken ? (isRu ? '✅ Подключено' : '✅ Active') : (isRu ? '⚠️ Требуется вход' : '⚠️ Connect Needed')}
               </span>
             </div>
             <p className="text-xs text-gray-400 font-bold mt-0.5">
@@ -171,35 +148,26 @@ export const GoogleWorkspaceCard: React.FC<GoogleWorkspaceCardProps> = ({
       </div>
 
       {/* Quick Connect / Status Prompt */}
-      {!isConnected && (
+      {!hasToken && (
         <div className="bg-gradient-to-r from-blue-950/60 to-indigo-950/60 p-3.5 rounded-2xl border border-blue-500/30 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
           <p className="text-blue-200/90 font-medium text-center sm:text-left">
             💡 {isRu
-              ? 'Войдите через Google или включите Демо-режим, чтобы синхронизировать Календарь, почту Gmail, Контакты и встречи Google Meet.'
-              : 'Connect Google Workspace or enable Demo Mode to sync Calendar, Gmail, Contacts, and Google Meet.'}
+              ? 'Войдите через Google, чтобы синхронизировать расписание уроков в Calendar, слать отчёты в Gmail, находить друзей в Contacts и созваниваться в Meet.'
+              : 'Connect Google Workspace to sync lessons in Calendar, email reports via Gmail, invite Contacts, and start Meet calls.'}
           </p>
-          <div className="flex items-center gap-2 shrink-0 flex-wrap justify-center sm:justify-end">
-            <button
-              onClick={handleQuickDemo}
-              className="px-3.5 py-2 bg-gradient-to-r from-purple-600 to-indigo-600 hover:brightness-110 text-white font-black text-xs uppercase tracking-wider rounded-xl shadow transition-all flex items-center space-x-1.5 cursor-pointer"
-            >
-              <span>🧪</span>
-              <span>{isRu ? 'Демо-режим' : 'Demo Mode'}</span>
-            </button>
-            <button
-              onClick={handleQuickConnect}
-              disabled={isAuthenticating}
-              className="px-4 py-2 bg-white hover:bg-slate-100 text-slate-800 font-black text-xs uppercase tracking-wider rounded-xl shadow transition-all flex items-center space-x-2 cursor-pointer disabled:opacity-50"
-            >
-              <svg className="w-4 h-4 shrink-0" viewBox="0 0 48 48">
-                <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
-                <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
-                <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
-                <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
-              </svg>
-              <span>{isAuthenticating ? (isRu ? 'Вход...' : 'Connecting...') : (isRu ? 'Google Вход' : 'Connect Google')}</span>
-            </button>
-          </div>
+          <button
+            onClick={handleQuickConnect}
+            disabled={isAuthenticating}
+            className="px-4 py-2 bg-white hover:bg-slate-100 text-slate-800 font-black text-xs uppercase tracking-wider rounded-xl shadow transition-all flex items-center space-x-2 shrink-0 cursor-pointer disabled:opacity-50"
+          >
+            <svg className="w-4 h-4" viewBox="0 0 48 48">
+              <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
+              <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
+              <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
+              <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
+            </svg>
+            <span>{isAuthenticating ? (isRu ? 'Подключение...' : 'Connecting...') : (isRu ? 'Подключить Google' : 'Connect Google')}</span>
+          </button>
         </div>
       )}
     </div>
