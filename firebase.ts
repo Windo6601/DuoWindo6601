@@ -16,7 +16,7 @@ if (typeof window !== 'undefined' && window.localStorage) {
         const inactiveDays = parseFloat(((Date.now() - lastActive) / (1000 * 60 * 60 * 24)).toFixed(1));
         console.warn(`[Firestore Pre-Init] User inactive for ${inactiveDays} days (> 30 days). Purging old local Firestore IndexedDB cache...`);
         const projectId = firebaseConfig.projectId;
-        const databaseId = firebaseConfig.firestoreDatabaseId || '(default)';
+        const databaseId = (firebaseConfig as any).firestoreDatabaseId || '(default)';
         if (window.indexedDB) {
           const candidateDbNames = [
             `firestore/[DEFAULT]/${projectId}/main`,
@@ -56,17 +56,18 @@ if (typeof window !== 'undefined' && window.localStorage) {
 
 // Initialize Firestore with long polling and multi-tab persistent local cache safely
 let db: any;
+const configuredDatabaseId = (firebaseConfig as any).firestoreDatabaseId;
 try {
   db = initializeFirestore(app, {
     experimentalForceLongPolling: true,
     localCache: persistentLocalCache({
       tabManager: persistentMultipleTabManager(),
     }),
-  }, firebaseConfig.firestoreDatabaseId);
+  }, configuredDatabaseId);
 } catch (error) {
   console.warn('Failed to initialize Firestore with persistentLocalCache, falling back to default memory or single-tab cache:', error);
   try {
-    db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+    db = getFirestore(app, configuredDatabaseId);
   } catch (err2) {
     db = getFirestore(app);
   }

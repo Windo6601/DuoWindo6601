@@ -170,7 +170,7 @@ async function purgeIndexedDbFirestoreDatabases(): Promise<string[]> {
   if (typeof window === 'undefined' || !window.indexedDB) return freedDatabases;
 
   const projectId = firebaseConfig.projectId;
-  const databaseId = firebaseConfig.firestoreDatabaseId || '(default)';
+  const databaseId = (firebaseConfig as any).firestoreDatabaseId || '(default)';
 
   // Known standard Firestore indexedDB database names
   const candidateNames = new Set<string>([

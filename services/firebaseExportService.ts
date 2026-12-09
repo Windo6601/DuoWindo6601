@@ -98,7 +98,7 @@ export function getQuickFirebaseSummary(
     ticketsCount: 0,
     chessElo: user.chessStats?.elo || 1200,
     projectId: firebaseConfig.projectId,
-    databaseId: firebaseConfig.firestoreDatabaseId || '(default)',
+    databaseId: (firebaseConfig as any).firestoreDatabaseId || '(default)',
   };
 }
 
@@ -192,7 +192,7 @@ export async function generateFirebaseExportPayload(
 
   // 3. Build Firestore Export Data
   const firestoreExport: FirebaseFirestoreExportData = {
-    databaseId: firebaseConfig.firestoreDatabaseId || '(default)',
+    databaseId: (firebaseConfig as any).firestoreDatabaseId || '(default)',
     projectId: firebaseConfig.projectId,
     userDocumentPath: userDocPath,
     userDocumentData: userDocData || { ...user },
@@ -220,7 +220,7 @@ export async function generateFirebaseExportPayload(
     ticketsCount: supportTickets.length,
     chessElo: user.chessStats?.elo || 1200,
     projectId: firebaseConfig.projectId,
-    databaseId: firebaseConfig.firestoreDatabaseId || '(default)',
+    databaseId: (firebaseConfig as any).firestoreDatabaseId || '(default)',
   };
 
   return {

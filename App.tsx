@@ -60,6 +60,8 @@ import { IncognitoDataExportModal } from './components/IncognitoDataExportModal'
 import { FirebaseExportModal } from './components/FirebaseExportModal';
 import { DataDeletionModal, isUserAdminAccount } from './components/DataDeletionModal';
 import { ResetProgressModal } from './components/ResetProgressModal';
+import { GoogleWorkspaceModal } from './components/GoogleWorkspaceModal';
+import { GoogleWorkspaceCard } from './components/GoogleWorkspaceCard';
 import {
   enqueueOfflineProgress,
   flushOfflineProgressQueue,
@@ -4553,6 +4555,15 @@ function App() {
   const [showChessAutoTranslatorModal, setShowChessAutoTranslatorModal] = useState<boolean>(false);
   const [explanation, setExplanation] = useState<string>('');
   const [explanationLoading, setExplanationLoading] = useState<boolean>(false);
+
+  // --- GOOGLE WORKSPACE (CALENDAR, GMAIL, CONTACTS, MEET) STATES ---
+  const [showWorkspaceModal, setShowWorkspaceModal] = useState<boolean>(false);
+  const [workspaceInitialTab, setWorkspaceInitialTab] = useState<'calendar' | 'gmail' | 'contacts' | 'meet'>('calendar');
+
+  const handleOpenWorkspace = (tab: 'calendar' | 'gmail' | 'contacts' | 'meet' = 'calendar') => {
+    setWorkspaceInitialTab(tab);
+    setShowWorkspaceModal(true);
+  };
 
   // --- SECTIONS & DAILY REPETITION STATES ---
   // Music: Раздел 1-4 (Основы нот, Ритмика, Аккорды, Мастер композиции)
@@ -15802,6 +15813,17 @@ const getTodayChallenge = () => {
                          <span>👤</span>
                          <span>{t('registerAuth')}</span>
                       </button>
+                      <button
+                        onClick={() => {
+                          playSound('click');
+                          handleOpenWorkspace('calendar');
+                        }}
+                        className="px-5 py-2.5 bg-gradient-to-r from-blue-600 via-indigo-600 to-amber-600 hover:brightness-110 text-white rounded-2xl font-black text-xs uppercase tracking-wider border-b-4 border-indigo-900 active:border-b-0 active:translate-y-1 transition-all flex items-center space-x-2 shadow-lg cursor-pointer"
+                        title={user.language === 'ru' ? 'Google Workspace: Календарь, Gmail, Контакты, Meet' : 'Google Workspace: Calendar, Gmail, Contacts, Meet'}
+                      >
+                        <span>🌐</span>
+                        <span>Google Workspace</span>
+                      </button>
                    </div>
 
    {/* USER CONTACTS & PRIVACY BADGES */}
@@ -16232,6 +16254,14 @@ const getTodayChallenge = () => {
                          </button>
                       </div>
                    </div>
+
+                   {/* GOOGLE WORKSPACE SUITE CARD IN PROFILE (CALENDAR, GMAIL, CONTACTS, MEET) */}
+                   <GoogleWorkspaceCard
+                     user={user}
+                     currentCourse={currentCourse}
+                     onOpenWorkspaceModal={handleOpenWorkspace}
+                     lang={user.language}
+                   />
 
                    {/* SECURITY & DATA MANAGEMENT CARD IN PROFILE */}
                    <div className="w-full bg-duo-card rounded-3xl border-2 border-gray-800 p-5 md:p-6 shadow-xl space-y-4 md:col-span-2">
@@ -17058,6 +17088,17 @@ const getTodayChallenge = () => {
           onSetSimMode={setSimSystemMode}
           onClose={() => setShowSystemInfoModal(false)}
           lang={user.language}
+        />
+      )}
+
+      {/* GOOGLE WORKSPACE MODAL (CALENDAR, GMAIL, CONTACTS, MEET) */}
+      {showWorkspaceModal && (
+        <GoogleWorkspaceModal
+          user={user}
+          currentCourse={currentCourse}
+          onClose={() => setShowWorkspaceModal(false)}
+          lang={user.language}
+          initialTab={workspaceInitialTab}
         />
       )}
 
