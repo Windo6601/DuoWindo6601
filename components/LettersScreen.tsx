@@ -418,23 +418,12 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
   // Play letter pronunciation
   const handlePlayLetterAudio = (char: string, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
-    if (typeof navigator !== 'undefined' && !navigator.onLine) {
-      playSound('wrong');
-      notifyNetworkOffline();
-      return;
-    }
     playSound('click');
     speakText(char, currentCourse.id, false, user.preferredVoice, user.voiceProvider);
   };
 
   // Build Interactive Letters Lesson Exercises
   const startLetterLesson = (specificChar?: string) => {
-    if (typeof navigator !== 'undefined' && !navigator.onLine) {
-      playSound('wrong');
-      triggerHapticFeedback('warning');
-      notifyNetworkOffline();
-      return;
-    }
     if (isBetaRestricted) {
       playSound('wrong');
       triggerHapticFeedback('warning');
@@ -473,7 +462,7 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
       wordExercises.push({
         id: 'ex_word_select_1',
         type: 'select_sound',
-        title: currentLang !== 'en'
+        title: currentLang === 'ru'
           ? `Выберите слово для «${w1.translation || w1.sound || w1.char}»`
           : `Select the word for "${w1.translation || w1.sound || w1.char}"`,
         targetChar: w1.word,
@@ -492,7 +481,7 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
       wordExercises.push({
         id: 'ex_word_listen_2',
         type: 'listen_choice',
-        title: currentLang !== 'en' ? 'Что вы услышали? (Слово)' : 'What word did you hear?',
+        title: currentLang === 'ru' ? 'Что вы услышали? (Слово)' : 'What word did you hear?',
         targetChar: w2.word,
         targetSound: w2.translation || w2.sound,
         options: w2Options
@@ -504,7 +493,7 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
         wordExercises.push({
           id: 'ex_word_pairs_3',
           type: 'match_pairs',
-          title: currentLang !== 'en' ? 'Сопоставьте слова и значения' : 'Match words and meanings',
+          title: currentLang === 'ru' ? 'Сопоставьте слова и значения' : 'Match words and meanings',
           pairs: pairWords.map(p => ({
             id: p.word!,
             target: p.word!,
@@ -525,7 +514,7 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
         id: 'ex_word_hard_4',
         type: 'hard_word',
         isHard: true,
-        title: currentLang !== 'en'
+        title: currentLang === 'ru'
           ? `Найдите слово с буквы «${w3.char}»: ${w3.translation || w3.sound || ''}`
           : `Find the word starting with "${w3.char}": ${w3.translation || w3.sound || ''}`,
         targetChar: w3.word,
@@ -605,7 +594,7 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
     exercises.push({
       id: 'ex_trace_1',
       type: 'trace',
-      title: locTrace[currentLang] || locTrace['ru'],
+      title: locTrace[currentLang] || locTrace['en'],
       subtitle: targetCharItem.sound || targetCharItem.translit || targetCharItem.name,
       targetChar: targetCharItem.char,
       targetSound: targetCharItem.sound || targetCharItem.translit || targetCharItem.name,
@@ -625,7 +614,7 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
     exercises.push({
       id: 'ex_sound_2',
       type: 'select_sound',
-      title: `${locSelectSound[currentLang] || locSelectSound['ru']} "${soundItem.translit || soundItem.sound || soundItem.name || soundItem.char}"`,
+      title: `${locSelectSound[currentLang] || locSelectSound['en']} "${soundItem.translit || soundItem.sound || soundItem.name || soundItem.char}"`,
       targetChar: soundItem.char,
       targetSound: soundItem.sound || soundItem.translit || soundItem.name,
       options: soundOptions
@@ -642,7 +631,7 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
     exercises.push({
       id: 'ex_listen_3',
       type: 'listen_choice',
-      title: locWhatHear[currentLang] || locWhatHear['ru'],
+      title: locWhatHear[currentLang] || locWhatHear['en'],
       targetChar: listenItem.char,
       targetSound: listenItem.sound || listenItem.translit || listenItem.name,
       options: listenOptions
@@ -654,7 +643,7 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
       exercises.push({
         id: 'ex_pairs_4',
         type: 'match_pairs',
-        title: locMatchPairs[currentLang] || locMatchPairs['ru'],
+        title: locMatchPairs[currentLang] || locMatchPairs['en'],
         pairs: pairItems.map(p => ({
           id: p.char,
           target: p.char,
@@ -694,7 +683,7 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
         id: 'ex_hard_5',
         type: 'hard_word',
         isHard: difficultyLevel === 'hard',
-        title: `${locHardWords[currentLang] || locHardWords['ru']} "${testTranslit}"`,
+        title: `${locHardWords[currentLang] || locHardWords['en']} "${testTranslit}"`,
         targetChar: testWord,
         targetSound: testTranslit,
         options: hardOptions
@@ -717,7 +706,7 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
         id: 'ex_hard_6',
         type: 'hard_word',
         isHard: true,
-        title: `${locHardWords[currentLang] || locHardWords['ru']} "${testTranslit2}"`,
+        title: `${locHardWords[currentLang] || locHardWords['en']} "${testTranslit2}"`,
         targetChar: testWord2,
         targetSound: testTranslit2,
         options: hardOptions2
@@ -738,8 +727,8 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
         id: `ex_pad_${padIdx}`,
         type: padIdx % 2 === 0 ? 'select_sound' : 'listen_choice',
         title: padIdx % 2 === 0
-          ? `${locSelectSound[currentLang] || locSelectSound['ru']} "${padItem.translit || padItem.sound || padItem.name || padItem.char}"`
-          : (locWhatHear[currentLang] || locWhatHear['ru']),
+          ? `${locSelectSound[currentLang] || locSelectSound['en']} "${padItem.translit || padItem.sound || padItem.name || padItem.char}"`
+          : (locWhatHear[currentLang] || locWhatHear['en']),
         targetChar: padItem.char,
         targetSound: padItem.sound || padItem.translit || padItem.name,
         options: padOptions
@@ -902,11 +891,6 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
   // Check Answer Handler
   const handleCheckAnswer = () => {
     if (!currentExercise) return;
-    if (typeof navigator !== 'undefined' && !navigator.onLine) {
-      playSound('wrong');
-      notifyNetworkOffline();
-      return;
-    }
 
     if (currentExercise.type === 'trace') {
       playSound('correct');
@@ -1057,17 +1041,17 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
             <span className="text-[11px] font-black uppercase tracking-widest px-3 py-1 rounded-full bg-amber-500/20 text-amber-400 border border-amber-500/30">
               {isBetaNonLangSelected
                 ? '🚫 Раздел «Письмо» не доступен • 🧪 Бета Не Язык'
-                : (user.language !== 'en' ? 'Раздел недоступен' : 'Section unavailable')}
+                : (user.language === 'ru' ? 'Раздел недоступен' : 'Section unavailable')}
             </span>
             <h2 className="text-2xl font-black mt-3">
               {isBetaNonLangSelected
                 ? 'Раздел «Письмо» не доступен для Курс-Бета Не Язык'
-                : (user.language !== 'en' ? 'Раздел «Письма» доступен только для языковых курсов' : 'Letters section is only available for language courses')}
+                : (user.language === 'ru' ? 'Раздел «Письма» доступен только для языковых курсов' : 'Letters section is only available for language courses')}
             </h2>
             <p className="text-xs sm:text-sm text-gray-400 font-medium mt-2 leading-relaxed">
               {isBetaNonLangSelected
                 ? `Курс «${currentCourse.localName || currentCourse.name}» относится к разделу «Бета Не Язык» (в предмете нет алфавита и букв — раздел «Письмо» не доступен). Сам Курс-Бета Не Язык будет доступен 5 декабря 2026 год.`
-                : (user.language !== 'en'
+                : (user.language === 'ru'
                   ? `Курс «${currentCourse.localName || currentCourse.name}» относится к разделу «Предметы & Игры» (не языковой курс). В данном предмете нет алфавита или букв.`
                   : `The course "${currentCourse.name}" is a special subject/game (non-language). Letters and alphabets are only available for language courses.`)}
             </p>
@@ -1081,7 +1065,7 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
               }}
               className="w-full py-3.5 px-4 bg-duo-green hover:bg-duo-greenDark text-white font-black text-xs uppercase tracking-wider rounded-2xl border-b-4 border-emerald-800 active:border-b-0 active:translate-y-1 transition-all shadow-lg cursor-pointer"
             >
-              🌍 {user.language !== 'en' ? 'Выбрать языковой курс' : 'Choose a language course'}
+              🌍 {user.language === 'ru' ? 'Выбрать языковой курс' : 'Choose a language course'}
             </button>
             {onBackToPath && (
               <button
@@ -1091,7 +1075,7 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
                 }}
                 className="w-full py-3 px-4 bg-gray-800 hover:bg-gray-700 text-gray-300 font-bold text-xs uppercase tracking-wider rounded-2xl border border-gray-700 transition-all cursor-pointer"
               >
-                ← {user.language !== 'en' ? 'Вернуться к урокам курса' : 'Back to course lessons'}
+                ← {user.language === 'ru' ? 'Вернуться к урокам курса' : 'Back to course lessons'}
               </button>
             )}
           </div>
@@ -1105,7 +1089,7 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
                 <div className="flex items-center space-x-2">
                   <AlphabetIcon className="w-6 h-6 text-duo-blue" />
                   <h3 className="text-xl font-black text-white">
-                    {user.language !== 'en' ? 'Выберите язык курса' : 'Choose Course Language'}
+                    {user.language === 'ru' ? 'Выберите язык курса' : 'Choose Course Language'}
                   </h3>
                 </div>
                 <button
@@ -1127,7 +1111,7 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
                     courseCategoryTab === 'cis' ? 'bg-emerald-600 text-white shadow-md' : 'text-gray-400 hover:text-white'
                   }`}
                 >
-                  🏛️ {user.language !== 'en' ? 'СНГ' : 'CIS'}
+                  🏛️ {user.language === 'ru' ? 'СНГ' : 'CIS'}
                 </button>
                 <button
                   onClick={() => {
@@ -1138,7 +1122,7 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
                     courseCategoryTab === 'russia' ? 'bg-rose-600 text-white shadow-md' : 'text-gray-400 hover:text-white'
                   }`}
                 >
-                  🇷🇺 {user.language !== 'en' ? 'РФ' : 'Russia'}
+                  🇷🇺 {user.language === 'ru' ? 'РФ' : 'Russia'}
                 </button>
                 <button
                   onClick={() => {
@@ -1149,7 +1133,7 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
                     courseCategoryTab === 'world' ? 'bg-indigo-600 text-white shadow-md' : 'text-gray-400 hover:text-white'
                   }`}
                 >
-                  🌍 {user.language !== 'en' ? 'Мир' : 'World'}
+                  🌍 {user.language === 'ru' ? 'Мир' : 'World'}
                 </button>
                 <button
                   onClick={() => {
@@ -1160,7 +1144,7 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
                     courseCategoryTab === 'easiest' ? 'bg-amber-500 text-black shadow-md font-bold' : 'text-gray-400 hover:text-white'
                   }`}
                 >
-                  🏆 {user.language !== 'en' ? 'Лёгкие' : 'Easy'}
+                  🏆 {user.language === 'ru' ? 'Лёгкие' : 'Easy'}
                 </button>
                 <button
                   onClick={() => {
@@ -1171,7 +1155,7 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
                     courseCategoryTab === 'hardest' ? 'bg-gradient-to-r from-red-600 to-amber-600 text-white shadow-md' : 'text-gray-400 hover:text-white'
                   }`}
                 >
-                  🔥 {user.language !== 'en' ? 'Сложные' : 'Hard'}
+                  🔥 {user.language === 'ru' ? 'Сложные' : 'Hard'}
                 </button>
                 <button
                   onClick={() => {
@@ -1182,7 +1166,7 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
                     courseCategoryTab === 'beta' ? 'bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-md ring-1 ring-purple-400/50' : 'text-gray-400 hover:text-white'
                   }`}
                 >
-                  🧪 {user.language !== 'en' ? 'Бета' : 'Beta'}
+                  🧪 {user.language === 'ru' ? 'Бета' : 'Beta'}
                 </button>
               </div>
 
@@ -1225,7 +1209,7 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
                         </div>
                       </div>
                       <span className="text-xs bg-duo-green/20 text-duo-green font-black px-2.5 py-1 rounded-lg">
-                        {user.language !== 'en' ? 'Выбрать' : 'Select'}
+                        {user.language === 'ru' ? 'Выбрать' : 'Select'}
                       </span>
                     </button>
                   );
@@ -1278,10 +1262,10 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
     <div className={`min-h-screen w-full ${isLightMode ? 'bg-[#F7F9FA] text-slate-900' : 'bg-[#131F24] text-white'} selection:bg-duo-blue/30 pb-28 md:pb-12 transition-colors`}>
       {!isOnline && (
         <div className="max-w-4xl mx-auto px-4 pt-4">
-          <div className="bg-red-500/20 border border-red-500/50 text-red-200 px-4 py-3 rounded-2xl text-xs font-bold flex items-center justify-between shadow-lg">
+          <div className="bg-amber-500/15 border border-amber-500/40 text-amber-200 px-4 py-3 rounded-2xl text-xs font-bold flex items-center justify-between shadow-lg">
             <span className="flex items-center gap-2">
-              <span className="text-base">📡</span>
-              <span>{user.language === 'ru' ? 'Нет подключения к интернету. Для работы DuoWindo6601 нужен интернет.' : 'No internet connection. DuoWindo6601 requires internet.'}</span>
+              <span className="text-base">⚡</span>
+              <span>{user.language === 'ru' ? 'Офлайн-режим: обучение письму и аудио работают локально, прогресс синхронизируется при появлении сети.' : 'Offline mode: writing & audio practice work locally and sync when reconnected.'}</span>
             </span>
           </div>
         </div>
@@ -1309,17 +1293,17 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
                     : 'bg-emerald-500 text-slate-950'
                 }`}>
                   {difficultyLevel === 'hard'
-                    ? (user.language !== 'en' ? '🔥 Сложный уровень' : '🔥 Hard Level')
+                    ? (user.language === 'ru' ? '🔥 Сложный уровень' : '🔥 Hard Level')
                     : difficultyLevel === 'medium'
-                    ? (user.language !== 'en' ? '⚡ Средний уровень' : '⚡ Medium Level')
-                    : (user.language !== 'en' ? '🌱 Лёгкий уровень' : '🌱 Easy Level')}
+                    ? (user.language === 'ru' ? '⚡ Средний уровень' : '⚡ Medium Level')
+                    : (user.language === 'ru' ? '🌱 Лёгкий уровень' : '🌱 Easy Level')}
                 </span>
               </div>
               <h2 className={`text-2xl sm:text-3xl font-black ${isLightMode ? 'text-slate-900' : 'text-white'}`}>
-                {user.language !== 'en' ? 'Урок завершён!' : 'Lesson Complete!'}
+                {user.language === 'ru' ? 'Урок завершён!' : 'Lesson Complete!'}
               </h2>
               <p className={`text-xs sm:text-sm font-bold ${isLightMode ? 'text-slate-600' : 'text-gray-300'}`}>
-                {user.language !== 'en'
+                {user.language === 'ru'
                   ? 'Выберите следующий шаг после окончания урока:'
                   : 'Choose your next practice step after finishing the lesson:'}
               </p>
@@ -1339,10 +1323,10 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
                   <span className="text-2xl shrink-0">📖</span>
                   <div className="min-w-0">
                     <div className={`font-black text-sm ${isLightMode ? 'text-emerald-900' : 'text-emerald-300'}`}>
-                      {user.language !== 'en' ? 'Слово (не буква на слово)' : 'Words (Full Words, Beyond Letters)'}
+                      {user.language === 'ru' ? 'Слово (не буква на слово)' : 'Words (Full Words, Beyond Letters)'}
                     </div>
                     <div className={`text-xs font-medium ${isLightMode ? 'text-slate-600' : 'text-gray-300'}`}>
-                      {user.language !== 'en' ? 'Изучайте целые слова курса и собирайте их по буквам' : 'Master full authentic words and letter assembly'}
+                      {user.language === 'ru' ? 'Изучайте целые слова курса и собирайте их по буквам' : 'Master full authentic words and letter assembly'}
                     </div>
                   </div>
                 </div>
@@ -1362,10 +1346,10 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
                   <span className="text-2xl shrink-0">🌀</span>
                   <div className="min-w-0">
                     <div className={`font-black text-sm ${isLightMode ? 'text-purple-900' : 'text-purple-300'}`}>
-                      {user.language !== 'en' ? 'Звуковая Иллюзия: ЧТО РЕАЛЬНО, А ЧТО НЕТ?' : 'Sound Illusion: WHAT IS REAL & WHAT IS NOT?'}
+                      {user.language === 'ru' ? 'Звуковая Иллюзия: ЧТО РЕАЛЬНО, А ЧТО НЕТ?' : 'Sound Illusion: WHAT IS REAL & WHAT IS NOT?'}
                     </div>
                     <div className={`text-xs font-medium ${isLightMode ? 'text-slate-600' : 'text-gray-300'}`}>
-                      {user.language !== 'en' ? 'Психоакустика: что слышит мозг против звуковой волны' : 'Psychoacoustics lab and acoustic reality quiz'}
+                      {user.language === 'ru' ? 'Психоакустика: что слышит мозг против звуковой волны' : 'Psychoacoustics lab and acoustic reality quiz'}
                     </div>
                   </div>
                 </div>
@@ -1385,10 +1369,10 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
                   <span className="text-2xl shrink-0">🎧</span>
                   <div className="min-w-0">
                     <div className={`font-black text-sm ${isLightMode ? 'text-sky-900' : 'text-sky-300'}`}>
-                      {user.language !== 'en' ? 'Аудио: ЧТО ВЫ УСЛЫШАЛИ?' : 'Audio: WHAT DID YOU HEAR?'}
+                      {user.language === 'ru' ? 'Аудио: ЧТО ВЫ УСЛЫШАЛИ?' : 'Audio: WHAT DID YOU HEAR?'}
                     </div>
                     <div className={`text-xs font-medium ${isLightMode ? 'text-slate-600' : 'text-gray-300'}`}>
-                      {user.language !== 'en' ? 'Тренировка восприятия речи на слух с замедлением 0.75x' : 'Listening discrimination practice with 0.75x playback'}
+                      {user.language === 'ru' ? 'Тренировка восприятия речи на слух с замедлением 0.75x' : 'Listening discrimination practice with 0.75x playback'}
                     </div>
                   </div>
                 </div>
@@ -1402,7 +1386,7 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
                 onClick={() => startLetterLesson()}
                 className="py-3.5 px-4 bg-gray-800 hover:bg-gray-700 text-white font-black text-xs uppercase tracking-wider rounded-2xl border-b-4 border-gray-950 active:border-b-0 active:translate-y-1 transition-all cursor-pointer"
               >
-                {user.language !== 'en' ? 'Повторить урок' : 'Practice Again'}
+                {user.language === 'ru' ? 'Повторить урок' : 'Practice Again'}
               </button>
               <button
                 type="button"
@@ -1413,7 +1397,7 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
                 }}
                 className="py-3.5 px-4 bg-[#58CC02] hover:brightness-110 text-white font-black text-xs uppercase tracking-wider rounded-2xl border-b-4 border-[#46A302] active:border-b-0 active:translate-y-1 transition-all shadow-lg cursor-pointer"
               >
-                {user.language !== 'en' ? 'ПРОДОЛЖИТЬ' : 'CONTINUE'}
+                {user.language === 'ru' ? 'ПРОДОЛЖИТЬ' : 'CONTINUE'}
               </button>
             </div>
           </div>
@@ -1430,7 +1414,7 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
                   setActiveLesson(false);
                 }}
                 className="p-2 text-gray-400 hover:text-white rounded-full hover:bg-white/10 transition-colors cursor-pointer"
-                title={user.language !== 'en' ? 'Выйти' : 'Quit'}
+                title={user.language === 'ru' ? 'Выйти' : 'Quit'}
               >
                 <CloseIcon className="w-6 h-6" />
               </button>
@@ -1438,10 +1422,10 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
                 type="button"
                 onClick={handleSkipExercise}
                 className="px-2.5 py-1 bg-gray-800/90 hover:bg-gray-700 text-gray-300 hover:text-white border border-gray-700 rounded-xl font-black text-xs uppercase tracking-wider flex items-center space-x-1 cursor-pointer transition-all active:scale-95 shadow-sm"
-                title={user.language !== 'en' ? 'Пропустить упражнение' : 'Skip exercise'}
+                title={user.language === 'ru' ? 'Пропустить упражнение' : 'Skip exercise'}
               >
                 <span>⏭️</span>
-                <span className="hidden sm:inline">{user.language !== 'en' ? 'Пропустить' : 'Skip'}</span>
+                <span className="hidden sm:inline">{user.language === 'ru' ? 'Пропустить' : 'Skip'}</span>
               </button>
             </div>
 
@@ -1517,9 +1501,9 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
                     ).catch(() => {});
                   }}
                   className="px-2.5 py-1 rounded-xl text-[10px] font-black bg-gray-800 hover:bg-gray-700 text-emerald-300 border border-emerald-500/40 transition-colors cursor-pointer"
-                  title={user.language !== 'en' ? 'Скачать аудио-файл клингонский' : 'Download Klingon audio file'}
+                  title={user.language === 'ru' ? 'Скачать аудио-файл клингонский' : 'Download Klingon audio file'}
                 >
-                  💾 {user.language !== 'en' ? 'Аудио-файл' : 'Audio File'}
+                  💾 {user.language === 'ru' ? 'Аудио-файл' : 'Audio File'}
                 </button>
               </div>
             </div>
@@ -1532,7 +1516,7 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
             {currentExercise.isHard && (
               <div className="flex items-center space-x-2 text-duo-red font-black text-xs uppercase tracking-widest mb-3 animate-bounce">
                 <DumbbellIcon className="w-5 h-5" />
-                <span>{user.language !== 'en' ? 'Сложное упражнение' : 'Hard Exercise'}</span>
+                <span>{user.language === 'ru' ? 'Сложное упражнение' : 'Hard Exercise'}</span>
               </div>
             )}
 
@@ -1649,7 +1633,7 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
                 </div>
 
                 <p className="text-xs text-gray-400 font-bold mt-2">
-                  {user.language !== 'en' ? 'Проведите пальцем или мышкой по контуру буквы' : 'Trace along the character outline'}
+                  {user.language === 'ru' ? 'Проведите пальцем или мышкой по контуру буквы' : 'Trace along the character outline'}
                 </p>
               </div>
             )}
@@ -1730,7 +1714,7 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
                   }}
                   className="text-xs font-black text-gray-500 hover:text-gray-300 uppercase tracking-widest mt-2 cursor-pointer"
                 >
-                  {user.language !== 'en' ? 'СЕЙЧАС НЕ МОГУ СЛУШАТЬ' : "CAN'T LISTEN NOW"}
+                  {user.language === 'ru' ? 'СЕЙЧАС НЕ МОГУ СЛУШАТЬ' : "CAN'T LISTEN NOW"}
                 </button>
               </div>
             )}
@@ -1832,10 +1816,10 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
                   type="button"
                   onClick={handleSkipExercise}
                   className="px-5 py-4 rounded-2xl font-black text-xs md:text-sm uppercase tracking-wider border-2 border-gray-700 bg-gray-800/90 hover:bg-gray-700 hover:border-gray-500 text-gray-300 hover:text-white transition-all active:translate-y-1 shadow-md cursor-pointer flex items-center justify-center gap-1.5 shrink-0"
-                  title={user.language !== 'en' ? 'Пропустить упражнение' : 'Skip exercise'}
+                  title={user.language === 'ru' ? 'Пропустить упражнение' : 'Skip exercise'}
                 >
                   <span>⏭️</span>
-                  <span>{user.language !== 'en' ? 'ПРОПУСТИТЬ' : 'SKIP'}</span>
+                  <span>{user.language === 'ru' ? 'ПРОПУСТИТЬ' : 'SKIP'}</span>
                 </button>
                 <button
                   disabled={
@@ -1852,7 +1836,7 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
                       : 'bg-gray-800 text-gray-500 border-gray-900 cursor-not-allowed'
                   }`}
                 >
-                  {user.language !== 'en' ? 'ПРОВЕРИТЬ' : 'CHECK'}
+                  {user.language === 'ru' ? 'ПРОВЕРИТЬ' : 'CHECK'}
                 </button>
               </div>
             ) : (
@@ -1868,12 +1852,12 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
                   <div>
                     <h4 className={`font-black text-lg ${feedbackStatus === 'correct' ? 'text-[#58CC02]' : 'text-red-400'}`}>
                       {feedbackStatus === 'correct' 
-                        ? (user.language !== 'en' ? 'Отлично!' : 'Nicely done!') 
-                        : (user.language !== 'en' ? 'Неправильно' : 'Incorrect')}
+                        ? (user.language === 'ru' ? 'Отлично!' : 'Nicely done!') 
+                        : (user.language === 'ru' ? 'Неправильно' : 'Incorrect')}
                     </h4>
                     {feedbackStatus === 'wrong' && currentExercise.targetChar && (
                       <p className="text-xs text-gray-300 font-bold">
-                        {user.language !== 'en' ? 'Правильный ответ: ' : 'Correct answer: '}
+                        {user.language === 'ru' ? 'Правильный ответ: ' : 'Correct answer: '}
                         <span className="text-white font-black">{currentExercise.targetChar}</span>
                       </p>
                     )}
@@ -1886,7 +1870,7 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
                     feedbackStatus === 'correct' ? 'bg-[#58CC02] border-[#46A302]' : 'bg-red-500 border-red-700'
                   }`}
                 >
-                  {user.language !== 'en' ? 'ПРОДОЛЖИТЬ' : 'CONTINUE'}
+                  {user.language === 'ru' ? 'ПРОДОЛЖИТЬ' : 'CONTINUE'}
                 </button>
               </div>
             )}
@@ -1917,13 +1901,13 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
             </button>
 
             <h1 className="text-3xl sm:text-4xl md:text-5xl font-black tracking-tight text-white mb-2">
-              {user.language !== 'en' 
+              {user.language === 'ru' 
                 ? `Учим ${getCourseDisplayName(currentCourse)}!` 
                 : `Let’s learn ${getCourseDisplayName(currentCourse)}!`}
             </h1>
             
             <p className="text-sm sm:text-base font-bold text-gray-400 max-w-lg">
-              {user.language !== 'en'
+              {user.language === 'ru'
                 ? `Познакомьтесь с письменностью языка ${getCourseDisplayName(currentCourse)}`
                 : `Get to know the ${getCourseDisplayName(currentCourse)} writing system`}
             </p>
@@ -1941,9 +1925,13 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
                   }`}>
                     <span>{isSlavonicLocked ? '🔒' : '🎉'}</span>
                     <span>
-                      {isSlavonicLocked
-                        ? '5 декабря 2026 год • Раздел «Письмо» и уроки скоро откроются'
-                        : '5 декабря 2026 г. • Церковнославянский (Бета) открыт!'}
+                      {user.language === 'ru'
+                        ? (isSlavonicLocked
+                          ? '5 декабря 2026 год • Раздел «Письмо» и уроки скоро откроются'
+                          : '5 декабря 2026 г. • Церковнославянский (Бета) открыт!')
+                        : (isSlavonicLocked
+                          ? 'Dec 5, 2026 • Writing section and lessons unlock soon'
+                          : 'Dec 5, 2026 • Church Slavonic (Beta) Unlocked!')}
                     </span>
                   </div>
                   <span className={`px-3 py-1 rounded-full text-[11px] font-black uppercase border ${
@@ -1951,29 +1939,33 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
                       ? 'bg-amber-500/20 text-amber-200 border-amber-500/50'
                       : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
                   }`}>
-                    {isSlavonicLocked
-                      ? `⏳ Осталось дн.: ${daysUntilUnlock}`
-                      : '✅ 5 дек. 2026 • Открыто'}
+                    {user.language === 'ru'
+                      ? (isSlavonicLocked ? `⏳ Осталось дн.: ${daysUntilUnlock}` : '✅ 5 дек. 2026 • Открыто')
+                      : (isSlavonicLocked ? `⏳ Days left: ${daysUntilUnlock}` : '✅ Dec 5, 2026 • Open')}
                   </span>
                 </div>
 
                 <div className="text-xs font-bold text-gray-200">
-                  {isSlavonicLocked
-                    ? 'Курс Язык Бета «Церковнославянский»: Праславянский • Старославянский (46 букв) • Церковнославянский. Раздел «Письмо» (Буквы, Изучение слов, Аудио: ЧТО ВЫ УСЛЫШАЛИ?) и тренировка во время урока будут доступны 5 декабря 2026 год.'
-                    : '✨ Церковнославянский (Словѣ́ньскїй) — Праславянский • Старославянский (46 букв) • Церковнославянский активны!'}
+                  {user.language === 'ru'
+                    ? (isSlavonicLocked
+                        ? 'Курс Язык Бета «Церковнославянский»: Праславянский • Старославянский (46 букв) • Церковнославянский. Раздел «Письмо» (Буквы, Изучение слов, Аудио: ЧТО ВЫ УСЛЫШАЛИ?) и тренировка во время урока будут доступны 5 декабря 2026 год.'
+                        : '✨ Церковнославянский (Словѣ́ньскїй) — Праславянский • Старославянский (46 букв) • Церковнославянский активны!')
+                    : (isSlavonicLocked
+                        ? 'Beta Language Course "Church Slavonic": Proto-Slavic • Old Church Slavonic (46 letters) • Church Slavonic. Writing & Audio modules unlock Dec 5, 2026.'
+                        : '✨ Church Slavonic (Slověnьskъ) — Proto-Slavic • Old Church Slavonic (46 letters) • Church Slavonic active!')}
                 </div>
 
                 {/* 3-Stage Slavonic Tradition Selector: Праславянский → Старославянский → Церковнославянский */}
                 <div className="p-3 rounded-2xl bg-black/40 border border-amber-500/35 space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-[10px] font-black uppercase tracking-wider text-amber-300">
-                      🕊️ Ступени славянской письменности и языка
+                      {user.language === 'ru' ? '🕊️ Ступени славянской письменности и языка' : '🕊️ Stages of Slavic Script & Language'}
                     </span>
                     <span className="text-[10px] font-bold text-amber-200/80">
                       {getSlavonicStageMeta(slavonicStage).era}
                     </span>
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-1.5">
                     {SLAVONIC_LANGUAGE_STAGES.map((st) => {
                       const active = slavonicStage === st.id;
                       return (
@@ -1994,7 +1986,7 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
                           }`}
                         >
                           <div className="flex items-center justify-between gap-1">
-                            <span className="text-[11px] font-black">{st.titleRu}</span>
+                            <span className="text-[11px] font-black">{user.language === 'ru' ? st.titleRu : st.titleEn}</span>
                             <span className={`text-[9px] font-mono ${active ? 'text-black/80 font-bold' : 'text-amber-300/80'}`}>
                               {st.era}
                             </span>
@@ -2247,6 +2239,14 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
                       Википедия: Старославянская кириллица (46 букв) ↗
                     </a>
                     <a
+                      href={CHURCH_SLAVONIC_FONT_INFO.naturalSciences49PdfUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-2.5 py-1 rounded-lg bg-amber-500/25 hover:bg-amber-500/35 border border-amber-400/60 text-amber-200 font-bold"
+                    >
+                      Буквица (49 букв • PDF) ↗
+                    </a>
+                    <a
                       href={CHURCH_SLAVONIC_FONT_INFO.toolsUrl}
                       target="_blank"
                       rel="noopener noreferrer"
@@ -2426,7 +2426,7 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
                 }`}
               >
                 <span>🌱</span>
-                <span>{user.language !== 'en' ? 'Лёгкий (+25 XP)' : 'Easy (+25 XP)'}</span>
+                <span>{user.language === 'ru' ? 'Лёгкий (+25 XP)' : 'Easy (+25 XP)'}</span>
               </button>
               <button
                 type="button"
@@ -2438,7 +2438,7 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
                 }`}
               >
                 <span>⚡</span>
-                <span>{user.language !== 'en' ? 'Средний (+32 XP)' : 'Medium (+32 XP)'}</span>
+                <span>{user.language === 'ru' ? 'Средний (+32 XP)' : 'Medium (+32 XP)'}</span>
               </button>
               <button
                 type="button"
@@ -2450,7 +2450,7 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
                 }`}
               >
                 <span>🔥</span>
-                <span>{user.language !== 'en' ? 'Сложный (+40 XP)' : 'Hard (+40 XP)'}</span>
+                <span>{user.language === 'ru' ? 'Сложный (+40 XP)' : 'Hard (+40 XP)'}</span>
               </button>
             </div>
 
@@ -2466,7 +2466,7 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
                 }`}
               >
                 <span>🔤</span>
-                <span>{user.language !== 'en' ? 'Буквы' : 'Letters'}</span>
+                <span>{user.language === 'ru' ? 'Буквы' : 'Letters'}</span>
               </button>
 
               <button
@@ -2479,7 +2479,7 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
                 }`}
               >
                 <span>📖</span>
-                <span>{user.language !== 'en' ? 'Слово (не буква на слово)' : 'Words (Full Words)'}</span>
+                <span>{user.language === 'ru' ? 'Слово (не буква на слово)' : 'Words (Full Words)'}</span>
               </button>
 
               <button
@@ -2492,7 +2492,7 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
                 }`}
               >
                 <span>🌀</span>
-                <span className="truncate">{user.language !== 'en' ? 'Звуковая Иллюзия: ЧТО РЕАЛЬНО, А ЧТО НЕТ?' : 'Sound Illusion: Real or Not?'}</span>
+                <span className="truncate">{user.language === 'ru' ? 'Звуковая Иллюзия: ЧТО РЕАЛЬНО, А ЧТО НЕТ?' : 'Sound Illusion: Real or Not?'}</span>
               </button>
 
               <button
@@ -2505,7 +2505,7 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
                 }`}
               >
                 <span>🎧</span>
-                <span className="truncate">{user.language !== 'en' ? 'Аудио: Что ВЫ УСЛЫШАЛИ?' : 'Audio: What Did You Hear?'}</span>
+                <span className="truncate">{user.language === 'ru' ? 'Аудио: Что ВЫ УСЛЫШАЛИ?' : 'Audio: What Did You Hear?'}</span>
               </button>
             </div>
 
@@ -2529,8 +2529,8 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
                       <span>🔒</span>
                       <span>
                         {isSlavonicLocked
-                          ? (user.language !== 'en' ? 'РАЗДЕЛ ПИСЬМО (ДО 5 ДЕКАБРЯ 2026)' : 'LETTERS LOCKED (UNTIL DEC 5, 2026)')
-                          : (user.language !== 'en' ? 'РАЗДЕЛ ПИСЬМО (ДО 1 НОЯБРЯ 2026)' : 'LETTERS LOCKED (UNTIL NOV 1, 2026)')}
+                          ? (user.language === 'ru' ? 'РАЗДЕЛ ПИСЬМО (ДО 5 ДЕКАБРЯ 2026)' : 'LETTERS LOCKED (UNTIL DEC 5, 2026)')
+                          : (user.language === 'ru' ? 'РАЗДЕЛ ПИСЬМО (ДО 1 НОЯБРЯ 2026)' : 'LETTERS LOCKED (UNTIL NOV 1, 2026)')}
                       </span>
                     </>
                   ) : isBetaRestricted ? (
@@ -2538,8 +2538,8 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
                       <span>🔒</span>
                       <span>
                         {isSlavonicLocked
-                          ? (user.language !== 'en' ? 'ОГРАНИЧЕНИЕ ПИСЬМА (ДО 5 ДЕК 2026)' : 'WRITING RESTRICTED (UNTIL DEC 5 2026)')
-                          : (user.language !== 'en' ? 'ОГРАНИЧЕНИЕ ПИСЬМА (ДО 1 НОЯ 2026)' : 'WRITING RESTRICTED (UNTIL NOV 1 2026)')}
+                          ? (user.language === 'ru' ? 'ОГРАНИЧЕНИЕ ПИСЬМА (ДО 5 ДЕК 2026)' : 'WRITING RESTRICTED (UNTIL DEC 5 2026)')
+                          : (user.language === 'ru' ? 'ОГРАНИЧЕНИЕ ПИСЬМА (ДО 1 НОЯ 2026)' : 'WRITING RESTRICTED (UNTIL NOV 1 2026)')}
                       </span>
                     </>
                   ) : (
@@ -2547,8 +2547,8 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
                       <SparklesIcon className="w-5 h-5 group-hover:rotate-12 transition-transform" />
                       <span>
                         {lettersSectionTab === 'words' || alphabetViewMode === 'words'
-                          ? (user.language !== 'en' ? 'УЧИТЬ СЛОВА (НЕ БУКВА НА СЛОВО)' : 'LEARN THE WORDS')
-                          : (user.language !== 'en' ? 'УЧИТЬ БУКВЫ' : 'LEARN THE LETTERS')}
+                          ? (user.language === 'ru' ? 'УЧИТЬ СЛОВА (НЕ БУКВА НА СЛОВО)' : 'LEARN THE WORDS')
+                          : (user.language === 'ru' ? 'УЧИТЬ БУКВЫ' : 'LEARN THE LETTERS')}
                       </span>
                     </>
                   )}
@@ -2562,7 +2562,7 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
                 <div className="flex items-center justify-between w-full px-1 text-xs font-bold text-emerald-300">
                   <span className="flex items-center gap-1.5">
                     <span>🇦🇪</span>
-                    <span>{user.language !== 'en' ? 'Шрифт курса Арабского:' : 'Arabic Font:'}</span>
+                    <span>{user.language === 'ru' ? 'Шрифт курса Арабского:' : 'Arabic Font:'}</span>
                   </span>
                   <span className="text-[10px] bg-emerald-500/20 text-emerald-300 font-mono px-2 py-0.5 rounded-full border border-emerald-500/30">
                     {user.arabicFontFamily === 'cairo' ? 'Cairo' : user.arabicFontFamily === 'noto' ? 'Noto Sans' : 'Duo Rounded'}
@@ -2611,7 +2611,7 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
                     <span className="text-xl">🖖</span>
                     <div>
                       <span className="text-xs font-black text-purple-300 uppercase tracking-wider block">
-                        {user.language !== 'en'
+                        {user.language === 'ru'
                           ? 'Раздел Письмо • hol.kag.org + SAM + tlh_Latn / tlh'
                           : 'Writing Section • hol.kag.org + SAM + tlh_Latn / tlh'}
                       </span>
@@ -2657,7 +2657,7 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
                 {/* Dictionary Commands Badges */}
                 <div className="p-2.5 bg-black/40 border border-purple-900/60 rounded-xl space-y-1">
                   <div className="text-[10px] font-bold text-stone-400 uppercase tracking-wider">
-                    {user.language !== 'en' ? 'Словари и проверка орфографии (PanderMusubi/klingon):' : 'Dictionaries & Spellcheck (PanderMusubi/klingon):'}
+                    {user.language === 'ru' ? 'Словари и проверка орфографии (PanderMusubi/klingon):' : 'Dictionaries & Spellcheck (PanderMusubi/klingon):'}
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-1 text-[10px] font-mono text-emerald-300/90">
                     <div className="bg-stone-900/80 px-2 py-0.5 rounded border border-stone-800 truncate" title={KLINGON_HUNSPELL_LATN_CMD}>
@@ -2708,7 +2708,7 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
                     className="py-2 px-3 rounded-xl bg-purple-600/80 hover:bg-purple-500 text-white text-xs font-black uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer transition-all"
                   >
                     <VolumeIcon className="w-4 h-4" />
-                    <span>{user.language !== 'en' ? 'Тест звука' : 'Test Audio'}</span>
+                    <span>{user.language === 'ru' ? 'Тест звука' : 'Test Audio'}</span>
                   </button>
                   <button
                     type="button"
@@ -2722,10 +2722,10 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
                         .catch(() => {});
                     }}
                     className="py-2 px-3 rounded-xl bg-gray-800 hover:bg-gray-700 text-emerald-300 border border-emerald-500/40 text-xs font-black uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer transition-all"
-                    title={user.language !== 'en' ? 'Скачать аудио-файл клингонский (.mp3 / .wav)' : 'Download Klingon audio file (.mp3 / .wav)'}
+                    title={user.language === 'ru' ? 'Скачать аудио-файл клингонский (.mp3 / .wav)' : 'Download Klingon audio file (.mp3 / .wav)'}
                   >
                     <span>💾</span>
-                    <span>{user.language !== 'en' ? 'Аудио-файл' : 'Audio File'}</span>
+                    <span>{user.language === 'ru' ? 'Аудио-файл' : 'Audio File'}</span>
                   </button>
                 </div>
               </div>
@@ -2776,6 +2776,19 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
                         if (!requireOnline()) return;
                         playSound('click');
                         setSelectedCategoryIdx(idx);
+                        if (currentCourse.id === 'cu') {
+                          const t = cat.title.toLowerCase();
+                          const nextStage: SlavonicLanguageStage =
+                            t.includes('49') || t.includes('буквиц')
+                              ? 'bukvitsa49'
+                              : t.includes('праслав')
+                              ? 'proto'
+                              : t.includes('46') || t.includes('старослав')
+                              ? 'ocs'
+                              : 'cs';
+                          setSlavonicLanguageStage(nextStage);
+                          setSlavonicStageState(nextStage);
+                        }
                       }}
                       className={`px-5 py-2.5 rounded-2xl font-black text-xs uppercase tracking-wider transition-all border-b-4 cursor-pointer ${
                         selectedCategoryIdx === idx
@@ -2789,11 +2802,80 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
                 </div>
               )}
 
-              {/* Letter Cards Grid (Screenshot 1: 4 columns mobile, 6-8 desktop) */}
-              <div className="grid grid-cols-4 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-2.5 sm:gap-3.5 mb-12">
+              {/* Dedicated Reference Panel for Church Slavonic 49-Letter Bukvitsa (7x7 Matrix) */}
+              {currentCourse.id === 'cu' && currentCategory?.title?.includes('49') && (
+                <div className="mb-6 p-4 sm:p-5 rounded-3xl bg-[#182329] border-2 border-amber-500/50 shadow-xl space-y-4 text-left">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="space-y-1 max-w-xl">
+                      <h3 className="text-sm sm:text-base font-black text-amber-300 uppercase tracking-wider flex items-center gap-2">
+                        <span>📐</span>
+                        <span>
+                          {user.language === 'ru'
+                            ? 'Версия: Буквица (49 букв • Матрица 7×7 «Что было → Что осталось»)'
+                            : 'Version: Bukvitsa (49 Letters • 7×7 Matrix "Before → Remaining")'}
+                        </span>
+                      </h3>
+                      <p className="text-xs text-gray-300 leading-relaxed">
+                        {user.language === 'ru'
+                          ? 'Таблица из 49 букв (7 рядов по 7 знаков) показывает сокращение азбуки до 33 букв и происхождение омонимов (миръ/мїръ, ключъ, коса, перо, лукъ).'
+                          : 'The 7×7 table of 49 letters illustrates the historical reduction from 49 to 33 letters and semantic distinctions behind Russian homonyms.'}
+                      </p>
+                    </div>
+                    <a
+                      href={CHURCH_SLAVONIC_FONT_INFO.naturalSciences49PdfUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-black text-[11px] uppercase tracking-wider shadow transition-all shrink-0"
+                    >
+                      📄 {user.language === 'ru' ? 'Открыть статью PDF ↗' : 'Open Article PDF ↗'}
+                    </a>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-5 gap-3 items-center bg-black/40 border border-white/10 rounded-2xl p-3">
+                    <div className="md:col-span-3 space-y-2 text-xs text-gray-200">
+                      <div className="flex flex-wrap gap-2 text-[11px] font-bold">
+                        <span className="px-2.5 py-1 rounded-lg bg-amber-500/20 border border-amber-400/40 text-amber-200">
+                          {user.language === 'ru' ? 'Что было: 49 букв (7×7)' : 'Before: 49 letters (7×7)'}
+                        </span>
+                        <span className="px-2.5 py-1 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-emerald-200">
+                          {user.language === 'ru' ? 'Что осталось: 33 буквы' : 'Remaining: 33 letters'}
+                        </span>
+                        <span className="px-2.5 py-1 rounded-lg bg-rose-500/20 border border-rose-400/40 text-rose-200">
+                          {user.language === 'ru' ? 'Центр (4×4): Ѹ Оукъ' : 'Center (4×4): Ѹ Uk'}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-gray-400 leading-snug">
+                        {user.language === 'ru'
+                          ? 'Нажмите на любую из 49 клеток матрицы ниже, чтобы прослушать произношение, увидеть ряд (1–7), значение и статус буквы («ост.» или «убр.»).'
+                          : 'Tap any of the 49 matrix cells below to hear its sound, view its row (1–7), meaning, and modern retention status.'}
+                      </p>
+                    </div>
+                    <div className="md:col-span-2">
+                      <img
+                        src="/assets/aistudio/bub8soMh3dg_436ace9b.jpg"
+                        alt={user.language === 'ru' ? 'Таблица 49 букв: Что было и Что осталось' : '49 Letters Matrix: Before and Remaining'}
+                        className="w-full h-auto max-h-40 object-contain rounded-xl border border-amber-500/40 bg-black mx-auto"
+                        loading="lazy"
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Letter Cards Grid (7x7 matrix for Bukvitsa 49; 4-8 columns otherwise) */}
+              <div
+                className={`grid gap-2.5 sm:gap-3.5 mb-12 ${
+                  currentCourse.id === 'cu' && currentCategory?.title?.includes('49')
+                    ? 'grid-cols-4 sm:grid-cols-7'
+                    : 'grid-cols-4 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8'
+                }`}
+              >
                 {currentLetters.map((item, idx) => {
                   const mastery = getLetterMastery(item.char);
                   const isSelected = selectedLetter?.char === item.char;
+                  const isBukvitsa49 = currentCourse.id === 'cu' && Boolean(currentCategory?.title?.includes('49'));
+                  const isMatrixCenter = isBukvitsa49 && idx === 24;
+                  const isCheckerAlt = isBukvitsa49 && ((Math.floor(idx / 7) + (idx % 7)) % 2 === 0);
 
                   return (
                     <div
@@ -2806,13 +2888,24 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
                       className={`group relative rounded-2xl p-2 sm:p-3 flex flex-col items-center justify-between transition-all duration-200 cursor-pointer select-none border-2 active:scale-95 ${
                         isSelected
                           ? 'bg-[#182329] border-[#FFC800] ring-2 ring-[#FFC800]/50 shadow-lg -translate-y-1'
+                          : isMatrixCenter
+                          ? 'bg-rose-950/60 border-rose-500/80 hover:border-rose-400 hover:bg-rose-900/50'
+                          : isBukvitsa49
+                          ? isCheckerAlt
+                            ? 'bg-amber-950/25 border-amber-500/35 hover:border-amber-400 hover:bg-amber-950/40'
+                            : 'bg-sky-950/25 border-sky-500/35 hover:border-sky-400 hover:bg-sky-950/40'
                           : 'bg-[#182329] border-[#2B3840] hover:border-gray-600 hover:bg-[#1E2B33]'
                       }`}
                     >
+                      {isBukvitsa49 && (
+                        <span className="absolute top-1 left-1.5 text-[9px] font-mono text-gray-400">
+                          {idx + 1}
+                        </span>
+                      )}
                       {/* Letter Character Display */}
                       <div className="my-1 flex flex-col items-center">
                         <span className={`text-xl sm:text-2xl font-black transition-colors ${getScriptFontClass(currentCourse.id)} ${
-                          isSelected ? 'text-[#FFC800]' : 'text-white group-hover:text-duo-blue'
+                          isSelected ? 'text-[#FFC800]' : isMatrixCenter ? 'text-rose-300' : 'text-white group-hover:text-duo-blue'
                         }`}>
                           {formatLetterDisplay(item.char)}
                         </span>
@@ -2823,7 +2916,7 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
                         )}
                         
                         {/* Romanization / Sound transcription */}
-                        <span className={`text-[11px] sm:text-xs font-bold mt-0.5 tracking-tight ${
+                        <span className={`text-[10px] sm:text-xs font-bold mt-0.5 tracking-tight text-center leading-tight ${
                           isSelected ? 'text-[#FFC800]/80' : 'text-[#77909D]'
                         }`}>
                           {item.translit || item.sound || item.name}
@@ -2866,7 +2959,7 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
                       {formatLetterDisplay(selectedLetter.char)}
                     </h3>
                     <p className="text-xs font-bold text-gray-400">
-                      {user.language !== 'en' ? 'Звук: ' : 'Sound: '}
+                      {user.language === 'ru' ? 'Звук: ' : 'Sound: '}
                       <span className="text-duo-blue">{selectedLetter.sound || selectedLetter.name}</span>
                       {selectedLetter.translit && ` • ${selectedLetter.translit}`}
                     </p>
@@ -2886,7 +2979,7 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
                 <div className="bg-[#182329] border border-gray-800 rounded-2xl p-3 mb-4 flex items-center justify-between gap-2">
                   <div>
                     <span className="text-xs font-bold text-gray-400 block uppercase">
-                      {user.language !== 'en' ? 'Пример слова' : 'Example Word'}
+                      {user.language === 'ru' ? 'Пример слова' : 'Example Word'}
                     </span>
                     <span className={`text-base font-black text-duo-green ${getScriptFontClass(currentCourse.id)}`}>
                       {selectedLetter.word}
@@ -2944,7 +3037,7 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
                             void downloadKlingonAudioFile(selectedLetter.word || selectedLetter.char, false, klingonSpeechMode).catch(() => {});
                           }}
                           className="p-2.5 bg-gray-800 hover:bg-emerald-700 text-emerald-300 hover:text-white rounded-xl transition-colors cursor-pointer text-xs font-black"
-                          title={user.language !== 'en' ? 'Скачать аудио-файл клингонский' : 'Download Klingon audio file'}
+                          title={user.language === 'ru' ? 'Скачать аудио-файл клингонский' : 'Download Klingon audio file'}
                         >
                           💾
                         </button>
@@ -2967,7 +3060,7 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
                   className="py-3.5 bg-gray-800 hover:bg-gray-700 text-white font-black text-xs uppercase tracking-wider rounded-2xl border-b-4 border-gray-900 flex items-center justify-center space-x-2 transition-all cursor-pointer"
                 >
                   <VolumeIcon className="w-5 h-5" />
-                  <span>{user.language !== 'en' ? 'Слушать' : 'Listen'}</span>
+                  <span>{user.language === 'ru' ? 'Слушать' : 'Listen'}</span>
                 </button>
 
                 <button
@@ -2975,7 +3068,7 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
                   className="py-3.5 bg-duo-blue hover:bg-[#1899D6] text-white font-black text-xs uppercase tracking-wider rounded-2xl border-b-4 border-[#1899D6] flex items-center justify-center space-x-2 transition-all cursor-pointer shadow-lg"
                 >
                   <PenIcon className="w-5 h-5" />
-                  <span>{user.language !== 'en' ? 'Тренировать' : 'Practice'}</span>
+                  <span>{user.language === 'ru' ? 'Тренировать' : 'Practice'}</span>
                 </button>
               </div>
             </div>
@@ -2990,7 +3083,7 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
                   <div className="flex items-center space-x-2">
                     <AlphabetIcon className="w-6 h-6 text-duo-blue" />
                     <h3 className="text-xl font-black text-white">
-                      {user.language !== 'en' ? 'Выберите язык курса' : 'Choose Course Language'}
+                      {user.language === 'ru' ? 'Выберите язык курса' : 'Choose Course Language'}
                     </h3>
                   </div>
                   <button
@@ -3012,7 +3105,7 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
                       courseCategoryTab === 'cis' ? 'bg-emerald-600 text-white shadow-md' : 'text-gray-400 hover:text-white'
                     }`}
                   >
-                    🏛️ {user.language !== 'en' ? 'Страны СНГ' : 'CIS'}
+                    🏛️ {user.language === 'ru' ? 'Страны СНГ' : 'CIS'}
                   </button>
                   <button
                     onClick={() => {
@@ -3023,7 +3116,7 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
                       courseCategoryTab === 'russia' ? 'bg-rose-600 text-white shadow-md' : 'text-gray-400 hover:text-white'
                     }`}
                   >
-                    🇷🇺 {user.language !== 'en' ? 'Регионы РФ' : 'Russia'}
+                    🇷🇺 {user.language === 'ru' ? 'Регионы РФ' : 'Russia'}
                   </button>
                   <button
                     onClick={() => {
@@ -3034,7 +3127,7 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
                       courseCategoryTab === 'world' ? 'bg-indigo-600 text-white shadow-md' : 'text-gray-400 hover:text-white'
                     }`}
                   >
-                    🌍 {user.language !== 'en' ? 'Языки мира' : 'World'}
+                    🌍 {user.language === 'ru' ? 'Языки мира' : 'World'}
                   </button>
                   <button
                     onClick={() => {
@@ -3045,7 +3138,7 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
                       courseCategoryTab === 'easiest' ? 'bg-amber-500 text-black shadow-md font-bold' : 'text-gray-400 hover:text-white'
                     }`}
                   >
-                    🏆 {user.language !== 'en' ? 'Лёгкие' : 'Easiest'}
+                    🏆 {user.language === 'ru' ? 'Лёгкие' : 'Easiest'}
                   </button>
                   <button
                     onClick={() => {
@@ -3056,7 +3149,7 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
                       courseCategoryTab === 'hardest' ? 'bg-gradient-to-r from-red-600 to-amber-600 text-white shadow-md' : 'text-gray-400 hover:text-white'
                     }`}
                   >
-                    🔥 {user.language !== 'en' ? 'Сложнейшие' : 'Hardest'}
+                    🔥 {user.language === 'ru' ? 'Сложнейшие' : 'Hardest'}
                   </button>
                   <button
                     onClick={() => {
@@ -3067,7 +3160,7 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
                       courseCategoryTab === 'beta' ? 'bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-md ring-1 ring-purple-400/50' : 'text-gray-400 hover:text-white'
                     }`}
                   >
-                    🧪 {user.language !== 'en' ? 'Бета' : 'Beta'}
+                    🧪 {user.language === 'ru' ? 'Бета' : 'Beta'}
                   </button>
                 </div>
 
@@ -3123,14 +3216,16 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
                             {isBetaNonLanguageCourse(c.id) ? (
                               <div className="mt-1 flex flex-wrap gap-1 text-[10px] font-black">
                                 <span className="px-2 py-0.5 rounded-md bg-rose-500/20 border border-rose-500/40 text-rose-200">
-                                  🚫 Письмо не доступ
+                                  {user.language === 'ru' ? '🚫 Письмо не доступ' : '🚫 Writing unavailable'}
                                 </span>
                                 <span className={`px-2 py-0.5 rounded-md border ${
                                   isBetaNonLanguageLocked()
                                     ? 'text-amber-300 bg-amber-500/20 border-amber-500/40'
                                     : 'text-emerald-300 bg-emerald-500/20 border-emerald-500/40'
                                 }`}>
-                                  {isBetaNonLanguageLocked() ? '🔒 Бета Не Язык: доступ 5 декабря 2026 год' : '✅ Открыт (5 декабря 2026 г.)'}
+                                  {user.language === 'ru'
+                                    ? (isBetaNonLanguageLocked() ? '🔒 Бета Не Язык: доступ 5 декабря 2026 год' : '✅ Открыт (5 декабря 2026 г.)')
+                                    : (isBetaNonLanguageLocked() ? '🔒 Beta Non-Language: unlocks Dec 5, 2026' : '✅ Open (Dec 5, 2026)')}
                                 </span>
                               </div>
                             ) : c.id === 'cu' ? (
@@ -3141,33 +3236,33 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
                               }`}>
                                 <span>{isChurchSlavonicLocked() ? '🔒' : '✅'}</span>
                                 <span className="truncate">
-                                  {isChurchSlavonicLocked()
-                                    ? 'Доступ 5 декабря 2026 год'
-                                    : 'Раздел «Письмо» открыт (5 декабря 2026 г.)'}
+                                  {user.language === 'ru'
+                                    ? (isChurchSlavonicLocked() ? 'Доступ 5 декабря 2026 год' : 'Раздел «Письмо» открыт (5 декабря 2026 г.)')
+                                    : (isChurchSlavonicLocked() ? 'Unlocks Dec 5, 2026' : 'Writing Section Open (Dec 5, 2026)')}
                                 </span>
                               </div>
                             ) : c.isBeta || ['kk', 'uz', 'hy', 'ka', 'az'].includes(c.id) ? (
                               <div className="mt-1 text-[10px] text-emerald-300 font-black bg-emerald-500/20 border border-emerald-500/40 px-2 py-0.5 rounded-md flex items-center gap-1">
                                 <span>✅</span>
-                                <span className="truncate">Раздел «Письмо» открыт (1 ноября 2026 г.)</span>
+                                <span className="truncate">{user.language === 'ru' ? 'Раздел «Письмо» открыт (1 ноября 2026 г.)' : 'Writing Section Open (Nov 1, 2026)'}</span>
                               </div>
                             ) : null}
                             {c.id === 'cu' && (
                               <div className="mt-1 text-[10px] text-amber-200 font-bold flex items-center gap-1">
                                 <span className="font-slavonic text-sm">Словѣ́ньскїй</span>
-                                <span>• Шрифт Ponomar (sci.ponomar.net)</span>
+                                <span>{user.language === 'ru' ? '• Шрифт Ponomar (sci.ponomar.net)' : '• Ponomar Font (sci.ponomar.net)'}</span>
                               </div>
                             )}
                             {c.id === 'tlh' && (
                               <div className="mt-1 text-[9px] text-emerald-300 font-bold flex items-center gap-1">
                                 <span className="font-klingon text-xs">tlhIngan Hol</span>
-                                <span>• Шрифт Klingon Font</span>
+                                <span>{user.language === 'ru' ? '• Шрифт Klingon Font' : '• Klingon Font'}</span>
                               </div>
                             )}
                             {c.id === 'hv' && (
                               <div className="mt-1 text-[9px] text-emerald-300 font-bold flex items-center gap-1">
                                 <span className="font-valyrian text-xs font-semibold">Valyrio</span>
-                                <span>• Высокий валирийский шрифт</span>
+                                <span>{user.language === 'ru' ? '• Высокий валирийский шрифт' : '• High Valyrian Font'}</span>
                               </div>
                             )}
                           </div>

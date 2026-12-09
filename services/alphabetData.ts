@@ -2012,6 +2012,68 @@ export const CIS_ALPHABET_DATA: Record<string, AlphabetCategory[]> = {
         { char: '*zemja', name: 'праславянский корень', sound: '[zemʲa]', word: '*zemja → ꙁємлꙗ́', translation: 'земля (с эпентетическим л’)', translit: 'zemja' },
         { char: '*bogъ', name: 'праславянский корень', sound: '[bogŭ]', word: '*bogъ → бо́гъ / бг҃ъ', translation: 'бог, доля, богатство', translit: 'bogъ' }
       ]
+    },
+    {
+      title: "Версия: Буквица (49 букв • Матрица 7×7)",
+      description: "Традиционная матрица 7×7 (49 букв «Что было» → 33 буквы «Что осталось», PDF s.natural-sciences.ru №11-1, 2014)",
+      script: "cyrillic",
+      items: [
+        { char: 'А', name: 'Азъ (1/49)', sound: '[a]', word: 'Азъ • ряд 1', translation: 'исток, человек • осталось в 33: А', translit: 'Азъ • ост. А' },
+        { char: 'Б', name: 'Боги (2/49)', sound: '[b]', word: 'Боги • ряд 1', translation: 'буки, божественное • осталось в 33: Б', translit: 'Боги • ост. Б' },
+        { char: 'В', name: 'Вѣди (3/49)', sound: '[v]', word: 'Вѣди • ряд 1', translation: 'знание, ведание • осталось в 33: В', translit: 'Вѣди • ост. В' },
+        { char: 'Г', name: 'Глаголи (4/49)', sound: '[ɡ]', word: 'Глаголи • ряд 1', translation: 'речь, движение • осталось в 33: Г', translit: 'Глаголи • ост. Г' },
+        { char: 'Д', name: 'Добро (5/49)', sound: '[d]', word: 'Добро • ряд 1', translation: 'благо, полнота • осталось в 33: Д', translit: 'Добро • ост. Д' },
+        { char: 'Є', name: 'Есть (6/49)', sound: '[e]', word: 'Есть • ряд 1', translation: 'бытие, явь • осталось в 33: Е', translit: 'Есть • ост. Е' },
+        { char: 'Е', name: 'Есмь (7/49)', sound: '[je]', word: 'Есмь • ряд 1', translation: 'многомерное бытие (убрано)', translit: 'Есмь • убр.' },
+
+        { char: 'Ж', name: 'Животъ (8/49)', sound: '[ʐ]', word: 'Животъ • ряд 2', translation: 'жизнь • осталось в 33: Ж', translit: 'Животъ • ост. Ж' },
+        { char: 'Ѕ', name: 'Ѕѣло (9/49)', sound: '[d͡z]/[z]', word: 'Ѕѣло • ряд 2', translation: 'сверх меры, весьма (убрано)', translit: 'Ѕѣло • убр.' },
+        { char: 'Ꙁ', name: 'Земля (10/49)', sound: '[z]', word: 'Ꙁемля • ряд 2', translation: 'форма, земля • осталось в 33: З', translit: 'Земля • ост. З' },
+        { char: 'И', name: 'Иже (11/49)', sound: '[i]', word: 'Иже • ряд 2', translation: 'соединение, гармония • осталось в 33: И', translit: 'Иже • ост. И' },
+        { char: 'І', name: 'Ижеи (12/49)', sound: '[i]', word: 'Мїръ • ряд 2', translation: 'вселенная, истина (убрано в 1918)', translit: 'Ижеи • убр.' },
+        { char: 'Ї', name: 'Инить (13/49)', sound: '[ji]/[i]', word: 'Їнить • ряд 2', translation: 'община, лад (в совр. Й)', translit: 'Инить • убр.' },
+        { char: 'Ћ', name: 'Гервь (14/49)', sound: '[ɡʲ]/[d͡ʑ]', word: 'Ћервь • ряд 2', translation: 'чудо, прекрасное (убрано)', translit: 'Гервь • убр.' },
+
+        { char: 'К', name: 'Како (15/49)', sound: '[k]', word: 'Ключъ • ряд 3', translation: 'подобие; омоним ключъ • осталось в 33: К', translit: 'Како • ост. К' },
+        { char: 'Л', name: 'Люди (16/49)', sound: '[l]', word: 'Лукъ • ряд 3', translation: 'согласие; омоним лукъ • осталось в 33: Л', translit: 'Люди • ост. Л' },
+        { char: 'М', name: 'Мыслете (17/49)', sound: '[m]', word: 'Миръ • ряд 3', translation: 'мысль; омоним миръ • осталось в 33: М', translit: 'Мыслете • ост. М' },
+        { char: 'Н', name: 'Нашъ (18/49)', sound: '[n]', word: 'Нашъ • ряд 3', translation: 'наследие, родное • осталось в 33: Н', translit: 'Нашъ • ост. Н' },
+        { char: 'О', name: 'Онъ (19/49)', sound: '[o]', word: 'Онъ • ряд 3', translation: 'опора, структура • осталось в 33: О', translit: 'Онъ • ост. О' },
+        { char: 'П', name: 'Покои (20/49)', sound: '[p]', word: 'Перо • ряд 3', translation: 'покой; омоним перо • осталось в 33: П', translit: 'Покои • ост. П' },
+        { char: 'Р', name: 'Рѣци (21/49)', sound: '[r]', word: 'Рѣчь • ряд 3', translation: 'речь, поток • осталось в 33: Р', translit: 'Рѣци • ост. Р' },
+
+        { char: 'С', name: 'Слово (22/49)', sound: '[s]', word: 'Слово • ряд 4', translation: 'материализованная мысль • осталось в 33: С', translit: 'Слово • ост. С' },
+        { char: 'Т', name: 'Твердо (23/49)', sound: '[t]', word: 'Твердо • ряд 4', translation: 'утверждение, опора • осталось в 33: Т', translit: 'Твердо • ост. Т' },
+        { char: 'У', name: 'Укъ (24/49)', sound: '[u]', word: 'Укъ • ряд 4', translation: 'зов, знание • осталось в 33: У', translit: 'Укъ • ост. У' },
+        { char: 'Ѹ', name: 'Оукъ (25/49 • центр)', sound: '[ou]/[u]', word: 'Оукъ • центр 4×4', translation: 'центральный устой матрицы 7×7 (убрано)', translit: 'Оукъ • центр' },
+        { char: 'Ф', name: 'Фертъ (26/49)', sound: '[f]', word: 'Фертъ • ряд 4', translation: 'достоинство, величие • осталось в 33: Ф', translit: 'Фертъ • ост. Ф' },
+        { char: 'Х', name: 'Хѣръ (27/49)', sound: '[x]', word: 'Хлѣбъ • ряд 4', translation: 'равновесие, мировое целое • осталось в 33: Х', translit: 'Хѣръ • ост. Х' },
+        { char: 'Ѿ', name: 'Отъ (28/49)', sound: '[ot]', word: 'Ѿ • ряд 4', translation: 'предел, исхождение (убрано)', translit: 'Отъ • убр.' },
+
+        { char: 'Ц', name: 'Ци (29/49)', sound: '[t͡s]', word: 'Ци • ряд 5', translation: 'цель, высшая структура • осталось в 33: Ц', translit: 'Ци • ост. Ц' },
+        { char: 'Ч', name: 'Червль (30/49)', sound: '[t͡ɕ]', word: 'Часъ • ряд 5', translation: 'грань, рубеж • осталось в 33: Ч', translit: 'Червль • ост. Ч' },
+        { char: 'Ш', name: 'Ша (31/49)', sound: '[ʂ]', word: 'Ша • ряд 5', translation: 'простор, ширь • осталось в 33: Ш', translit: 'Ша • ост. Ш' },
+        { char: 'Щ', name: 'Шта (32/49)', sound: '[ɕː]', word: 'Щитъ • ряд 5', translation: 'защита, плотность • осталось в 33: Щ', translit: 'Шта • ост. Щ' },
+        { char: 'Ъ', name: 'Еръ (33/49)', sound: '[o]/[ŭ]', word: 'Градъ • ряд 5', translation: 'сотворение, действие • осталось в 33: Ъ', translit: 'Еръ • ост. Ъ' },
+        { char: 'Ы', name: 'Еры (34/49)', sound: '[ɨ]', word: 'Сынъ • ряд 5', translation: 'множество, связь • осталось в 33: Ы', translit: 'Еры • ост. Ы' },
+        { char: 'Ь', name: 'Ерь (35/49)', sound: '[e]/[ʲ]', word: 'Днесь • ряд 5', translation: 'завершение, гармония • осталось в 33: Ь', translit: 'Ерь • ост. Ь' },
+
+        { char: 'Ѣ', name: 'Ять (36/49)', sound: '[æː]/[je]', word: 'Свѣтъ • ряд 6', translation: 'связь небесного и земного (убрано в 1918)', translit: 'Ять • убр.' },
+        { char: 'Ю', name: 'Юнь (37/49)', sound: '[ju]', word: 'Юность • ряд 6', translation: 'движение в потоке • осталось в 33: Ю', translit: 'Юнь • ост. Ю' },
+        { char: 'Ꙗ', name: 'Арь (38/49)', sound: '[ja]', word: 'Ꙗко • ряд 6', translation: 'образ родства и единства (ныне Я)', translit: 'Арь • ост. Я' },
+        { char: 'Ѥ', name: 'Эдо (39/49)', sound: '[je]/[ɛ]', word: 'Ѥсмь • ряд 6', translation: 'прикосновение, познание (ныне Э)', translit: 'Эдо • ост. Э' },
+        { char: 'Ѡ', name: 'Омъ (40/49)', sound: '[oː]', word: 'Ѡбщїй • ряд 6', translation: 'сияние, созидание (убрано)', translit: 'Омъ • убр.' },
+        { char: 'Ѧ', name: 'Енъ (41/49)', sound: '[ɛ̃]/[ja]', word: 'Пѧть • ряд 6', translation: 'восходящий образ (убрано)', translit: 'Енъ • убр.' },
+        { char: 'Ѫ', name: 'Одь (42/49)', sound: '[ɔ̃]/[u]', word: 'Рѫка • ряд 6', translation: 'наследие, передача опыта (убрано)', translit: 'Одь • убр.' },
+
+        { char: 'Ѩ', name: 'Ёта (43/49)', sound: '[jɛ̃]', word: 'Землѩ • ряд 7', translation: 'познание в действии (убрано)', translit: 'Ёта • убр.' },
+        { char: 'Ѭ', name: 'Ота (44/49)', sound: '[jɔ̃]', word: 'Водѭ • ряд 7', translation: 'неприятие зла, мера (убрано)', translit: 'Ота • убр.' },
+        { char: 'Ѯ', name: 'Кси (45/49)', sound: '[ks]', word: 'Коса • ряд 7', translation: 'дух; омоним коса (убрано)', translit: 'Кси • убр.' },
+        { char: 'Ѱ', name: 'Пси (46/49)', sound: '[ps]', word: 'Ѱаломъ • ряд 7', translation: 'душа (убрано в 1708)', translit: 'Пси • убр.' },
+        { char: 'Ѳ', name: 'Фита (47/49)', sound: '[f]/[θ]', word: 'Ѳома • ряд 7', translation: 'единство духа, природа (убрано в 1918)', translit: 'Фита • убр.' },
+        { char: 'Ѵ', name: 'Ижица (48/49)', sound: '[i]/[v]', word: 'Мѵро • ряд 7', translation: 'движение и благость (убрано в 1918)', translit: 'Ижица • убр.' },
+        { char: 'Ӕ', name: 'Ижа (49/49)', sound: '[j]/[ĭ]', word: 'Ижа • ряд 7', translation: 'мера времени, 49-я буква (убрано)', translit: 'Ижа • убр.' }
+      ]
     }
   ]
 };

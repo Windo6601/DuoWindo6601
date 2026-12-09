@@ -475,7 +475,7 @@ export const DuoWindo6601PoemModal: React.FC<DuoWindo6601PoemModalProps> = ({
   setToast,
   speakText
 }) => {
-  const isRu = user.language !== 'en';
+  const isRu = user.language === 'ru';
   const learnedPoems = user.learnedPoems || [];
 
   const [step, setStep] = useState<TrainingStep>('select');
@@ -631,7 +631,12 @@ export const DuoWindo6601PoemModal: React.FC<DuoWindo6601PoemModalProps> = ({
 
     try {
       const recognition = new SpeechRecognition();
-      recognition.lang = selectedPoem.courseId === 'ru' ? 'ru-RU' : selectedPoem.courseId === 'en' ? 'en-US' : selectedPoem.courseId === 'kk' ? 'kk-KZ' : 'ru-RU';
+      const sttLangMap: Record<string, string> = {
+        ru: 'ru-RU', en: 'en-US', kk: 'kk-KZ', de: 'de-DE', fr: 'fr-FR', es: 'es-ES',
+        it: 'it-IT', pt: 'pt-BR', ja: 'ja-JP', zh: 'zh-CN', ko: 'ko-KR', ar: 'ar-SA',
+        tr: 'tr-TR', uk: 'uk-UA', pl: 'pl-PL', sv: 'sv-SE', no: 'nb-NO'
+      };
+      recognition.lang = sttLangMap[selectedPoem.courseId] || 'en-US';
       recognition.continuous = true;
       recognition.interimResults = true;
 

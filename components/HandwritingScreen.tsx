@@ -46,6 +46,16 @@ export const HandwritingScreen: React.FC<HandwritingScreenProps> = ({
   onAwardXp,
   initialItem
 }) => {
+  const isRu = user.language === 'ru';
+  const resolveTtsLang = (item: HandwritingItem): string => {
+    if (item.language) return item.language;
+    if (item.script === 'arabic') return 'ar';
+    if (item.script === 'japanese') return 'ja';
+    if (item.script === 'hebrew') return 'he';
+    if (item.script === 'latin') return 'en';
+    if (currentCourse && !currentCourse.isNonLanguage) return currentCourse.id;
+    return 'en';
+  };
   const [activeTab, setActiveTab] = useState<MainTab>(
     initialItem ? (initialItem.type === 'letter' ? 'alphabet' : initialItem.type === 'connection' ? 'connections' : 'words') : 'alphabet'
   );
@@ -82,7 +92,9 @@ export const HandwritingScreen: React.FC<HandwritingScreenProps> = ({
     deviation: number;
   }>({
     status: 'idle',
-    text: 'Начните с зеленой светящейся точки и ведите перо по стрелке',
+    text: isRu
+      ? 'Начните с зеленой светящейся точки и ведите перо по стрелке'
+      : 'Start at the glowing green dot and follow the arrow',
     accuracy: 100,
     deviation: 0
   });
@@ -114,7 +126,9 @@ export const HandwritingScreen: React.FC<HandwritingScreenProps> = ({
     activeUserStrokePoints.current = [];
     setLiveFeedback({
       status: 'idle',
-      text: 'Начните с зеленой светящейся точки и ведите перо по стрелке',
+      text: isRu
+        ? 'Начните с зеленой светящейся точки и ведите перо по стрелке'
+        : 'Start at the glowing green dot and follow the arrow',
       accuracy: 100,
       deviation: 0
     });
@@ -131,7 +145,7 @@ export const HandwritingScreen: React.FC<HandwritingScreenProps> = ({
     setSelectedItem(item);
     resetCanvasForNewItem(item);
     if (item.soundText || item.title) {
-      speakText(item.soundText || item.title || '', item.language || 'ru', false, user.preferredVoice, user.voiceProvider);
+      speakText(item.soundText || item.title || '', resolveTtsLang(item), false, user.preferredVoice, user.voiceProvider);
     }
   };
 
@@ -232,7 +246,9 @@ export const HandwritingScreen: React.FC<HandwritingScreenProps> = ({
     if (dist > maxAllowedDist) {
       setLiveFeedback({
         status: 'warning',
-        text: '⚠️ Отклонение от линии! Ведите перо точно по направляющей.',
+        text: isRu
+          ? '⚠️ Отклонение от линии! Ведите перо точно по направляющей.'
+          : '⚠️ Off the guide line! Follow the stroke path closely.',
         accuracy: Math.max(40, 100 - Math.round(dist * 1.2)),
         deviation: Math.round(dist)
       });
@@ -240,7 +256,9 @@ export const HandwritingScreen: React.FC<HandwritingScreenProps> = ({
     } else {
       setLiveFeedback({
         status: 'correct',
-        text: '✨ Отлично! Штрих идет точно по линии.',
+        text: isRu
+          ? '✨ Отлично! Штрих идет точно по линии.'
+          : '✨ Great! Your stroke follows the guide line.',
         accuracy: Math.max(85, 100 - Math.round(dist)),
         deviation: Math.round(dist)
       });
@@ -267,7 +285,9 @@ export const HandwritingScreen: React.FC<HandwritingScreenProps> = ({
       if (distFromStart > 55) {
         setLiveFeedback({
           status: 'warning',
-          text: '📌 Начните штрих с зеленой мерцающей точки со стрелкой!',
+          text: isRu
+            ? '📌 Начните штрих с зеленой мерцающей точки со стрелкой!'
+            : '📌 Start the stroke at the pulsing green dot with the arrow!',
           accuracy: 60,
           deviation: Math.round(distFromStart)
         });
@@ -346,7 +366,9 @@ export const HandwritingScreen: React.FC<HandwritingScreenProps> = ({
       setCurrentStrokeIndex(nextIndex);
       setLiveFeedback({
         status: 'correct',
-        text: `Штрих ${currentStrokeIndex + 1} завершен! Переходите к штриху ${nextIndex + 1}`,
+        text: isRu
+          ? `Штрих ${currentStrokeIndex + 1} завершен! Переходите к штриху ${nextIndex + 1}`
+          : `Stroke ${currentStrokeIndex + 1} complete! Move to stroke ${nextIndex + 1}`,
         accuracy: 95,
         deviation: 0
       });
@@ -363,7 +385,9 @@ export const HandwritingScreen: React.FC<HandwritingScreenProps> = ({
     setLastEarnedStars(stars);
     setLiveFeedback({
       status: 'completed',
-      text: `🎉 Превосходно! ${selectedItem.title} успешно освоено (Точность: ${accuracy}%)`,
+      text: isRu
+        ? `🎉 Превосходно! ${selectedItem.title} успешно освоено (Точность: ${accuracy}%)`
+        : `🎉 Excellent! ${selectedItem.title} mastered (Accuracy: ${accuracy}%)`,
       accuracy,
       deviation: 0
     });
@@ -389,7 +413,7 @@ export const HandwritingScreen: React.FC<HandwritingScreenProps> = ({
 
     // Award XP
     const xpBonus = selectedItem.type === 'word' ? 30 : selectedItem.type === 'connection' ? 25 : 20;
-    onAwardXp(xpBonus, `Освоение письма: ${selectedItem.title}`);
+    onAwardXp(xpBonus, isRu ? `Освоение письма: ${selectedItem.title}` : `Handwriting mastery: ${selectedItem.title}`);
 
     setShowCelebration(true);
   };
@@ -469,7 +493,7 @@ export const HandwritingScreen: React.FC<HandwritingScreenProps> = ({
           <button
             onClick={() => { playSound('click'); onClose(); }}
             className="p-2 bg-gray-800 hover:bg-gray-700 rounded-xl text-gray-400 hover:text-white transition-all active:scale-95"
-            title="Назад"
+            title={isRu ? 'Назад' : 'Back'}
           >
             <CloseIcon className="w-5 h-5" />
           </button>
@@ -481,12 +505,12 @@ export const HandwritingScreen: React.FC<HandwritingScreenProps> = ({
               <h1 className="text-lg md:text-xl font-black text-white tracking-wide flex items-center gap-1.5">
                 <span>DuoWindo6601</span>
                 <span className="text-emerald-400 font-extrabold uppercase text-xs px-2 py-0.5 bg-emerald-950/80 rounded-md border border-emerald-500/40">
-                  Учитесь писать
+                  {isRu ? 'Учитесь писать' : 'Learn Handwriting'}
                 </span>
               </h1>
             </div>
             <p className="text-[11px] text-gray-400 font-medium">
-              Обводка настоящих букв, штрих за штрихом, с мгновенной обратной связью
+              {isRu ? 'Обводка настоящих букв, штрих за штрихом, с мгновенной обратной связью' : 'Stroke-by-stroke letter tracing with instant guidance'}
             </p>
           </div>
         </div>
@@ -496,19 +520,19 @@ export const HandwritingScreen: React.FC<HandwritingScreenProps> = ({
           <div className="hidden sm:flex items-center space-x-2 bg-gray-800/80 border border-gray-700 px-3 py-1.5 rounded-xl">
             <FireIcon className="w-5 h-5 text-orange-400 animate-pulse" />
             <div className="text-left leading-tight">
-              <span className="text-[10px] text-gray-400 uppercase font-black block">Серия привычки</span>
-              <span className="text-xs font-black text-orange-400">{habit.streakDays} дн. ({habit.completedCount}/{habit.targetCount})</span>
+              <span className="text-[10px] text-gray-400 uppercase font-black block">{isRu ? 'Серия привычки' : 'Daily Habit'}</span>
+              <span className="text-xs font-black text-orange-400">{habit.streakDays} {isRu ? 'дн.' : 'd'} ({habit.completedCount}/{habit.targetCount})</span>
             </div>
           </div>
           <button
             onClick={() => {
               if (selectedItem.soundText || selectedItem.title) {
                 playSound('click');
-                speakText(selectedItem.soundText || selectedItem.title || '', selectedItem.language || 'ru', false, user.preferredVoice, user.voiceProvider);
+                speakText(selectedItem.soundText || selectedItem.title || '', resolveTtsLang(selectedItem), false, user.preferredVoice, user.voiceProvider);
               }
             }}
             className="p-2.5 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 rounded-xl border border-emerald-500/40 transition-transform active:scale-95"
-            title="Озвучить"
+            title={isRu ? 'Озвучить' : 'Listen'}
           >
             <VolumeIcon className="w-5 h-5" />
           </button>
@@ -522,7 +546,9 @@ export const HandwritingScreen: React.FC<HandwritingScreenProps> = ({
           <span>{currentCourse.localName || currentCourse.name}</span>
         </span>
         <span className="text-emerald-200 font-bold text-xs bg-emerald-500/20 border border-emerald-500/40 px-2.5 py-0.5 rounded-full">
-          ✅ 1 ноября 2026 год: Раздел «Письмо» и тренировки во время урока официально открыты!
+          {isRu
+            ? '✅ 1 ноября 2026 год: Раздел «Письмо» и тренировки во время урока официально открыты!'
+            : '✅ Nov 1, 2026: Writing Section & in-lesson tracing officially unlocked!'}
         </span>
       </div>
 
@@ -538,7 +564,7 @@ export const HandwritingScreen: React.FC<HandwritingScreenProps> = ({
             }`}
           >
             <span>🔤</span>
-            <span>1. Полный алфавит</span>
+            <span>{isRu ? '1. Полный алфавит' : '1. Full Alphabet'}</span>
           </button>
 
           <button
@@ -550,7 +576,7 @@ export const HandwritingScreen: React.FC<HandwritingScreenProps> = ({
             }`}
           >
             <span>🔗</span>
-            <span>2. Связки букв</span>
+            <span>{isRu ? '2. Связки букв' : '2. Connections'}</span>
           </button>
 
           <button
@@ -562,7 +588,7 @@ export const HandwritingScreen: React.FC<HandwritingScreenProps> = ({
             }`}
           >
             <span>📝</span>
-            <span>3. Слова от руки</span>
+            <span>{isRu ? '3. Слова от руки' : '3. Cursive Words'}</span>
           </button>
 
           <button
@@ -574,7 +600,7 @@ export const HandwritingScreen: React.FC<HandwritingScreenProps> = ({
             }`}
           >
             <span>🎯</span>
-            <span>4. Ежедневный трек</span>
+            <span>{isRu ? '4. Ежедневный трек' : '4. Daily Habit'}</span>
           </button>
         </div>
       </div>
@@ -584,11 +610,11 @@ export const HandwritingScreen: React.FC<HandwritingScreenProps> = ({
         <div className="bg-[#0f172a] border-b border-gray-800 px-4 py-2 animate-in fade-in">
           <div className="max-w-4xl mx-auto flex items-center justify-center space-x-2 overflow-x-auto text-[11px] font-bold">
             {[
-              { id: 'all', label: 'Все слова' },
-              { id: 'travel', label: '✈️ Для путешествий' },
-              { id: 'faith', label: '🕊️ Для веры и традиций' },
-              { id: 'family', label: '👨‍👩‍👧 Для семьи и тепла' },
-              { id: 'art', label: '✨ Для души и каллиграфии' }
+              { id: 'all', label: isRu ? 'Все слова' : 'All words' },
+              { id: 'travel', label: isRu ? '✈️ Для путешествий' : '✈️ Travel' },
+              { id: 'faith', label: isRu ? '🕊️ Для веры и традиций' : '🕊️ Heritage' },
+              { id: 'family', label: isRu ? '👨‍👩‍👧 Для семьи и тепла' : '👨‍👩‍👧 Family' },
+              { id: 'art', label: isRu ? '✨ Для души и каллиграфии' : '✨ Calligraphy' }
             ].map(cat => (
               <button
                 key={cat.id}
@@ -614,10 +640,10 @@ export const HandwritingScreen: React.FC<HandwritingScreenProps> = ({
           <div className="lg:col-span-4 bg-gray-900/80 border-2 border-gray-800 rounded-3xl p-4 shadow-xl max-h-[580px] overflow-y-auto">
             <div className="flex items-center justify-between mb-3 px-1">
               <span className="text-xs font-black uppercase tracking-wider text-gray-400">
-                {activeTab === 'alphabet' ? 'Буквы алфавита' : activeTab === 'connections' ? 'Виды связок' : 'Каталог слов'}
+                {activeTab === 'alphabet' ? (isRu ? 'Буквы алфавита' : 'Alphabet Letters') : activeTab === 'connections' ? (isRu ? 'Виды связок' : 'Connections') : (isRu ? 'Каталог слов' : 'Word Catalog')}
               </span>
               <span className="text-[10px] font-black text-emerald-400 bg-emerald-950/60 px-2 py-0.5 rounded border border-emerald-500/30">
-                {getFilteredItems().length} элементов
+                {getFilteredItems().length} {isRu ? 'элементов' : 'items'}
               </span>
             </div>
 
@@ -640,10 +666,10 @@ export const HandwritingScreen: React.FC<HandwritingScreenProps> = ({
                       {item.title}
                     </span>
                     <span className="text-[9px] font-bold text-gray-400 mt-1 truncate max-w-full text-center">
-                      {item.subtitle || item.categoryTitleRu}
+                      {item.subtitle || (isRu ? item.categoryTitleRu : item.name)}
                     </span>
                     <span className="text-[8px] text-gray-500 mt-0.5">
-                      {item.strokes.length} штр.
+                      {item.strokes.length} {isRu ? 'штр.' : 'str.'}
                     </span>
                   </button>
                 );
@@ -659,16 +685,18 @@ export const HandwritingScreen: React.FC<HandwritingScreenProps> = ({
                   🔥
                 </div>
                 <div>
-                  <h3 className="text-2xl font-black text-white">Ежедневная привычка писать от руки</h3>
+                  <h3 className="text-2xl font-black text-white">{isRu ? 'Ежедневная привычка писать от руки' : 'Daily Handwriting Habit'}</h3>
                   <p className="text-xs text-gray-400 font-medium mt-1">
-                    Постоянство развивает мышечную память и красоту почерка. Пишите всего 3 элемента каждый день!
+                    {isRu
+                      ? 'Постоянство развивает мышечную память и красоту почерка. Пишите всего 3 элемента каждый день!'
+                      : 'Consistency builds muscle memory and clean penmanship. Practice 3 characters every day!'}
                   </p>
                 </div>
               </div>
 
               <div className="bg-emerald-950/60 border border-emerald-500/50 rounded-2xl p-4 text-center">
-                <span className="text-xs text-gray-400 uppercase font-black block">Текущая серия</span>
-                <span className="text-3xl font-black text-orange-400">{habit.streakDays} дней подряд</span>
+                <span className="text-xs text-gray-400 uppercase font-black block">{isRu ? 'Текущая серия' : 'Current Streak'}</span>
+                <span className="text-3xl font-black text-orange-400">{habit.streakDays} {isRu ? 'дней подряд' : 'days'}</span>
               </div>
             </div>
 
@@ -676,12 +704,12 @@ export const HandwritingScreen: React.FC<HandwritingScreenProps> = ({
             <div className="bg-gray-800/80 p-5 rounded-2xl border border-gray-700 space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-black text-white uppercase tracking-wider">
-                  Сегодняшняя цель: {habit.completedCount} из {habit.targetCount}
+                  {isRu ? `Сегодняшняя цель: ${habit.completedCount} из ${habit.targetCount}` : `Today's Goal: ${habit.completedCount} of ${habit.targetCount}`}
                 </span>
                 <span className={`text-xs font-black px-2 py-0.5 rounded-full ${
                   habit.isCompleted ? 'bg-emerald-500 text-black' : 'bg-gray-700 text-gray-300'
                 }`}>
-                  {habit.isCompleted ? '✅ Выполнено (+25 XP)' : 'В процессе'}
+                  {habit.isCompleted ? (isRu ? '✅ Выполнено (+25 XP)' : '✅ Completed (+25 XP)') : (isRu ? 'В процессе' : 'In Progress')}
                 </span>
               </div>
               <div className="w-full bg-gray-700 h-3 rounded-full overflow-hidden">
@@ -692,8 +720,10 @@ export const HandwritingScreen: React.FC<HandwritingScreenProps> = ({
               </div>
               <p className="text-[11px] text-gray-400">
                 {habit.isCompleted
-                  ? 'Отличная работа! Вы закрепили навык чистописания на сегодня.'
-                  : `Осталось написать ${Math.max(0, (habit.targetCount ?? 0) - (habit.completedCount ?? 0))} элемент(а) для поддержания серии.`}
+                  ? (isRu ? 'Отличная работа! Вы закрепили навык чистописания на сегодня.' : 'Great job! You completed your handwriting goal for today.')
+                  : (isRu
+                      ? `Осталось написать ${Math.max(0, (habit.targetCount ?? 0) - (habit.completedCount ?? 0))} элемент(а) для поддержания серии.`
+                      : `${Math.max(0, (habit.targetCount ?? 0) - (habit.completedCount ?? 0))} more item(s) left to keep your streak.`)}
               </p>
             </div>
 
@@ -702,7 +732,7 @@ export const HandwritingScreen: React.FC<HandwritingScreenProps> = ({
                 onClick={() => { playSound('click'); setActiveTab('alphabet'); }}
                 className="px-8 py-3.5 bg-emerald-500 hover:bg-emerald-400 text-black font-black text-xs uppercase tracking-widest rounded-2xl shadow-lg transition-transform active:scale-95"
               >
-                Начать сегодняшнюю тренировку ✍️
+                {isRu ? 'Начать сегодняшнюю тренировку ✍️' : 'Start Today’s Practice ✍️'}
               </button>
             </div>
           </div>
@@ -721,14 +751,14 @@ export const HandwritingScreen: React.FC<HandwritingScreenProps> = ({
                     {selectedItem.subtitle || selectedItem.title}
                   </h3>
                   <p className="text-[11px] text-gray-400">
-                    {selectedItem.translationRu || selectedItem.tipsRu}
+                    {isRu ? (selectedItem.translationRu || selectedItem.tipsRu) : (selectedItem.translation || selectedItem.cursiveNotes || selectedItem.sound || '')}
                   </p>
                 </div>
               </div>
 
               {/* Stroke Progression Indicator */}
               <div className="flex items-center space-x-1.5 bg-gray-800/90 px-3 py-1.5 rounded-xl border border-gray-700">
-                <span className="text-[10px] text-gray-400 uppercase font-black">Штрих:</span>
+                <span className="text-[10px] text-gray-400 uppercase font-black">{isRu ? 'Штрих:' : 'Stroke:'}</span>
                 <span className="text-xs font-black text-emerald-400">
                   {currentStrokeIndex + 1} / {selectedItem.strokes.length}
                 </span>
@@ -750,7 +780,7 @@ export const HandwritingScreen: React.FC<HandwritingScreenProps> = ({
                 <span>{liveFeedback.text}</span>
               </div>
               <div className="text-[11px] font-black uppercase text-emerald-400 pl-2">
-                Точность: {liveFeedback.accuracy}%
+                {isRu ? 'Точность:' : 'Accuracy:'} {liveFeedback.accuracy}%
               </div>
             </div>
 
@@ -862,9 +892,9 @@ export const HandwritingScreen: React.FC<HandwritingScreenProps> = ({
             {/* STROKE INSTRUCTION & GUIDANCE BAR */}
             <div className="mt-3 w-full max-w-sm text-center">
               <p className="text-xs font-bold text-gray-300">
-                {activeStroke?.directionHintRu || 'Ведите по траектории стрелки'}
+                {isRu ? (activeStroke?.directionHintRu || 'Ведите по траектории стрелки') : (activeStroke?.hint || 'Follow the arrow path')}
               </p>
-              {selectedItem.connectionRuleRu && (
+              {isRu && selectedItem.connectionRuleRu && (
                 <p className="text-[10px] text-emerald-400 font-medium mt-1">
                   💡 {selectedItem.connectionRuleRu}
                 </p>
@@ -884,11 +914,11 @@ export const HandwritingScreen: React.FC<HandwritingScreenProps> = ({
                     setUser(prev => ({ ...prev, handwritingBrushSize: newSize }));
                   }}
                   className="w-7 h-7 rounded-lg bg-gray-800 hover:bg-gray-700 text-white font-black text-sm flex items-center justify-center cursor-pointer active:scale-95 transition-transform"
-                  title="Уменьшить кисть (-)"
+                  title={isRu ? 'Уменьшить кисть (-)' : 'Smaller brush (-)'}
                 >
                   -
                 </button>
-                <div className="flex items-center space-x-1 px-1" title={`Толщина кисти: ${brushSize}px`}>
+                <div className="flex items-center space-x-1 px-1" title={`${isRu ? 'Толщина кисти' : 'Brush size'}: ${brushSize}px`}>
                   <div
                     className="rounded-full bg-emerald-400 shadow-sm transition-all"
                     style={{ width: `${Math.min(16, Math.max(5, brushSize))}px`, height: `${Math.min(16, Math.max(5, brushSize))}px` }}
@@ -904,7 +934,7 @@ export const HandwritingScreen: React.FC<HandwritingScreenProps> = ({
                     setUser(prev => ({ ...prev, handwritingBrushSize: newSize }));
                   }}
                   className="w-7 h-7 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-black text-sm flex items-center justify-center cursor-pointer active:scale-95 transition-transform"
-                  title="Увеличить кисть (+)"
+                  title={isRu ? 'Увеличить кисть (+)' : 'Larger brush (+)'}
                 >
                   +
                 </button>
@@ -917,10 +947,10 @@ export const HandwritingScreen: React.FC<HandwritingScreenProps> = ({
                 onClick={handlePlayDemo}
                 disabled={isDemoPlaying}
                 className="px-3 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs flex items-center space-x-1.5 shadow-md active:scale-95 transition-all"
-                title="Показать движение пера"
+                title={isRu ? 'Показать движение пера' : 'Demonstrate stroke'}
               >
                 <span>🎬</span>
-                <span>{isDemoPlaying ? 'Показ...' : 'Анимация'}</span>
+                <span>{isDemoPlaying ? (isRu ? 'Показ...' : 'Playing...') : (isRu ? 'Анимация' : 'Demo')}</span>
               </button>
 
               <button
@@ -929,7 +959,7 @@ export const HandwritingScreen: React.FC<HandwritingScreenProps> = ({
                 className={`p-2.5 rounded-xl border text-xs font-bold transition-all active:scale-95 ${
                   showGhostTrace ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/50' : 'bg-gray-700 text-gray-400 border-gray-600'
                 }`}
-                title="Вкл/Выкл образцовый контур"
+                title={isRu ? 'Вкл/Выкл образцовый контур' : 'Toggle guide outline'}
               >
                 <EyeIcon className="w-4 h-4" />
               </button>
@@ -938,7 +968,7 @@ export const HandwritingScreen: React.FC<HandwritingScreenProps> = ({
                 type="button"
                 onClick={handleUndo}
                 className="p-2.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 transition-all active:scale-95"
-                title="Отменить последний штрих"
+                title={isRu ? 'Отменить последний штрих' : 'Undo last stroke'}
               >
                 <UndoIcon className="w-4 h-4" />
               </button>
@@ -947,7 +977,7 @@ export const HandwritingScreen: React.FC<HandwritingScreenProps> = ({
                 type="button"
                 onClick={handleClear}
                 className="p-2.5 rounded-xl bg-red-500/20 hover:bg-red-500/30 text-red-300 border border-red-500/40 transition-all active:scale-95"
-                title="Очистить"
+                title={isRu ? 'Очистить' : 'Clear'}
               >
                 <TrashIcon className="w-4 h-4" />
               </button>
@@ -964,10 +994,10 @@ export const HandwritingScreen: React.FC<HandwritingScreenProps> = ({
                   handleSelectItem(nextItem);
                 }}
                 className="px-3 py-2 rounded-xl bg-gray-800 hover:bg-gray-700 text-gray-300 hover:text-white border border-gray-700 font-black text-xs uppercase tracking-wider flex items-center space-x-1 shadow-md active:scale-95 transition-all"
-                title="Пропустить этот символ"
+                title={isRu ? 'Пропустить этот символ' : 'Skip character'}
               >
                 <span>⏭️</span>
-                <span>Пропустить</span>
+                <span>{isRu ? 'Пропустить' : 'Skip'}</span>
               </button>
 
               <button
@@ -981,7 +1011,7 @@ export const HandwritingScreen: React.FC<HandwritingScreenProps> = ({
                 }}
                 className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-black text-xs uppercase tracking-wider flex items-center space-x-1 shadow-md active:scale-95 transition-transform"
               >
-                <span>Дальше</span>
+                <span>{isRu ? 'Дальше' : 'Next'}</span>
                 <ArrowRightIcon className="w-4 h-4" />
               </button>
             </div>
@@ -993,10 +1023,10 @@ export const HandwritingScreen: React.FC<HandwritingScreenProps> = ({
       {showCelebration && (
         <div className="fixed inset-0 z-[120] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in">
           <div className="bg-gradient-to-b from-gray-900 to-gray-950 border-2 border-emerald-500/60 rounded-3xl p-6 md:p-8 max-w-md w-full shadow-2xl text-center space-y-4">
-            <Mascot emotion="happy" className="w-24 h-24 mx-auto" variant={currentCourse.mascotVariant} />
-            <h3 className="text-2xl font-black text-white">Урок письма завершен!</h3>
+            <Mascot emotion="celebrate" className="w-24 h-24 mx-auto" variant={currentCourse.mascotVariant} />
+            <h3 className="text-2xl font-black text-white">{isRu ? 'Урок письма завершен!' : 'Handwriting Lesson Complete!'}</h3>
             <p className="text-emerald-400 font-bold text-sm">
-              Символ "{selectedItem.title}" успешно освоен
+              {isRu ? `Символ "${selectedItem.title}" успешно освоен` : `Character "${selectedItem.title}" mastered`}
             </p>
 
             {/* STAR RATING */}
@@ -1012,13 +1042,13 @@ export const HandwritingScreen: React.FC<HandwritingScreenProps> = ({
             </div>
 
             <div className="bg-gray-800/80 p-3 rounded-2xl border border-gray-700 text-xs flex items-center justify-between">
-              <span className="text-gray-300 font-bold">Точность обводки:</span>
+              <span className="text-gray-300 font-bold">{isRu ? 'Точность обводки:' : 'Tracing Accuracy:'}</span>
               <span className="text-emerald-400 font-black">{lastEarnedAccuracy}%</span>
             </div>
 
             <div className="bg-emerald-950/40 p-3 rounded-2xl border border-emerald-500/30 text-xs flex items-center justify-between">
-              <span className="text-gray-300 font-bold">Награда:</span>
-              <span className="text-yellow-400 font-black">+25 XP • Прогресс привычки +1</span>
+              <span className="text-gray-300 font-bold">{isRu ? 'Награда:' : 'Reward:'}</span>
+              <span className="text-yellow-400 font-black">{isRu ? '+25 XP • Прогресс привычки +1' : '+25 XP • Daily habit +1'}</span>
             </div>
 
             <div className="flex space-x-3 pt-2">
@@ -1029,7 +1059,7 @@ export const HandwritingScreen: React.FC<HandwritingScreenProps> = ({
                 }}
                 className="flex-1 py-3 bg-gray-800 hover:bg-gray-700 text-gray-300 font-black text-xs uppercase tracking-wider rounded-xl transition-all"
               >
-                Повторить
+                {isRu ? 'Повторить' : 'Repeat'}
               </button>
               <button
                 onClick={() => {
@@ -1041,7 +1071,7 @@ export const HandwritingScreen: React.FC<HandwritingScreenProps> = ({
                 }}
                 className="flex-1 py-3 bg-emerald-500 hover:bg-emerald-400 text-black font-black text-xs uppercase tracking-wider rounded-xl shadow-lg transition-all"
               >
-                Следующий символ ➔
+                {isRu ? 'Следующий символ ➔' : 'Next Symbol ➔'}
               </button>
             </div>
           </div>

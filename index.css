@@ -606,6 +606,54 @@ html, body, div, header, nav, aside, main, section, card, button {
   animation: duo-feet-tap 0.35s ease-in-out infinite;
 }
 
+@keyframes duo-bounce-joy {
+  0%, 100% { transform: translateY(0) scale(1); }
+  20% { transform: translateY(-18px) scale(1.06, 0.96); }
+  45% { transform: translateY(0) scale(1.04, 0.94); }
+  65% { transform: translateY(-10px) scale(1.03, 0.98); }
+  85% { transform: translateY(0) scale(1.01, 0.99); }
+}
+
+@keyframes duo-happy-bob {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-7px) scale(1.03); }
+}
+
+@keyframes duo-cheek-glow {
+  0%, 100% { opacity: 0.55; transform: scale(1); }
+  50% { opacity: 0.9; transform: scale(1.12); }
+}
+
+.animate-duo-bounce-joy {
+  animation: duo-bounce-joy 0.95s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  will-change: transform;
+}
+
+.animate-duo-happy-bob {
+  animation: duo-happy-bob 1.5s ease-in-out infinite;
+  will-change: transform;
+}
+
+.animate-duo-cheek-glow {
+  animation: duo-cheek-glow 1.2s ease-in-out infinite;
+  transform-origin: center;
+  will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-duo-dance,
+  .animate-wing-left,
+  .animate-wing-right,
+  .animate-sparkle,
+  .animate-feet-tap,
+  .animate-duo-bounce-joy,
+  .animate-duo-happy-bob,
+  .animate-duo-cheek-glow {
+    animation: none !important;
+    transform: none !important;
+  }
+}
+
 /* Chess Board Grid & Smooth Piece Sliding Animation */
 .chess-board-grid {
   position: relative;
@@ -617,5 +665,3 @@ html, body, div, header, nav, aside, main, section, card, button {
   transition: transform 0.28s cubic-bezier(0.25, 1, 0.5, 1), filter 0.2s ease, opacity 0.2s ease;
   will-change: transform;
 }
-
-

@@ -55,8 +55,9 @@ export const OfflineIndicator: React.FC<{ isRu?: boolean }> = ({ isRu = true }) 
   const browserOnline = useOnlineStatus();
   const [checking, setChecking] = useState(false);
   const [manualOnline, setManualOnline] = useState<boolean>(() => isAppOnlineNow());
+  const consecutiveFailuresRef = React.useRef<number>(0);
 
-  const verifyServerConnectivity = useCallback(async (timeoutMs: number = 3000): Promise<boolean> => {
+  const verifyServerConnectivity = useCallback(async (timeoutMs: number = 5000): Promise<boolean> => {
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
       return false;
     }
@@ -80,13 +81,15 @@ export const OfflineIndicator: React.FC<{ isRu?: boolean }> = ({ isRu = true }) 
 
   const runConnectivityCheck = useCallback(async (isCancelled?: () => boolean) => {
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      consecutiveFailuresRef.current = 3;
       setManualOnline(false);
       setAppOnlineState(false, true);
       return;
     }
-    const ok = await verifyServerConnectivity(2500);
+    const ok = await verifyServerConnectivity(5000);
     if (isCancelled?.()) return;
     if (ok) {
+      consecutiveFailuresRef.current = 0;
       setManualOnline(true);
       if (!getSharedServerOnline()) {
         setAppOnlineState(true, true);
@@ -94,31 +97,28 @@ export const OfflineIndicator: React.FC<{ isRu?: boolean }> = ({ isRu = true }) 
       return;
     }
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      consecutiveFailuresRef.current = 3;
       setManualOnline(false);
       setAppOnlineState(false, true);
       return;
     }
-    await new Promise((r) => setTimeout(r, 400));
-    if (isCancelled?.()) return;
-    const retryOk = await verifyServerConnectivity(2500);
-    if (isCancelled?.()) return;
-    if (!retryOk) {
-      setManualOnline(false);
-      setAppOnlineState(false, true);
-    } else {
-      setManualOnline(true);
-      if (!getSharedServerOnline()) {
-        setAppOnlineState(true, true);
-      }
+    consecutiveFailuresRef.current += 1;
+    // Do not trip offline mode on a single transient proxy hiccup while browser is online
+    if (consecutiveFailuresRef.current < 3) {
+      return;
     }
+    setManualOnline(false);
+    setAppOnlineState(false, true);
   }, [verifyServerConnectivity]);
 
   useEffect(() => {
     if (!browserOnline) {
+      consecutiveFailuresRef.current = 3;
       setManualOnline(false);
       return;
     }
     let cancelled = false;
+    consecutiveFailuresRef.current = 0;
     setManualOnline(true);
     void runConnectivityCheck(() => cancelled);
 
@@ -129,7 +129,7 @@ export const OfflineIndicator: React.FC<{ isRu?: boolean }> = ({ isRu = true }) 
 
     const interval = setInterval(() => {
       void runConnectivityCheck(() => cancelled);
-    }, 10000);
+    }, 15000);
 
     window.addEventListener('focus', onFocusOrVisible);
     document.addEventListener('visibilitychange', onFocusOrVisible);
@@ -149,6 +149,7 @@ export const OfflineIndicator: React.FC<{ isRu?: boolean }> = ({ isRu = true }) 
     };
     const handleNetworkOnline = () => {
       if (typeof navigator === 'undefined' || navigator.onLine) {
+        consecutiveFailuresRef.current = 0;
         setSharedServerOnline(true);
         setManualOnline(true);
       }
@@ -166,7 +167,10 @@ export const OfflineIndicator: React.FC<{ isRu?: boolean }> = ({ isRu = true }) 
   const handleRetryConnection = useCallback(async () => {
     setChecking(true);
     try {
-      const ok = await verifyServerConnectivity(4500);
+      const ok = await verifyServerConnectivity(5000);
+      if (ok) {
+        consecutiveFailuresRef.current = 0;
+      }
       setManualOnline(ok);
       setAppOnlineState(ok, true);
       if (ok) {

@@ -911,7 +911,6 @@ const fallbackSpeak = (text: string, lang: string = 'en', slow: boolean = false,
             matchingVoice = voices.find(v => v.lang.toLowerCase().startsWith(targetPrefix));
           }
 
-          // Never force an English voices[0] onto non-English courses!
           if (!matchingVoice && targetPrefix !== 'en') {
             const siblingPrefixes: Record<string, string[]> = {
               no: ['nb', 'sv', 'da'],
@@ -932,14 +931,22 @@ const fallbackSpeak = (text: string, lang: string = 'en', slow: boolean = false,
             }
           }
 
-          if (!matchingVoice && targetPrefix === 'en' && voices.length > 0) {
-            matchingVoice = voices.find(v => v.lang.toLowerCase().startsWith('en')) || voices[0];
+          if (!matchingVoice) {
+            const latinPrefixes = new Set(['en', 'de', 'fr', 'es', 'it', 'pt', 'nl', 'sv', 'nb', 'no', 'da', 'fi', 'is', 'pl', 'cs', 'ro', 'eu', 'hu', 'tr', 'uz', 'az', 'tk', 'id', 'vi', 'eo', 'la', 'hv', 'tlh', 'nv', 'et', 'lv', 'lt']);
+            if (latinPrefixes.has(targetPrefix)) {
+              matchingVoice = voices.find(v => v.lang.toLowerCase().startsWith('en'));
+            }
           }
 
           if (matchingVoice) {
             utterance.voice = matchingVoice;
+            window.speechSynthesis.speak(utterance);
+          } else if (voices.length === 0 && (targetPrefix === 'ru' || targetPrefix === 'en')) {
+            window.speechSynthesis.speak(utterance);
+          } else {
+            // Avoid letting OS default (e.g. Russian) read non-matching target languages; use acoustic cadence instead.
+            void speakWithOfflineVoice(cleanText, routed.lang || lang, slow, { forceAcousticFallback: true });
           }
-          window.speechSynthesis.speak(utterance);
         } catch (e) {
           console.warn("fallbackSpeak findVoice error:", e);
         }
@@ -1598,7 +1605,7 @@ export const speakText = async (
         console.warn("Fish Audio fallback failed, using Offline Voice:", fishErr);
       }
     }
-    if (!isAppOnlineNow() || isNetworkDisconnectError(error)) {
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
       notifyNetworkOffline();
     } else {
       console.warn("TTS failed, using Offline Voice fallback:", error);
@@ -1934,30 +1941,35 @@ Unique nonce: ${nonce}.`;
   } else if (subjectId === 'cu') {
     const topicLower = String(topic || '').toLowerCase();
     const isProtoTopic = topicLower.includes('праслав') || topicLower.includes('proto');
-    const isOcsTopic = topicLower.includes('старослав') || topicLower.includes('46 букв') || topicLower.includes('кириллиц') || topicLower.includes('ocs');
+    const isBukvitsa49Topic = topicLower.includes('49') || topicLower.includes('буквиц') || topicLower.includes('матриц');
+    const isOcsTopic = !isBukvitsa49Topic && (topicLower.includes('старослав') || topicLower.includes('46 букв') || topicLower.includes('кириллиц') || topicLower.includes('ocs'));
     if (isRuUi) {
       const stageDirective = isProtoTopic
         ? 'Ступень курса: ПРАСЛАВЯНСКИЙ ЯЗЫК (*praslověnьskъ). Используй аутентичные праславянские реконструкции с астериском и знаками *ъ, *ь, *ě, *ǫ, *ę (например: *gordъ, *světъ, *slovo, *věra, *rǫka, *pętь, *zemja, *bogъ) и простые учебные сочетания праславянских корней.'
+        : isBukvitsa49Topic
+          ? 'Ступень курса: ВЕРСИЯ БУКВИЦА (49 букв, матрица 7×7 «Что было → Что осталось»). Используй исторические и образные славянские формы с буквами І, Ї, Ѣ, Ѳ, Ѵ, Ѧ, Ѫ, Ѯ, Ѱ, Ѕ (например: Мїръ, Свѣтъ, Ключъ, Лукъ, Коса, Перо, Слово, Бꙋки) и объяснение различия дореформенных омонимов.'
         : isOcsTopic
           ? 'Ступень курса: СТАРОСЛАВЯНСКИЙ ЯЗЫК (IX–XI вв., старославянская кириллица из 46 букв). Используй древние старославянские формы с юсами и ранней кириллицей (Ѧ, Ѫ, Ѩ, Ѭ, Ѣ, Ꙁ, Ꙇ, Ѿ, Ꙗ, Ь, Ъ, например: Ꙇскони бѣ слово, мѫдръ, пѧть, ꙁємлꙗ, чловѣкъ, градъ).'
           : 'Ступень курса: ЦЕРКОВНОСЛАВЯНСКИЙ ЯЗЫК (Словѣ́ньскїй ꙗ҆зы́къ, синодальный извод с диакритикой Ponomar). Используй подлинную церковнославянскую орфографию (ѣ, і/ї, ѳ, ѵ, ѿ, ѡ, ꙋ, ударения/придыхания, титла вроде Бг҃ъ, Гд҇ь, сло́во, вѣ́ра, жи́знь, свѣ́тъ, нача́ло, сла́ва, а҆́збꙋка).';
-      prompt = `Ты создаешь упражнение для Бета-курса СЛАВЯНСКОЙ ТРАДИЦИИ (Праславянский → Старославянский → Церковнославянский язык).
+      prompt = `Ты создаешь упражнение для Бета-курса СЛАВЯНСКОЙ ТРАДИЦИИ (Праславянский → Старославянский → Буквица 49 → Церковнославянский язык).
 ${difficultyInstruction}
 ${stageDirective}
 Тема урока: ${topic}. Тип упражнения: "${effectiveType}".
 
 Строгая структура JSON:
-- originalSentence: аутентичная фраза СТРОГО на выбранной ступени языка (${isProtoTopic ? 'праславянские формы со звёздочкой *' : isOcsTopic ? 'старославянский язык IX–XI вв.' : 'церковнославянский язык'}) без перевода в скобках.
+- originalSentence: аутентичная фраза СТРОГО на выбранной ступени языка (${isProtoTopic ? 'праславянские формы со звёздочкой *' : isBukvitsa49Topic ? 'церковнославянская / буквичная форма 49 букв' : isOcsTopic ? 'старославянский язык IX–XI вв.' : 'церковнославянский язык'}) без перевода в скобках.
 - targetTranslation: точный перевод СТРОГО на ${translationLangName}.
 - wordBank: массив отдельных слов из targetTranslation плюс 3-4 дистрактора на ${translationLangName}.
 Код уникальности: ${nonce}.`;
     } else {
       const stageDirectiveEn = isProtoTopic
         ? 'Stage: PROTO-SLAVIC (*praslověnьskъ) using authentic asterisk reconstructions (*gordъ, *světъ, *slovo, *věra, *rǫka, *zemja).'
+        : isBukvitsa49Topic
+          ? 'Stage: BUKVITSA 49-LETTER VERSION (7x7 matrix, 49→33 evolution) using historical Cyrillic forms (І, Ї, Ѣ, Ѳ, Ѵ, Ѧ, Ѫ, Ѯ, Ѱ) and homonym pairs (Мїръ/Миръ, Свѣтъ, Ключъ, Перо, Лукъ).'
         : isOcsTopic
           ? 'Stage: OLD CHURCH SLAVONIC (IX–XI c., 46-letter Cyrillic) with archaic letters (Ѧ, Ѫ, Ѣ, Ꙁ, Ꙇ, Ѿ, Ꙗ).'
           : 'Stage: CHURCH SLAVONIC (Словѣ́ньскїй ꙗ҆зы́къ, Synodal orthography with ѣ, і/ї, ѳ, ѵ, ѿ, ꙋ, Ponomar diacritics).';
-      prompt = `Create an authentic exercise for Beta Course SLAVIC TRADITION (Church Slavonic / Old Church Slavonic / Proto-Slavic).
+      prompt = `Create an authentic exercise for Beta Course SLAVIC TRADITION (Church Slavonic / Bukvitsa 49 / Old Church Slavonic / Proto-Slavic).
 ${difficultyInstruction}
 ${stageDirectiveEn}
 Topic: ${topic}. Exercise type: "${effectiveType}".${strictTranslationNonRuRule}

@@ -33,7 +33,15 @@ export const HandwritingMaster: React.FC<HandwritingMasterProps> = ({
   initialChar,
   isLightMode = false
 }) => {
-  const isRu = user.language !== 'en';
+  const isRu = user.language === 'ru';
+  const getTtsLangForScript = (script?: string): string => {
+    if (script === 'arabic') return 'ar';
+    if (script === 'japanese') return 'ja';
+    if (script === 'hebrew') return 'he';
+    if (script === 'latin') return 'en';
+    if (script === 'cyrillic') return 'ru';
+    return 'en';
+  };
 
   // Tabs and selection
   const [currentTab, setCurrentTab] = useState<StageTab>('alphabet');
@@ -706,7 +714,7 @@ export const HandwritingMaster: React.FC<HandwritingMasterProps> = ({
                 <button
                   onClick={() => {
                     playSound('click');
-                    speakText(selectedItem.char, selectedItem.script === 'arabic' ? 'ar' : 'ru', false, user.preferredVoice, user.voiceProvider);
+                    speakText(selectedItem.char, getTtsLangForScript(selectedItem.script), false, user.preferredVoice, user.voiceProvider);
                   }}
                   className="p-2.5 rounded-xl bg-gray-800 hover:bg-blue-600 text-gray-300 hover:text-white transition-all active:scale-95"
                   title={isRu ? 'Озвучить' : 'Listen'}
@@ -900,7 +908,7 @@ export const HandwritingMaster: React.FC<HandwritingMasterProps> = ({
                 <button
                   onClick={() => {
                     playSound('click');
-                    speakText(selectedItem.exampleWord!.word, selectedItem.script === 'arabic' ? 'ar' : 'ru', false, user.preferredVoice, user.voiceProvider);
+                    speakText(selectedItem.exampleWord!.word, getTtsLangForScript(selectedItem.script), false, user.preferredVoice, user.voiceProvider);
                   }}
                   className="p-2 rounded-xl bg-blue-600/30 hover:bg-blue-600 text-blue-200 hover:text-white"
                 >

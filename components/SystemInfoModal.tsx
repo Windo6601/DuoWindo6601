@@ -80,11 +80,11 @@ export const SystemInfoModal: React.FC<SystemInfoModalProps> = ({
               {isXpOrVista 
                 ? ((lang === 'ru') ? 'Снято с поддержки (XP / Vista)' : 'Support Terminated')
                 : isOldIOS
-                  ? ((lang === 'ru') ? 'Старый iOS / iPad (< 14.0) — Не получится' : 'Legacy iOS / iPad (<14.0)')
+                  ? ((lang === 'ru') ? 'iOS 12 / <18.0 — Требуется iOS 18 / 2.7' : 'Legacy iOS (Requires iOS 18.0+ / 2.7)')
                   : isOldAndroid
-                    ? ((lang === 'ru') ? 'Старый Android (4.4 - 7.1) — Не получится' : 'Legacy Android (< 8.0)')
+                    ? ((lang === 'ru') ? 'Android 4.4–8.0 прекращён (с 10 дек. 2026)' : 'Android 4.4–8.0 Ended (Dec 10, 2026)')
                     : isOldBrowser
-                      ? ((lang === 'ru') ? 'Устаревший браузер' : 'Outdated Browser')
+                      ? ((lang === 'ru') ? 'Устаревший браузер (IE / Safari 12)' : 'Unsupported Browser (IE / Safari 12)')
                       : isOldMacLinux
                         ? ((lang === 'ru') ? 'Старый Mac / Linux' : 'Legacy Mac / Linux')
                         : ((lang === 'ru') ? 'Новый Систем: Поддерживается' : 'Modern System: Fully Supported')}
@@ -180,17 +180,17 @@ export const SystemInfoModal: React.FC<SystemInfoModalProps> = ({
             <div className="bg-gray-800/80 border border-gray-700 p-3 rounded-xl space-y-1">
               <span className="font-black text-sky-300 block">🍏📱 iOS & iPad (iPhone / iPad)</span>
               <p className="text-[11px] text-gray-400">
-                <span className="text-red-400 font-bold">🛑 Старые (iOS/iPad &lt; 14):</span> Не получится<br/>
-                <span className="text-emerald-400 font-bold">✅ Новый (iOS 15 - 18+):</span> Поддерживается
+                <span className="text-red-400 font-bold">🛑 iOS 12 и старее:</span> Прекращено (теряют связь с сервером, Safari без JS/Wasm)<br/>
+                <span className="text-emerald-400 font-bold">✅ Требуется iOS 18.0+ / iOS 2.7:</span> Поддерживается
               </p>
             </div>
 
             {/* Android */}
             <div className="bg-gray-800/80 border border-gray-700 p-3 rounded-xl space-y-1">
-              <span className="font-black text-gray-200 block">🤖 Android OS</span>
+              <span className="font-black text-gray-200 block">🤖 Android OS (с 10 декабря 2026 г.)</span>
               <p className="text-[11px] text-gray-400">
-                <span className="text-red-400 font-bold">🛑 Старые (4.4 - 7.1):</span> Не получится<br/>
-                <span className="text-emerald-400 font-bold">✅ Новый (8.0 - 15.0+):</span> Поддерживается
+                <span className="text-red-400 font-bold">🛑 Android 4.4–8.0:</span> Официально прекращено<br/>
+                <span className="text-emerald-400 font-bold">✅ Android 9 / 10 / 16+:</span> Стабильная работа (обычно 10+)
               </p>
             </div>
 
@@ -205,12 +205,28 @@ export const SystemInfoModal: React.FC<SystemInfoModalProps> = ({
 
             {/* Browsers */}
             <div className="bg-gray-800/80 border border-gray-700 p-3 rounded-xl space-y-1 sm:col-span-2">
-              <span className="font-black text-gray-200 block">🌐 Веб-Браузеры (PWA & Безопасность)</span>
+              <span className="font-black text-gray-200 block">🌐 Веб-Браузеры (JS / WebAssembly & Безопасность)</span>
               <p className="text-[11px] text-gray-400">
-                <span className="text-red-400 font-bold">🛑 Старые (IE11 / Mypal 78 XP / Safari &lt;14):</span> PWA обновления не получится<br/>
-                <span className="text-emerald-400 font-bold">✅ Новый (Chrome / Edge / Safari 16+ / Firefox 100+):</span> Полная поддержка
+                <span className="text-red-400 font-bold">🛑 Прекращены (Internet Explorer / Safari на iOS 12):</span> Нет JavaScript/WebAssembly — ошибка «Browser not supported» или зависание<br/>
+                <span className="text-emerald-400 font-bold">✅ Требуются актуальные (Google Chrome, Apple Safari, Mozilla Firefox, Microsoft Edge):</span> Полная поддержка
               </p>
             </div>
+          </div>
+
+          {/* Dec 10, 2026 Policy Notice */}
+          <div className="bg-red-950/40 border border-red-500/40 p-3.5 rounded-2xl space-y-1.5 text-[11px] text-red-100/90">
+            <p className="font-black text-red-300 uppercase tracking-wider">
+              📅 {(lang === 'ru') ? 'Политика DuoWindo6601 с 10 декабря 2026 года' : 'DuoWindo6601 Support Cutoff — December 10, 2026'}
+            </p>
+            <p>
+              • <strong>iOS 12 и старее:</strong> Приложение требует <strong>iOS 18.0+ / iOS 2.7</strong>. Устаревшие версии перестают подключаться к серверам из-за протоколов безопасности, а Safari на iOS 12 выдает «Browser not supported» или зависает (нет WebAssembly).
+            </p>
+            <p>
+              • <strong>Android 4.4–8.0:</strong> Официальная поддержка прекращена. Для стабильной работы требуется <strong>Android 9 / 10 / 16+</strong> (обычно Android 10 и выше).
+            </p>
+            <p>
+              • <strong>Браузеры:</strong> Поддержка <strong>Internet Explorer</strong> прекращена (требуется <strong>Microsoft Edge</strong>), а также актуальные <strong>Google Chrome, Apple Safari, Mozilla Firefox</strong>.
+            </p>
           </div>
         </div>
 
@@ -222,8 +238,8 @@ export const SystemInfoModal: React.FC<SystemInfoModalProps> = ({
           </h4>
           <p className="text-gray-300 text-[11px] leading-relaxed">
             {(lang === 'ru')
-              ? 'Прекращена поддержка устаревшего Microsoft Speech API 4.0, а также браузера Mypal 78.0.3 XP, OneCore API и Windows XP / Windows Server 2003. Осуществлен переход на Microsoft Speech API (SAPI) 5.3 в сочетании с современными Windows AI APIs и Web Speech API на мобильных устройствах iOS, iPad и Android.'
-              : 'Support ended for legacy Microsoft Speech API 4.0, Mypal 78.0.3 XP browser, OneCore API, and Windows XP / Windows Server 2003. Upgraded to Microsoft Speech API (SAPI) 5.3 alongside modern on-device Windows AI speech recognition APIs and Web Speech API on iOS, iPad and Android.'}
+              ? 'Прекращена поддержка устаревшего Microsoft Speech API 4.0, браузера Mypal 78.0.3 XP, Internet Explorer, Android 4.4–8.0 и iOS 12 и старее. Осуществлен переход на Microsoft Speech API (SAPI) 5.3, современные протоколы безопасности и WebAssembly в Google Chrome, Apple Safari (iOS 18.0+ / iOS 2.7), Mozilla Firefox и Microsoft Edge.'
+              : 'Support ended for legacy Microsoft Speech API 4.0, Mypal 78.0.3 XP, Internet Explorer, Android 4.4–8.0, and iOS 12 & older. Upgraded to SAPI 5.3, modern security protocols, and WebAssembly across Google Chrome, Apple Safari (iOS 18.0+ / iOS 2.7), Mozilla Firefox, and Microsoft Edge.'}
           </p>
         </div>
 
@@ -278,7 +294,7 @@ export const SystemInfoModal: React.FC<SystemInfoModalProps> = ({
               </div>
             </button>
 
-            {/* Apple iOS or iPad Old (< 14) */}
+            {/* Apple iOS or iPad Old (iOS 12 и старее) */}
             <button
               onClick={() => onSetSimMode('ios_old')}
               className={`p-2.5 rounded-xl border text-left transition-all flex items-center space-x-2 cursor-pointer ${
@@ -289,12 +305,12 @@ export const SystemInfoModal: React.FC<SystemInfoModalProps> = ({
             >
               <span>📱</span>
               <div className="flex-1 min-w-0">
-                <span className="block truncate font-black">{(lang === 'ru') ? 'Старый iOS / iPad (<14)' : 'Old iOS / iPad (<14)'}</span>
-                <span className="text-[10px] opacity-75 block">{(lang === 'ru') ? '🛑 Старая (Не получится)' : '🛑 Legacy iOS / iPad'}</span>
+                <span className="block truncate font-black">{(lang === 'ru') ? 'Старый iOS 12 и старее' : 'Old iOS 12 & older'}</span>
+                <span className="text-[10px] opacity-75 block">{(lang === 'ru') ? '🛑 Прекращён (нужен iOS 18 / 2.7)' : '🛑 Requires iOS 18.0+ / 2.7'}</span>
               </div>
             </button>
 
-            {/* Apple iOS or iPad New (15-18+) */}
+            {/* Apple iOS or iPad New (iOS 18.0+ / iOS 2.7) */}
             <button
               onClick={() => onSetSimMode('ios_new')}
               className={`p-2.5 rounded-xl border text-left transition-all flex items-center space-x-2 cursor-pointer ${
@@ -305,12 +321,12 @@ export const SystemInfoModal: React.FC<SystemInfoModalProps> = ({
             >
               <span>🍏</span>
               <div className="flex-1 min-w-0">
-                <span className="block truncate font-black">{(lang === 'ru') ? 'Новый iOS / iPad (15-18+)' : 'New iOS / iPad (15-18+)'}</span>
+                <span className="block truncate font-black">{(lang === 'ru') ? 'Новый iOS 18.0+ / iOS 2.7' : 'New iOS 18.0+ / iOS 2.7'}</span>
                 <span className="text-[10px] opacity-75 block">{(lang === 'ru') ? '✅ Новый Систем' : '✅ Modern iOS/iPad'}</span>
               </div>
             </button>
 
-            {/* Android Old (Старая система) */}
+            {/* Android Old (4.4–8.0) */}
             <button
               onClick={() => onSetSimMode('android_old')}
               className={`p-2.5 rounded-xl border text-left transition-all flex items-center space-x-2 cursor-pointer ${
@@ -321,12 +337,12 @@ export const SystemInfoModal: React.FC<SystemInfoModalProps> = ({
             >
               <span>🤖</span>
               <div className="flex-1 min-w-0">
-                <span className="block truncate font-black">{(lang === 'ru') ? 'Старый Android (4-7)' : 'Old Android (4-7)'}</span>
-                <span className="text-[10px] opacity-75 block">{(lang === 'ru') ? '🛑 Старая (Не получится)' : '🛑 Old Android'}</span>
+                <span className="block truncate font-black">{(lang === 'ru') ? 'Старый Android (4.4–8.0)' : 'Old Android (4.4–8.0)'}</span>
+                <span className="text-[10px] opacity-75 block">{(lang === 'ru') ? '🛑 Прекращён (10 дек. 2026)' : '🛑 Ended (Dec 10, 2026)'}</span>
               </div>
             </button>
 
-            {/* Android New (Новая система) */}
+            {/* Android New (9 / 10 / 16+) */}
             <button
               onClick={() => onSetSimMode('android_new')}
               className={`p-2.5 rounded-xl border text-left transition-all flex items-center space-x-2 cursor-pointer ${
@@ -337,8 +353,8 @@ export const SystemInfoModal: React.FC<SystemInfoModalProps> = ({
             >
               <span>📱</span>
               <div className="flex-1 min-w-0">
-                <span className="block truncate font-black">{(lang === 'ru') ? 'Новый Android (8-15)' : 'New Android (8-15)'}</span>
-                <span className="text-[10px] opacity-75 block">{(lang === 'ru') ? '✅ Новый Систем' : '✅ Modern Android'}</span>
+                <span className="block truncate font-black">{(lang === 'ru') ? 'Новый Android (9/10/16+)' : 'New Android (9/10/16+)'}</span>
+                <span className="text-[10px] opacity-75 block">{(lang === 'ru') ? '✅ Новый Систем (10+)' : '✅ Modern Android 10+'}</span>
               </div>
             </button>
 
@@ -385,8 +401,8 @@ export const SystemInfoModal: React.FC<SystemInfoModalProps> = ({
             >
               <span>🌐</span>
               <div className="flex-1 min-w-0">
-                <span className="block truncate font-black">{(lang === 'ru') ? 'Старый Браузер (IE/Legacy)' : 'Old Browser (IE/Legacy)'}</span>
-                <span className="text-[10px] opacity-75 block">{(lang === 'ru') ? '🛑 Старая (Не получится)' : '🛑 Browser Check'}</span>
+                <span className="block truncate font-black">{(lang === 'ru') ? 'Старый Браузер (IE / Safari 12)' : 'Old Browser (IE / Safari 12)'}</span>
+                <span className="text-[10px] opacity-75 block">{(lang === 'ru') ? '🛑 Нужен Edge/Chrome/Firefox' : '🛑 Requires Edge/Chrome/Firefox'}</span>
               </div>
             </button>
 

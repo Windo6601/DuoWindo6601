@@ -27,6 +27,8 @@ export interface SoundIllusionItem {
   optionsEn: { id: string; text: string; isReal: boolean; explanation: string }[];
   speechText?: string;
   speechLang?: string;
+  speechTextEn?: string;
+  speechLangEn?: string;
 }
 
 export interface WhatYouHeardExercise {
@@ -299,6 +301,8 @@ export const SOUND_ILLUSIONS_CATALOG: SoundIllusionItem[] = [
     illusionType: 'mcgurk',
     speechText: 'ба ба ба',
     speechLang: 'ru',
+    speechTextEn: 'ba ba ba',
+    speechLangEn: 'en',
     audioPromptRu: 'Послушайте звук с закрытыми глазами и затем посмотрите на артикуляцию.',
     audioPromptEn: 'Listen with closed eyes, then look at the articulation animation.',
     whatYouHearRu: 'При взгляде на лицо диктора звук кажется явным «ДА» или «ТА».',

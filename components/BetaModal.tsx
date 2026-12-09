@@ -93,10 +93,15 @@ export const BetaModal: React.FC<BetaModalProps> = ({
     }));
   };
 
+  const isRu = user.language === 'ru';
+
   const handleTestTts = async () => {
     playSound('click');
     try {
-      await speakText('Добро пожаловать в Бета-Центр DuoWindo6601!', user.language || 'ru');
+      await speakText(
+        isRu ? 'Добро пожаловать в Бета-Центр DuoWindo6601!' : 'Welcome to the DuoWindo6601 Beta Center!',
+        user.language || 'ru'
+      );
     } catch {
       playSound('correct');
     }
@@ -145,7 +150,6 @@ export const BetaModal: React.FC<BetaModalProps> = ({
     }
   };
 
-  const isRu = user.language === 'ru';
   const isBetaMember = Boolean(user.isBetaTester);
 
   if (!isBetaMember) {
@@ -258,21 +262,21 @@ export const BetaModal: React.FC<BetaModalProps> = ({
         <div className="bg-purple-950/40 border border-purple-500/30 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
           <div className="flex items-center space-x-3">
             <span className="font-bold text-gray-300">
-              Статус подписки: <strong className="text-amber-400 uppercase">{user.subscription}</strong>
+              {isRu ? 'Статус подписки:' : 'Subscription:'} <strong className="text-amber-400 uppercase">{user.subscription}</strong>
             </span>
             <span className="text-gray-500">|</span>
             <span className="font-bold text-gray-300">
-              Кристаллы: <strong className="text-duo-blue">{user.gems} 💎</strong>
+              {isRu ? 'Кристаллы:' : 'Gems:'} <strong className="text-duo-blue">{user.gems} 💎</strong>
             </span>
           </div>
           <div className="flex items-center space-x-2">
             {user.isBetaTester && (
               <span className="bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 px-2 py-0.5 rounded-full font-black text-[10px] uppercase">
-                ✅ Бета-тестер ({user.betaTestedCourses?.length || 1} курсов)
+                {isRu ? `✅ Бета-тестер (${user.betaTestedCourses?.length || 1} курсов)` : `✅ Beta Tester (${user.betaTestedCourses?.length || 1} courses)`}
               </span>
             )}
             <span className="font-bold text-gray-300">
-              Язык: <strong className="text-emerald-400 uppercase">{user.language}</strong>
+              {isRu ? 'Язык:' : 'Language:'} <strong className="text-emerald-400 uppercase">{user.language}</strong>
             </span>
           </div>
         </div>
@@ -327,6 +331,9 @@ export const BetaModal: React.FC<BetaModalProps> = ({
                 playSound('click');
                 setSelectedSpeakerLang(code);
                 const mappedLang = code === 'zs' ? 'zh' : code;
+                try {
+                  localStorage.setItem('duo_ui_lang_updated_at', Date.now().toString());
+                } catch {}
                 setUser(prev => ({
                   ...prev,
                   language: mappedLang as any

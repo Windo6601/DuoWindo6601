@@ -37,7 +37,7 @@ export const AudioWhatHeardQuiz: React.FC<AudioWhatHeardQuizProps> = ({
   speakText,
   isLightMode = false,
 }) => {
-  const isRu = (user.language || 'ru') !== 'en';
+  const isRu = user.language === 'ru';
   const difficultyLevel: 'easy' | 'medium' | 'hard' =
     user.difficultyLevel === 'easy' ? 'easy' : user.difficultyLevel === 'medium' ? 'medium' : 'hard';
 

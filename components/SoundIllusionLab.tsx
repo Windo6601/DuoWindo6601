@@ -28,7 +28,7 @@ export const SoundIllusionLab: React.FC<SoundIllusionLabProps> = ({
   speakText,
   isLightMode = false,
 }) => {
-  const isRu = (user.language || 'ru') !== 'en';
+  const isRu = user.language === 'ru';
   const difficultyLevel: 'easy' | 'medium' | 'hard' =
     user.difficultyLevel === 'easy' ? 'easy' : user.difficultyLevel === 'medium' ? 'medium' : 'hard';
   const [selectedIllusionIdx, setSelectedIllusionIdx] = useState<number>(0);
@@ -82,9 +82,11 @@ export const SoundIllusionLab: React.FC<SoundIllusionLabProps> = ({
       playTritoneParadox();
       playTimerRef.current = setTimeout(() => setIsPlaying(false), 2500);
     } else if (currentIllusion.speechText) {
+      const speechPhrase = !isRu && currentIllusion.speechTextEn ? currentIllusion.speechTextEn : currentIllusion.speechText;
+      const speechLocale = !isRu && currentIllusion.speechLangEn ? currentIllusion.speechLangEn : (currentIllusion.speechLang || 'en');
       speakText(
-        currentIllusion.speechText,
-        currentIllusion.speechLang || 'en',
+        speechPhrase,
+        speechLocale,
         false,
         user.preferredVoice,
         user.voiceProvider
@@ -372,7 +374,7 @@ export const SoundIllusionLab: React.FC<SoundIllusionLabProps> = ({
                   >
                     <span className="flex-1 pr-3">{opt.text}</span>
                     <span className="shrink-0 text-base">
-                      {isSelected ? (opt.isReal ? '✅ Реальность' : '❌ Иллюзия') : '👉'}
+                      {isSelected ? (opt.isReal ? (isRu ? '✅ Реальность' : '✅ Real') : (isRu ? '❌ Иллюзия' : '❌ Illusion')) : '👉'}
                     </span>
                   </button>
                 );

@@ -52,7 +52,7 @@ export const GoogleRecaptcha: React.FC<GoogleRecaptchaProps> = ({
   const [isApiLoaded, setIsApiLoaded] = useState<boolean>(false);
   const [isVerifying, setIsVerifying] = useState<boolean>(false);
   const [internalToken, setInternalToken] = useState<string | null>(null);
-  const isRu = language !== 'en';
+  const isRu = language === 'ru';
 
   const siteKey = (firebaseConfig as any)?.recaptchaSiteKey?.trim() || DEFAULT_TEST_SITEKEY;
 

@@ -7,18 +7,29 @@ export const Mascot: React.FC<{
     variant?: 'default' | 'math' | 'music' | 'chess';
 }> = ({ emotion = 'neutral', className = "w-48 h-48", variant = 'default' }) => {
   const isDancing = emotion === 'dance' || emotion === 'celebrate';
+  const isHappy = emotion === 'happy';
+  const isJoyful = isDancing || isHappy;
+  const containerAnim = emotion === 'celebrate'
+    ? 'animate-duo-bounce-joy'
+    : emotion === 'dance'
+    ? 'animate-duo-dance'
+    : isHappy
+    ? 'animate-duo-happy-bob'
+    : '';
   
   return (
-    <div className={`relative mx-auto ${className} ${isDancing ? 'animate-duo-dance' : ''}`}>
+    <div className={`relative mx-auto ${className} ${containerAnim}`}>
        {/* Celebratory Floating Sparkles & Confetti */}
-       {isDancing && (
+       {isJoyful && (
          <div className="absolute inset-0 pointer-events-none z-20 overflow-visible">
            <svg viewBox="0 0 200 200" className="w-full h-full overflow-visible">
              <path d="M 30 40 L 35 50 L 45 52 L 37 60 L 40 70 L 30 63 L 20 70 L 23 60 L 15 52 L 25 50 Z" fill="#FFC800" className="animate-sparkle" style={{ animationDelay: '0s' }} />
-             <path d="M 170 35 L 174 43 L 183 45 L 176 52 L 179 60 L 170 54 L 161 60 L 164 52 L 157 45 L 166 43 Z" fill="#FF4B4B" className="animate-sparkle" style={{ animationDelay: '0.2s' }} />
+             <path d="M 170 35 L 174 43 L 183 45 L 176 52 L 179 60 L 170 54 L 161 60 L 164 52 L 157 45 L 166 43 Z" fill={isDancing ? '#FF4B4B' : '#38BDF8'} className="animate-sparkle" style={{ animationDelay: '0.2s' }} />
              <circle cx="20" cy="110" r="4" fill="#58CC02" className="animate-sparkle" style={{ animationDelay: '0.4s' }} />
              <circle cx="180" cy="110" r="5" fill="#1CB0F6" className="animate-sparkle" style={{ animationDelay: '0.15s' }} />
-             <rect x="95" y="10" width="6" height="6" rx="1" fill="#FF9600" className="animate-sparkle" style={{ animationDelay: '0.3s' }} transform="rotate(45 98 13)" />
+             {isDancing && (
+               <rect x="95" y="10" width="6" height="6" rx="1" fill="#FF9600" className="animate-sparkle" style={{ animationDelay: '0.3s' }} transform="rotate(45 98 13)" />
+             )}
            </svg>
          </div>
        )}
@@ -35,14 +46,22 @@ export const Mascot: React.FC<{
 
       <svg viewBox="0 0 200 200" className="w-full h-full drop-shadow-2xl">
         {/* Wings */}
-        <path d="M10 100 Q 5 70 40 80 L 45 130 Z" fill="#003366" className={isDancing ? 'animate-wing-left' : ''} /> 
-        <path d="M190 100 Q 195 70 160 80 L 155 130 Z" fill="#003366" className={isDancing ? 'animate-wing-right' : ''} />
+        <path d="M10 100 Q 5 70 40 80 L 45 130 Z" fill="#003366" className={isJoyful ? 'animate-wing-left' : ''} /> 
+        <path d="M190 100 Q 195 70 160 80 L 155 130 Z" fill="#003366" className={isJoyful ? 'animate-wing-right' : ''} />
         
         {/* Body */}
         <path d="M50 60 Q 100 20 150 60 L 160 160 Q 100 190 40 160 Z" fill="#0047AB" />
         
         {/* Face Mask Area */}
         <path d="M55 70 Q 75 50 100 80 Q 125 50 145 70 Q 155 100 135 120 Q 100 130 65 120 Q 45 100 55 70" fill="#0056D2" />
+
+        {/* Dynamic Rosy Cheeks on Joyful Emotions */}
+        {isJoyful && (
+          <g className="animate-duo-cheek-glow">
+            <ellipse cx="60" cy="112" rx="9" ry="5" fill="#fb7185" opacity="0.7" />
+            <ellipse cx="140" cy="112" rx="9" ry="5" fill="#fb7185" opacity="0.7" />
+          </g>
+        )}
 
         {/* Eyes */}
         <g transform="translate(0, 5)">
@@ -60,18 +79,20 @@ export const Mascot: React.FC<{
             )}
             {emotion === 'happy' && (
                 <>
-                 <path d="M60 90 Q 75 75 90 90" stroke="#131F24" strokeWidth="4" fill="none" />
-                 <path d="M110 90 Q 125 75 140 90" stroke="#131F24" strokeWidth="4" fill="none" />
+                 <path d="M58 92 Q 75 72 92 92" stroke="#131F24" strokeWidth="5.5" strokeLinecap="round" fill="none" />
+                 <path d="M108 92 Q 125 72 142 92" stroke="#131F24" strokeWidth="5.5" strokeLinecap="round" fill="none" />
+                 <circle cx="64" cy="79" r="2.5" fill="#FFC800" />
+                 <circle cx="136" cy="79" r="2.5" fill="#FFC800" />
                 </>
             )}
             {isDancing && (
                 <>
-                 {/* Celebratory Dancing Eyes (^ ^) */}
+                 {/* Celebratory Star/Crescent Eyes (^ ^) */}
                  <path d="M56 94 Q 75 70 94 94" stroke="#131F24" strokeWidth="6" strokeLinecap="round" fill="none" />
                  <path d="M106 94 Q 125 70 144 94" stroke="#131F24" strokeWidth="6" strokeLinecap="round" fill="none" />
-                 {/* Sparkle highlights near eyes */}
-                 <circle cx="62" cy="78" r="3" fill="#FFC800" />
-                 <circle cx="138" cy="78" r="3" fill="#FFC800" />
+                 {/* Golden sparkles */}
+                 <path d="M62 73 L64 78 L69 79 L64 81 L62 86 L60 81 L55 79 L60 78 Z" fill="#FFC800" />
+                 <path d="M138 73 L140 78 L145 79 L140 81 L138 86 L136 81 L131 79 L136 78 Z" fill="#FFC800" />
                 </>
             )}
             {emotion === 'confused' && (
@@ -116,9 +137,9 @@ export const Mascot: React.FC<{
         </g>
 
         {/* Beak / Mouth */}
-        {isDancing ? (
+        {isJoyful ? (
             <g>
-              {/* Wide open celebratory mouth */}
+              {/* Wide open celebratory / cheerful smiling mouth */}
               <path d="M85 112 Q 100 138 115 112 Q 100 108 85 112" fill="#FF8C00" stroke="#D6A600" strokeWidth="1.5" />
               <path d="M88 116 Q 100 134 112 116 Z" fill="#FF4B4B" />
               <path d="M92 124 Q 100 132 108 124 Z" fill="#FF8080" />
@@ -165,7 +186,7 @@ export const Mascot: React.FC<{
         )}
 
         {/* Feet */}
-        <g className={isDancing ? 'animate-feet-tap' : ''}>
+        <g className={isJoyful ? 'animate-feet-tap' : ''}>
           <ellipse cx="80" cy="185" rx="15" ry="8" fill="#FF8C00" />
           <ellipse cx="120" cy="185" rx="15" ry="8" fill="#FF8C00" />
         </g>

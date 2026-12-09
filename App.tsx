@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import confetti from 'canvas-confetti';
 import { doc, getDoc, setDoc, onSnapshot, serverTimestamp } from 'firebase/firestore';
 import { signInWithPopup, signOut, onAuthStateChanged, User as FirebaseUser } from 'firebase/auth';
-import { auth, db, googleProvider, handleFirestoreError, OperationType } from './firebase';
+import { auth, db, googleProvider, handleFirestoreError, OperationType, testFirestoreConnection } from './firebase';
 import { MultiUserShareModal } from './components/MultiUserShareModal';
 import { AppScreen, Exercise, MathDifficulty, UserProgress, Course, WordToken, LeaderboardEntry, SubscriptionTier, RoleplayMessage, CharacterAvatarConfig } from './types';
 import { Chess, Square } from 'chess.js';
@@ -59,6 +59,13 @@ import { IncognitoRestrictionsModal } from './components/IncognitoRestrictionsMo
 import { IncognitoDataExportModal } from './components/IncognitoDataExportModal';
 import { FirebaseExportModal } from './components/FirebaseExportModal';
 import { DataDeletionModal, isUserAdminAccount } from './components/DataDeletionModal';
+import { ResetProgressModal } from './components/ResetProgressModal';
+import {
+  enqueueOfflineProgress,
+  flushOfflineProgressQueue,
+  getOfflinePendingCount,
+  clearOfflineProgressQueue,
+} from './services/offlineSyncQueueService';
 import { CensorshipSettingsCard } from './components/CensorshipSettingsCard';
 import { censorText, validateSafeName } from './services/censorshipService';
 import { DataTransferExpertModal } from './components/DataTransferExpertModal';
@@ -2125,16 +2132,16 @@ const TRANSLATIONS: Record<string, any> = {
     typingPlaceholder: 'Напишите сообщение...',
     sendBtn: 'Отправить',
     recordingToastText: '🎙 Запись речи... Нажмите микрофон еще раз для отправки',
-    browserWarningTitle: 'Экран предупреждения: старый браузер не поддерживается',
-    browserWarningSub: 'Проверка совместимости платформы DuoWindo6601',
-    browserCompatibleTitle: 'Новый Браузер и современная ОС (Windows / Linux / macOS / Android):',
-    browserCompatibleDesc: 'Ваша система полностью совместима! Предупреждений нет. Все функции, Gemini API и голосовой ввод работают отлично.',
-    browserOutdatedTitle: 'Обнаружен устаревший браузер или неподдерживаемая ОС:',
-    browserOutdatedDesc: 'Ваша система устарела (устаревший браузер или Windows XP / Windows Vista).',
-    sysMessageLabel: 'Сообщение системы:',
-    sysMessageDesc: 'К сожалению, ваш текущий браузер больше не поддерживается. Чтобы продолжить использовать Duowindo6601 обновитесь до современного браузера или Windows XP/Windows Vista не поддерживается',
-    riskLabel: 'Риск:',
-    riskDesc: 'Могут некорректно работать Gemini API',
+    browserWarningTitle: 'Экран предупреждения: старый браузер или ОС не поддерживаются (10 декабря 2026 г.)',
+    browserWarningSub: 'Проверка совместимости платформы DuoWindo6601 (Android 9/10/16+, iOS 18.0+ / iOS 2.7, современные браузеры)',
+    browserCompatibleTitle: 'Новый Браузер и современная ОС (Windows / macOS / Linux / Android 9–16+ / iOS 18+):',
+    browserCompatibleDesc: 'Ваша система полностью совместима! Предупреждений нет. Все функции, WebAssembly, Gemini API и голосовой ввод работают отлично.',
+    browserOutdatedTitle: 'Обнаружен устаревший браузер или неподдерживаемая ОС (политика от 10 декабря 2026 г.):',
+    browserOutdatedDesc: 'Ваша система устарела: Android 4.4–8.0, iOS 12 и старее (< 18.0), Windows XP/Vista, Internet Explorer или старый Safari не поддерживаются.',
+    sysMessageLabel: 'Сообщение системы (10 декабря 2026 г.):',
+    sysMessageDesc: 'С 10 декабря 2026 г. прекращена поддержка Android 4.4–8.0, iOS 12 и старее, а также устаревших браузеров (включая Internet Explorer и встроенный Safari на iOS 12). Для работы DuoWindo6601 требуются Android 9/10/16+ (обычно 10+), iOS 18.0+ / iOS 2.7 и актуальные Google Chrome, Apple Safari, Mozilla Firefox или Microsoft Edge.',
+    riskLabel: 'Риск и ошибки совместимости:',
+    riskDesc: 'Устаревшие протоколы безопасности прерывают связь с серверами; браузеры без JavaScript/WebAssembly (например, Safari на iOS 12 или IE) выдают «Browser not supported» или зависают при загрузке; Gemini API может работать некорректно.',
     winOsSupportLabel: 'Сроки поддержки операционных систем Windows:',
     win7Desc: 'Полное прекращение поддержки',
     win7Status: '❌ Прекращена (14 января 2020 г.)',
@@ -2145,8 +2152,15 @@ const TRANSLATIONS: Record<string, any> = {
     win11Desc: 'Общей даты закрытия проекта нет, поддержка зависит от версии',
     win11Status: '✅ Версия 24H2 до 13 окт. 2026 г.',
     win11Note: '* Срок поддержки зависит от ежегодных крупных обновлений. Версия 24H2 (Home/Pro) поддерживается до 13 октября 2026 года.',
-    modernBrowsersLabel: 'Рекомендуемые современные браузеры:',
+    modernBrowsersLabel: 'Рекомендуемые актуальные браузеры (IE прекращён — требуется Edge):',
     downloadBtn: 'Скачать',
+    sysCheckerTitle: 'Проверка системы: DuoWindo6601 System Checker',
+    sysCheckerSub: 'Требуются: Android 9/10/16+, iOS 18.0+ / iOS 2.7, Chrome / Safari / Firefox / Edge (с 10 дек. 2026 г.)',
+    openSysCheckerBtn: 'Открыть System Checker',
+    currentOsLabel: 'Текущая ОС:',
+    browserLabel: 'Браузер:',
+    modernSystemBadge: '✅ Новый Систем: Поддерживается',
+    oldSystemBadge: '🛑 Старые Системы: Прекращено',
     sslTitle: 'Сертификат SSL (WR2 / Новый сайт)',
     sslDesc: 'Данное подтверждение: издатель сертификата — сайт WR2. Серверу успешно удалось предоставить журналы прозрачности.',
     mobileSimTitle: 'Тест-стенд Мобильный Симулятор',
@@ -2367,16 +2381,16 @@ const TRANSLATIONS: Record<string, any> = {
     typingPlaceholder: 'Type a message...',
     sendBtn: 'Send',
     recordingToastText: '🎙 Recording speech... Tap mic again to send',
-    browserWarningTitle: 'Warning Screen: Old browser not supported',
-    browserWarningSub: 'DuoWindo6601 platform compatibility check',
-    browserCompatibleTitle: 'Modern Browser & Current OS (Windows / Linux / macOS / Android):',
-    browserCompatibleDesc: 'Your system is fully compatible! No warnings. All features, Gemini API, and voice input work perfectly.',
-    browserOutdatedTitle: 'Outdated browser or unsupported OS detected:',
-    browserOutdatedDesc: 'Your system is outdated (legacy browser or Windows XP / Windows Vista).',
-    sysMessageLabel: 'System message:',
-    sysMessageDesc: 'Unfortunately, your current browser is no longer supported. To continue using Duowindo6601, please update to a modern browser. Windows XP/Windows Vista are not supported.',
-    riskLabel: 'Risk:',
-    riskDesc: 'Gemini API may not work correctly',
+    browserWarningTitle: 'Warning Screen: Old OS or browser not supported (Dec 10, 2026)',
+    browserWarningSub: 'DuoWindo6601 platform compatibility check (Android 9/10/16+, iOS 18.0+ / iOS 2.7, Modern Browsers)',
+    browserCompatibleTitle: 'Modern Browser & Current OS (Windows / macOS / Linux / Android 9–16+ / iOS 18+):',
+    browserCompatibleDesc: 'Your system is fully compatible! No warnings. All features, WebAssembly, Gemini API, and voice input work perfectly.',
+    browserOutdatedTitle: 'Outdated browser or unsupported OS detected (December 10, 2026 cutoff):',
+    browserOutdatedDesc: 'Your system is discontinued: Android 4.4–8.0, iOS 12 & older (< 18.0), Windows XP/Vista, Internet Explorer, or legacy Safari are unsupported.',
+    sysMessageLabel: 'System message (December 10, 2026):',
+    sysMessageDesc: 'Effective December 10, 2026, support is discontinued for Android 4.4–8.0, iOS 12 & older, and outdated browsers (including Internet Explorer & built-in Safari on iOS 12). DuoWindo6601 requires Android 9/10/16+ (typically 10+), iOS 18.0+ / iOS 2.7, and up-to-date Google Chrome, Apple Safari, Mozilla Firefox, or Microsoft Edge.',
+    riskLabel: 'Risk & Compatibility Errors:',
+    riskDesc: 'Outdated security protocols drop server connections; legacy browsers without JavaScript/WebAssembly (such as iOS 12 Safari or IE) show "Browser not supported" or freeze on load; Gemini API may fail.',
     winOsSupportLabel: 'Windows Operating System Support Lifecycles:',
     win7Desc: 'End of support lifecycle',
     win7Status: '❌ Ended (January 14, 2020)',
@@ -2387,8 +2401,15 @@ const TRANSLATIONS: Record<string, any> = {
     win11Desc: 'No general end date, support depends on the version',
     win11Status: '✅ Version 24H2 until Oct 13, 2026',
     win11Note: '* Support lifecycle depends on annual feature updates. Version 24H2 (Home/Pro) is supported until October 13, 2026.',
-    modernBrowsersLabel: 'Recommended modern browsers:',
+    modernBrowsersLabel: 'Required modern browsers (IE discontinued — Microsoft Edge required):',
     downloadBtn: 'Download',
+    sysCheckerTitle: 'System Compatibility: DuoWindo6601 System Checker',
+    sysCheckerSub: 'Requires Android 9/10/16+, iOS 18.0+ / iOS 2.7, Chrome / Safari / Firefox / Edge (Dec 10, 2026)',
+    openSysCheckerBtn: 'Open System Checker',
+    currentOsLabel: 'Current OS:',
+    browserLabel: 'Browser:',
+    modernSystemBadge: '✅ Modern System: Supported',
+    oldSystemBadge: '🛑 Old System: Discontinued',
     sslTitle: 'SSL Certificate (WR2 / New Site)',
     sslDesc: 'Confirmation that the certificate issuer is the WR2 site. The server successfully presented transparency logs.',
     mobileSimTitle: 'Mobile Simulator Test Bench',
@@ -5199,12 +5220,31 @@ const getTodayChallenge = () => {
   const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
   const [authLoading, setAuthLoading] = useState<boolean>(true);
   const initialSyncComplete = useRef<boolean>(false);
+  const userRef = useRef<UserProgress>(user);
+  useEffect(() => {
+    userRef.current = user;
+  }, [user]);
+  const [pendingOfflineSyncCount, setPendingOfflineSyncCount] = useState<number>(() => getOfflinePendingCount());
   const [lastSyncTime, setLastSyncTime] = useState<string>(() => {
     return localStorage.getItem('duo_last_synced_time_6601') || new Date().toLocaleTimeString();
   });
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
   const [firestoreCacheStatus, setFirestoreCacheStatus] = useState<FirestoreCacheStatus>(() => getFirestoreCacheStatus());
   const [isPurgingFirestoreCache, setIsPurgingFirestoreCache] = useState<boolean>(false);
+
+  useEffect(() => {
+    const syncBadge = (ev: Event) => {
+      const custom = ev as CustomEvent<{ pendingCount?: number; syncedAt?: string | null }>;
+      setPendingOfflineSyncCount(custom.detail?.pendingCount ?? getOfflinePendingCount());
+      if (custom.detail?.syncedAt) {
+        const nowStr = new Date().toLocaleTimeString();
+        setLastSyncTime(nowStr);
+        try { localStorage.setItem('duo_last_synced_time_6601', nowStr); } catch {}
+      }
+    };
+    window.addEventListener('duowindo_offline_queue_changed', syncBadge);
+    return () => window.removeEventListener('duowindo_offline_queue_changed', syncBadge);
+  }, []);
 
   // Initialize automated Firestore cache maintenance (auto-purge if inactive > 30 days)
   useEffect(() => {
@@ -5216,13 +5256,30 @@ const getTodayChallenge = () => {
     });
   }, []);
 
-  // Listen for online and offline network events to enforce strictly online lessons & writing
+  // Listen for online/offline events and flush queued offline progress to Firebase on reconnect
   useEffect(() => {
-    const handleOnline = () => {
+    const handleOnline = async () => {
+      const fUid = auth.currentUser?.uid;
+      let flushedNow = false;
+      if (fUid && getOfflinePendingCount() > 0) {
+        await testFirestoreConnection();
+        const res = await flushOfflineProgressQueue(fUid);
+        if (res.flushed) {
+          flushedNow = true;
+          setPendingOfflineSyncCount(0);
+          const nowStr = new Date().toLocaleTimeString();
+          setLastSyncTime(nowStr);
+          try { localStorage.setItem('duo_last_synced_time_6601', nowStr); } catch {}
+        }
+      }
       setToast(
         user.language === 'ru'
-          ? '🌐 Подключение к интернету восстановлено! Работает без VPN и использует VPN.'
-          : '🌐 Internet connection restored! Works without VPN and with VPN.'
+          ? (flushedNow
+              ? '🌐 Сеть восстановлена! Офлайн-прогресс синхронизирован с Firebase.'
+              : '🌐 Подключение к интернету восстановлено!')
+          : (flushedNow
+              ? '🌐 Connection restored! Offline progress synced with Firebase.'
+              : '🌐 Internet connection restored!')
       );
     };
 
@@ -5230,16 +5287,18 @@ const getTodayChallenge = () => {
       notifyNetworkOffline();
       setToast(
         user.language === 'ru'
-          ? '📡 Нет подключения к интернету. Для работы DuoWindo6601 нужен интернет. Включите Wi-Fi или мобильные данные и попробуйте снова'
-          : '📡 No internet connection. DuoWindo6601 requires internet. Turn on Wi-Fi or mobile data and try again.'
+          ? '⚡ Офлайн-режим: обучение продолжается локально, прогресс сохранится и синхронизируется при подключении.'
+          : '⚡ Offline mode active: lessons work locally and progress will sync upon reconnection.'
       );
     };
 
     window.addEventListener('online', handleOnline);
+    window.addEventListener('duowindo_network_online', handleOnline);
     window.addEventListener('offline', handleOffline);
 
     return () => {
       window.removeEventListener('online', handleOnline);
+      window.removeEventListener('duowindo_network_online', handleOnline);
       window.removeEventListener('offline', handleOffline);
     };
   }, [user.language]);
@@ -5330,22 +5389,38 @@ const getTodayChallenge = () => {
         second: '2-digit'
       });
       if (firebaseUser) {
-        const userRef = doc(db, 'users', firebaseUser.uid);
-        await setDoc(userRef, sanitizeForFirestore({
+        if (typeof navigator !== 'undefined' && !navigator.onLine) {
+          enqueueOfflineProgress(user, firebaseUser.uid, 'offline');
+          setPendingOfflineSyncCount(getOfflinePendingCount());
+          setToast(user.language === 'ru'
+            ? '📦 Нет сети — прогресс добавлен в локальную очередь и отправится в Firebase автоматически.'
+            : '📦 Offline — progress queued locally and will auto-sync with Firebase.');
+          return;
+        }
+        const userRefDoc = doc(db, 'users', firebaseUser.uid);
+        await setDoc(userRefDoc, sanitizeForFirestore({
           ...user,
           updatedAt: serverTimestamp()
         }, true), { merge: true });
+        clearOfflineProgressQueue();
+        setPendingOfflineSyncCount(0);
         setLastSyncTime(nowStr);
         localStorage.setItem('duo_last_synced_time_6601', nowStr);
         setToast(user.language === 'ru' ? `☁️ Облачная синхронизация Firestore завершена (${nowStr})` : `☁️ Cloud sync completed with Firestore (${nowStr})`);
       } else {
         setLastSyncTime(nowStr);
         localStorage.setItem('duo_last_synced_time_6601', nowStr);
-        setToast(user.language === 'ru' ? `💾 Локальный кэш обновлен (${nowStr}). Готов к выгрузке при подключении!` : `💾 Local cache refreshed (${nowStr}). Ready to sync upon connection!`);
+        setToast(user.language === 'ru' ? `💾 Локальный кэш обновлен (${nowStr}). Готов к выгрузке при входе!` : `💾 Local cache refreshed (${nowStr}). Ready to sync when signed in!`);
       }
     } catch (err: any) {
       console.error('Force sync error:', err);
-      setToast(user.language === 'ru' ? '⚠️ Ошибка синхронизации: ' + err.message : '⚠️ Sync error: ' + err.message);
+      if (firebaseUser) {
+        enqueueOfflineProgress(user, firebaseUser.uid, err?.message || 'sync error');
+        setPendingOfflineSyncCount(getOfflinePendingCount());
+      }
+      setToast(user.language === 'ru'
+        ? '📦 Прогресс сохранён в локальную очередь (синхронизируется при подключении)'
+        : '📦 Progress saved to local queue (will sync upon reconnection)');
     } finally {
       setIsSyncing(false);
     }
@@ -5359,48 +5434,74 @@ const getTodayChallenge = () => {
       
       if (fUser) {
         try {
-          const userRef = doc(db, 'users', fUser.uid);
-          const docSnap = await getDoc(userRef);
+          const latestLocalUser = userRef.current;
+          // Flush any pending offline changes first so cloud merges don't overwrite newer offline work
+          if (getOfflinePendingCount() > 0) {
+            await flushOfflineProgressQueue(fUser.uid);
+          }
+
+          const userRefDoc = doc(db, 'users', fUser.uid);
+          const docSnap = await getDoc(userRefDoc);
           if (docSnap.exists()) {
-            // Load user profile from Firebase and exclude timestamps from local state
             const { createdAt, updatedAt, ...cloudUser } = docSnap.data() as any;
+            let langUpdatedAt = 0;
+            try {
+              langUpdatedAt = Number(localStorage.getItem('duo_ui_lang_updated_at') || '0');
+            } catch {}
+            const switchedRecently = Number.isFinite(langUpdatedAt) && (Date.now() - langUpdatedAt) < 120000;
+            const keepLocalLanguage =
+              switchedRecently ||
+              (latestLocalUser.language && latestLocalUser.language !== 'ru' && cloudUser.language === 'ru');
+            const effectiveLanguage = keepLocalLanguage
+              ? latestLocalUser.language
+              : (cloudUser.language || latestLocalUser.language || 'ru');
+
             const updatedUser: UserProgress = {
-              ...user,
+              ...latestLocalUser,
               ...cloudUser,
-              email: fUser.email || cloudUser.email || user.email || '',
+              language: effectiveLanguage,
+              email: fUser.email || cloudUser.email || latestLocalUser.email || '',
               authProvider: (fUser.providerData?.[0]?.providerId === 'google.com' ? 'google' : 'email') as 'google' | 'email',
             };
             setUser(updatedUser);
             localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedUser));
+            if (keepLocalLanguage && cloudUser.language !== effectiveLanguage) {
+              try {
+                await setDoc(userRefDoc, sanitizeForFirestore({ language: effectiveLanguage, updatedAt: serverTimestamp() }, true), { merge: true });
+              } catch {}
+            }
           } else {
-            // Document doesn't exist, create it from local user
-            const cleanUsername = user.username && !user.username.startsWith('incognito_') 
-              ? user.username 
+            const cleanUsername = latestLocalUser.username && !latestLocalUser.username.startsWith('incognito_') 
+              ? latestLocalUser.username 
               : (fUser.email ? fUser.email.split('@')[0] : ('user_' + Math.floor(1000 + Math.random() * 9000)));
-            const cleanName = user.name && user.name !== "Ученик 6601" && !user.name.includes("Гость")
-              ? user.name
+            const cleanName = latestLocalUser.name && latestLocalUser.name !== "Ученик 6601" && !latestLocalUser.name.includes("Гость")
+              ? latestLocalUser.name
               : (fUser.displayName || (fUser.email ? fUser.email.split('@')[0] : 'Ученик 6601'));
             const newUserProfile = {
-              ...user,
+              ...latestLocalUser,
               name: cleanName,
               username: cleanUsername,
-              email: fUser.email || user.email || '',
+              email: fUser.email || latestLocalUser.email || '',
               authProvider: (fUser.providerData?.[0]?.providerId === 'google.com' ? 'google' : 'email') as 'google' | 'email',
               createdAt: serverTimestamp(),
               updatedAt: serverTimestamp()
             };
-            await setDoc(userRef, sanitizeForFirestore(newUserProfile));
+            await setDoc(userRefDoc, sanitizeForFirestore(newUserProfile));
             setUser(newUserProfile as any);
             localStorage.setItem(STORAGE_KEY, JSON.stringify(newUserProfile));
           }
+          clearOfflineProgressQueue();
+          setPendingOfflineSyncCount(0);
           initialSyncComplete.current = true;
           setSimNotify("Успешный вход в облако Duowindo!");
           const syncNowStr = new Date().toLocaleTimeString();
           setLastSyncTime(syncNowStr);
           localStorage.setItem('duo_last_synced_time_6601', syncNowStr);
-        } catch (err) {
+        } catch (err: any) {
           console.error("Error syncing profile with Firestore:", err);
-          handleFirestoreError(err, OperationType.GET, `users/${fUser.uid}`);
+          enqueueOfflineProgress(userRef.current, fUser.uid, err?.message || 'auth sync error');
+          setPendingOfflineSyncCount(getOfflinePendingCount());
+          initialSyncComplete.current = true;
         }
       } else {
         initialSyncComplete.current = false;
@@ -5409,19 +5510,29 @@ const getTodayChallenge = () => {
     return () => unsubscribe();
   }, []);
 
-  // Sync state changes to Firestore
+  // Sync state changes to Firestore (queues locally when offline and auto-flushes when back online)
   useEffect(() => {
     const syncToCloud = async () => {
       if (firebaseUser && initialSyncComplete.current) {
+        if (typeof navigator !== 'undefined' && !navigator.onLine) {
+          enqueueOfflineProgress(user, firebaseUser.uid, 'offline');
+          setPendingOfflineSyncCount(getOfflinePendingCount());
+          return;
+        }
         try {
-          const userRef = doc(db, 'users', firebaseUser.uid);
-          await setDoc(userRef, sanitizeForFirestore({
+          const userRefDoc = doc(db, 'users', firebaseUser.uid);
+          await setDoc(userRefDoc, sanitizeForFirestore({
             ...user,
             updatedAt: serverTimestamp()
           }, true), { merge: true });
-        } catch (err) {
-          console.error("Error updating profile in Firestore:", err);
-          handleFirestoreError(err, OperationType.UPDATE, `users/${firebaseUser.uid}`);
+          if (getOfflinePendingCount() > 0) {
+            clearOfflineProgressQueue();
+            setPendingOfflineSyncCount(0);
+          }
+        } catch (err: any) {
+          console.error("Error updating profile in Firestore, queuing locally:", err);
+          enqueueOfflineProgress(user, firebaseUser.uid, err?.message || 'update error');
+          setPendingOfflineSyncCount(getOfflinePendingCount());
         }
       }
     };
@@ -5536,17 +5647,30 @@ const getTodayChallenge = () => {
   useEffect(() => {
     try {
       const ua = navigator.userAgent || '';
-      const isOldOS = /Windows NT 5\.1|Windows NT 5\.2|Windows NT 6\.0/i.test(ua); // Windows XP / Vista specifically
-      const isVeryOldIE = /MSIE|Trident/i.test(ua);
-      const isVeryOldChrome = /Chrome\/([1-8][0-9])\./i.test(ua);
-      const isVeryOldFirefox = /Firefox\/([1-8][0-9])\./i.test(ua);
-      
-      const isOutdated = isOldOS || isVeryOldIE || isVeryOldChrome || isVeryOldFirefox;
-      if (isOutdated) {
-        setIsOutdatedBrowserDetected(true);
-      } else {
-        setIsOutdatedBrowserDetected(false);
-      }
+      const isOldOS = /Windows NT 5\.1|Windows NT 5\.2|Windows NT 6\.0/i.test(ua); // Windows XP / Vista
+      const androidMatch = ua.match(/Android\s+([\d.]+)/i);
+      const isOldAndroidUa = Boolean(androidMatch && parseFloat(androidMatch[1]) < 9.0); // Android 4.4–8.0 discontinued Dec 10, 2026
+      const iosMatch = ua.match(/OS\s+([\d_]+)\s+like\s+Mac/i);
+      const isOldIosUa = Boolean(iosMatch && parseFloat(iosMatch[1].replace(/_/g, '.')) < 18.0); // iOS 12 & older / < 18.0
+      const isVeryOldIE = /MSIE|Trident|Edge\/1[0-8]\./i.test(ua);
+      const chromeMatch = ua.match(/(?:Chrome|CriOS)\/(\d+)/i);
+      const isVeryOldChrome = Boolean(chromeMatch && parseInt(chromeMatch[1], 10) < 90);
+      const firefoxMatch = ua.match(/(?:Firefox|FxiOS)\/(\d+)/i);
+      const isVeryOldFirefox = Boolean(firefoxMatch && parseInt(firefoxMatch[1], 10) < 90);
+      const safariMatch = ua.match(/Version\/(\d+).*Safari/i);
+      const isVeryOldSafari = Boolean(safariMatch && parseInt(safariMatch[1], 10) < 14);
+      const noWasm = typeof WebAssembly === 'undefined';
+
+      const isOutdated =
+        isOldOS ||
+        isOldAndroidUa ||
+        isOldIosUa ||
+        isVeryOldIE ||
+        isVeryOldChrome ||
+        isVeryOldFirefox ||
+        isVeryOldSafari ||
+        noWasm;
+      setIsOutdatedBrowserDetected(isOutdated);
     } catch (e) {
       console.warn("Browser compatibility check failed:", e);
     }
@@ -5704,6 +5828,7 @@ const getTodayChallenge = () => {
 
   // New features modal states (Deletion, Transfer Expert, Placement Test)
   const [showDataDeletionModal, setShowDataDeletionModal] = useState<boolean>(false);
+  const [showResetProgressModal, setShowResetProgressModal] = useState<boolean>(false);
   const [showDataTransferModal, setShowDataTransferModal] = useState<boolean>(false);
   const [showPlacementTestModal, setShowPlacementTestModal] = useState<boolean>(false);
   const [placementCourse, setPlacementCourse] = useState<Course | null>(null);
@@ -5851,6 +5976,49 @@ const getTodayChallenge = () => {
       user.language === 'ru'
         ? '🗑️ Все локальные данные приложения успешно безвозвратно удалены'
         : '🗑️ All local application data has been permanently wiped'
+    );
+  };
+
+  // Reset only learning progress while preserving account, interface language, theme, and voice preferences
+  const handleResetLearningProgress = () => {
+    if (user.preventProgressReset) {
+      playSound('wrong');
+      setShowResetProgressModal(false);
+      setToast(
+        user.language === 'ru'
+          ? '🔒 Запрещено: включена защита от сброса прогресса в Профиле!'
+          : '🔒 Blocked: Progress reset protection is enabled in Profile!'
+      );
+      return;
+    }
+
+    const updatedUser: UserProgress = {
+      ...user,
+      xp: 0,
+      streak: 0,
+      energy: 25,
+      hearts: 5,
+      currentUnit: 1,
+      completedLessons: [],
+      mistakes: [],
+      learnedWords: [],
+      achievements: [],
+      chessStats: { games: 0, wins: 0, elo: 400 },
+      letterMastery: {},
+      handwritingStats: undefined,
+      dailyChallengeCompletedDate: undefined,
+    };
+    setUser(updatedUser);
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedUser));
+    } catch {}
+    setShowResetProgressModal(false);
+    playSound('streak_update');
+    triggerHapticFeedback('medium');
+    setToast(
+      user.language === 'ru'
+        ? '🔄 Учебный прогресс сброшен! Язык, тема и настройки сохранены.'
+        : '🔄 Learning progress reset! Language, theme, and settings preserved.'
     );
   };
   const handleQuickDownloadFirebase = async () => {
@@ -6648,39 +6816,26 @@ const getTodayChallenge = () => {
   useEffect(() => { localStorage.setItem('duo_course_id_6601', currentCourse.id); }, [currentCourse]);
   useEffect(() => { setTransTarget(currentCourse); }, [currentCourse]);
 
-  // Completely disable offline mode during lessons, writing, music studio, chess, and video call
+  // Keep offline mode and online mode mutually non-interfering: only pause internet-only video/mic streams on disconnect
   useEffect(() => {
-    clearLessonCache();
-    const enforceOnlineLessonCleanup = () => {
+    const enforceOnlineOnlyCleanup = () => {
       if (recognitionRef.current) {
         try { recognitionRef.current.stop(); } catch {}
       }
       setIsRecording(false);
-      setShowMusicStudioModal(false);
-      setShowLessonAiPartnerModal(false);
-      setShowExplanationModal(false);
-      if (
-        screen === AppScreen.LESSON ||
-        screen === AppScreen.VIDEO_CALL ||
-        screen === AppScreen.CHESS_MATCH ||
-        screen === AppScreen.CHESS_ANALYSIS
-      ) {
-        setLessonLoading(false);
-        setLoading(false);
-        setCurrentExercise(null);
-        setFeedback({ status: 'idle', message: '' });
+      if (screen === AppScreen.VIDEO_CALL) {
         setScreen(AppScreen.PATH);
       }
     };
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
-      enforceOnlineLessonCleanup();
+      enforceOnlineOnlyCleanup();
     }
     if (typeof window === 'undefined') return;
-    window.addEventListener('offline', enforceOnlineLessonCleanup);
-    window.addEventListener('duowindo_network_offline', enforceOnlineLessonCleanup);
+    window.addEventListener('offline', enforceOnlineOnlyCleanup);
+    window.addEventListener('duowindo_network_offline', enforceOnlineOnlyCleanup);
     return () => {
-      window.removeEventListener('offline', enforceOnlineLessonCleanup);
-      window.removeEventListener('duowindo_network_offline', enforceOnlineLessonCleanup);
+      window.removeEventListener('offline', enforceOnlineOnlyCleanup);
+      window.removeEventListener('duowindo_network_offline', enforceOnlineOnlyCleanup);
     };
   }, [screen]);
 
@@ -7325,7 +7480,6 @@ const getTodayChallenge = () => {
   };
 
   const onChessSquareClick = async (r: number, c: number) => { 
-      if (typeof navigator !== 'undefined' && !navigator.onLine) { playSound('wrong'); notifyNetworkOffline(); setToast(OFFLINE_INTERNET_REQUIRED_MESSAGE); return; }
       if (chessStatus === 'mate') return; 
       if ((chessMode === 'pve' || chessMode === 'tutorial' || chessMode === 'pvp') && chessTurn !== 'w') return; // In PvE/Tutorial, player is only white
       
@@ -8369,6 +8523,7 @@ const getTodayChallenge = () => {
     try {
       localStorage.setItem('duo_user_progress_6601', JSON.stringify(updatedUser));
       localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedUser));
+      localStorage.setItem('duo_ui_lang_updated_at', Date.now().toString());
     } catch {}
     setUser(updatedUser);
 
@@ -8943,7 +9098,7 @@ const getTodayChallenge = () => {
                             ? "bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-300"
                             : "bg-gray-800/80 hover:bg-gray-700 text-emerald-400 border-gray-700"
                     }`}
-                    title="Информация о системе: DuoWindo6601 System Checker (Windows, iOS/iPad, Android)"
+                    title="Информация о системе (10 дек. 2026): DuoWindo6601 System Checker (Android 9/10/16+, iOS 18.0+/2.7, Chrome/Safari/Firefox/Edge)"
                   >
                     <span>
                       {systemInfo.warningType === "windows_xp_vista" 
@@ -8962,13 +9117,13 @@ const getTodayChallenge = () => {
                       {systemInfo.warningType === "windows_xp_vista" 
                         ? "Win XP/Vista" 
                         : systemInfo.warningType === "old_ios"
-                          ? "Старый iOS"
+                          ? "iOS 12 / <18"
                           : systemInfo.warningType === "old_android"
-                            ? "Старый Android"
+                            ? "Android 4.4–8.0"
                             : systemInfo.warningType === "old_browser" 
                               ? "Старый Браузер" 
                               : systemInfo.isIOS
-                                ? "iOS / iPad"
+                                ? "iOS 18 / 2.7"
                                 : "Новый Систем"}
                     </span>
                   </button>
@@ -9127,15 +9282,15 @@ const getTodayChallenge = () => {
                     <button 
                       onClick={() => { playSound('click'); setShowBrowserModal(true); setShowSystemInfoModal(true); }} 
                       className={`px-3 py-1.5 rounded-xl text-[11px] font-black uppercase tracking-wider ${
-                        isOutdatedBrowserDetected 
+                        isOutdatedBrowserDetected || !systemInfo.isModernSystem
                           ? 'bg-amber-950 text-amber-300 border border-amber-500/80 animate-pulse' 
                           : isLightMode 
                             ? 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-300' 
                             : 'bg-gray-800/80 text-gray-300 border border-gray-700 hover:text-white'
                       } hover:scale-105 transition-all flex items-center space-x-1 shadow-md cursor-pointer border`}
-                      title="Предупреждение о браузере / Поддержка"
+                      title="Предупреждение о браузере и ОС (10 декабря 2026 г.)"
                     >
-                      <span>{isOutdatedBrowserDetected ? '⚠️' : '🌐'}</span>
+                      <span>{isOutdatedBrowserDetected || !systemInfo.isModernSystem ? '⚠️' : '🌐'}</span>
                       <span className="hidden md:inline">Браузер</span>
                     </button>
                     <button onClick={() => { playSound('click'); setScreen(AppScreen.SUBSCRIPTION); }} className={`px-4 py-1.5 rounded-xl text-[12px] font-black border-b-4 uppercase tracking-widest transition-transform hover:scale-105 ${
@@ -9524,11 +9679,19 @@ const getTodayChallenge = () => {
                             </div>
                             <div className="space-y-1">
                                 <p className="text-gray-400 font-bold uppercase text-[10px] tracking-wider">
-                                    {user.language === 'ru' ? 'Состояние хранилища:' : 'Storage State:'}
+                                    {user.language === 'ru' ? 'Очередь офлайн-синхронизации:' : 'Offline Sync Queue:'}
                                 </p>
-                                <p className="font-black text-gray-200 text-sm flex items-center gap-1.5">
-                                    <span>💾</span>
-                                    <span>{firebaseUser ? ("Firestore UID: " + firebaseUser.uid.slice(0, 8) + "...") : (user.language === "ru" ? "Local IndexedDB / Storage" : "Local Storage")}</span>
+                                <p className={`font-black text-sm flex items-center gap-1.5 ${pendingOfflineSyncCount > 0 ? 'text-amber-300' : 'text-gray-200'}`}>
+                                    <span>{pendingOfflineSyncCount > 0 ? '📦' : '💾'}</span>
+                                    <span>
+                                      {pendingOfflineSyncCount > 0
+                                        ? (user.language === 'ru'
+                                            ? `Ожидает отправки (${pendingOfflineSyncCount})`
+                                            : `Pending sync (${pendingOfflineSyncCount})`)
+                                        : firebaseUser
+                                          ? ('Firestore UID: ' + firebaseUser.uid.slice(0, 8) + '...')
+                                          : (user.language === 'ru' ? 'Локальный кэш (синхронизирован)' : 'Local Cache (Up to date)')}
+                                    </span>
                                 </p>
                             </div>
                         </div>
@@ -9543,7 +9706,9 @@ const getTodayChallenge = () => {
                             <span>
                                 {isSyncing
                                     ? (user.language === 'ru' ? 'Синхронизация...' : 'Syncing...')
-                                    : t('forceSyncBtn')}
+                                    : pendingOfflineSyncCount > 0
+                                      ? (user.language === 'ru' ? `Синхронизировать очередь (${pendingOfflineSyncCount})` : `Sync Pending Now (${pendingOfflineSyncCount})`)
+                                      : t('forceSyncBtn')}
                             </span>
                         </button>
                     </div>
@@ -9886,7 +10051,10 @@ const getTodayChallenge = () => {
                                   playSound('select'); 
                                   const updated = { ...user, language: item.code as any };
                                   setUser(updated);
-                                  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(updated)); } catch {}
+                                  try {
+                                    localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+                                    localStorage.setItem('duo_ui_lang_updated_at', Date.now().toString());
+                                  } catch {}
                                   setToast(`✅ ${item.native}`);
                                 }} 
                                 className={`p-3 rounded-xl font-bold border-b-4 transition-all text-xs flex flex-col items-center justify-center space-y-1 cursor-pointer ${
@@ -9949,7 +10117,10 @@ const getTodayChallenge = () => {
                                 playSound('select');
                                 const updated = { ...user, language: item.code as any };
                                 setUser(updated);
-                                try { localStorage.setItem(STORAGE_KEY, JSON.stringify(updated)); } catch {}
+                                try {
+                                  localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+                                  localStorage.setItem('duo_ui_lang_updated_at', Date.now().toString());
+                                } catch {}
                                 setToast(`✅ ${item.flag} ${item.native}`);
                               }}
                               className={`p-2.5 rounded-xl border transition-all text-xs flex items-center justify-between cursor-pointer group ${
@@ -10004,7 +10175,10 @@ const getTodayChallenge = () => {
                                   playSound('select');
                                   const updated = { ...user, language: item.code as any };
                                   setUser(updated);
-                                  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(updated)); } catch {}
+                                  try {
+                                    localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+                                    localStorage.setItem('duo_ui_lang_updated_at', Date.now().toString());
+                                  } catch {}
                                   setToast(`✅ ${item.flag} ${item.native}`);
                                 }}
                                 className={`w-full p-2.5 rounded-xl border transition-all text-xs flex items-center justify-between cursor-pointer group text-left ${
@@ -10360,8 +10534,67 @@ const getTodayChallenge = () => {
                         </button>
                       </div>
 
-                      {/* ACTION BUTTONS: EXPERT TRANSFER & DATA DELETION */}
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                      {/* TOGGLE: PREVENT PROGRESS RESET */}
+                      <div className="flex items-center justify-between p-3 bg-black/40 border border-gray-700 rounded-xl">
+                        <div className="space-y-0.5">
+                          <span className="text-xs font-black text-white flex items-center gap-1.5">
+                            <span>🛡️</span>
+                            <span>{user.language === 'ru' ? 'Запретить сбросить прогресс' : 'Prevent Progress Reset'}</span>
+                          </span>
+                          <span className="text-[10px] text-gray-400 block font-medium">
+                            {user.language === 'ru'
+                              ? 'Блокирует обнуление XP, серии дней, уроков и статистики практики'
+                              : 'Blocks resetting XP, daily streak, completed lessons, and stats'}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          aria-pressed={Boolean(user.preventProgressReset)}
+                          aria-label={user.language === 'ru' ? 'Запретить сбросить прогресс' : 'Prevent Progress Reset'}
+                          onClick={() => {
+                            playSound('click');
+                            const newVal = !Boolean(user.preventProgressReset);
+                            setUser(prev => {
+                              const updated = { ...prev, preventProgressReset: newVal };
+                              localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+                              return updated;
+                            });
+                            setToast(
+                              newVal
+                                ? (user.language === 'ru' ? '🔒 Запрет сброса прогресса включен!' : '🔒 Progress reset protection enabled!')
+                                : (user.language === 'ru' ? '🔓 Запрет сброса прогресса выключен' : '🔓 Progress reset protection disabled')
+                            );
+                          }}
+                          className={`w-12 h-7 rounded-full p-1 transition-colors duration-300 flex-shrink-0 cursor-pointer ${
+                            user.preventProgressReset ? 'bg-emerald-600 border border-emerald-400' : 'bg-gray-700 border border-gray-600'
+                          }`}
+                        >
+                          <div
+                            className={`w-5 h-5 bg-white rounded-full shadow-md transform transition-transform duration-300 ${
+                              user.preventProgressReset ? 'translate-x-5' : 'translate-x-0'
+                            }`}
+                          />
+                        </button>
+                      </div>
+
+                      {/* ACTION BUTTONS: RESET PROGRESS, EXPERT TRANSFER & DATA DELETION */}
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            playSound('click');
+                            setShowResetProgressModal(true);
+                          }}
+                          className={`py-3 px-4 font-black text-xs uppercase tracking-wider rounded-xl border-b-4 active:translate-y-0.5 transition-all flex items-center justify-center space-x-1.5 shadow cursor-pointer ${
+                            user.preventProgressReset
+                              ? 'bg-gray-800 text-amber-400 border-gray-900 hover:bg-gray-750'
+                              : 'bg-amber-600 hover:bg-amber-500 text-white border-amber-800'
+                          }`}
+                        >
+                          <span>{user.preventProgressReset ? '🔒' : '🔄'}</span>
+                          <span>{user.language === 'ru' ? 'Сбросить прогресс' : 'Reset Progress'}</span>
+                        </button>
+
                         <button
                           type="button"
                           onClick={() => {
@@ -10437,7 +10670,10 @@ const getTodayChallenge = () => {
                 playSound('select');
                 setUser(prev => {
                   const updated = { ...prev, language: newLang };
-                  localStorage.setItem('duo_user_progress_6601', JSON.stringify(updated));
+                  try {
+                    localStorage.setItem('duo_user_progress_6601', JSON.stringify(updated));
+                    localStorage.setItem('duo_ui_lang_updated_at', Date.now().toString());
+                  } catch {}
                   return updated;
                 });
               }}
@@ -10526,7 +10762,10 @@ const getTodayChallenge = () => {
                                                 playSound('select');
                                                 setUser(prev => {
                                                     const updated = { ...prev, language: l.code as any };
-                                                    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(updated)); } catch {}
+                                                    try {
+                                                      localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+                                                      localStorage.setItem('duo_ui_lang_updated_at', Date.now().toString());
+                                                    } catch {}
                                                     return updated;
                                                 });
                                             }}
@@ -14019,7 +14258,7 @@ const getTodayChallenge = () => {
                           {getSlavonicStageMeta(slavonicStage).era}
                         </span>
                       </div>
-                      <div className="grid grid-cols-3 gap-1.5">
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
                         {SLAVONIC_LANGUAGE_STAGES.map((st) => {
                           const active = slavonicStage === st.id;
                           return (
@@ -14030,7 +14269,7 @@ const getTodayChallenge = () => {
                                 playSound('select');
                                 setSlavonicLanguageStage(st.id);
                                 setSlavonicStageState(st.id);
-                                setToast(`Выбрана ступень: ${st.titleRu} (${st.era})`);
+                                setToast(user.language === 'ru' ? `Выбрана ступень: ${st.titleRu} (${st.era})` : `Selected stage: ${st.titleEn} (${st.era})`);
                               }}
                               className={`p-2 rounded-xl border text-center transition-all cursor-pointer ${
                                 active
@@ -14038,7 +14277,7 @@ const getTodayChallenge = () => {
                                   : 'bg-black/40 hover:bg-amber-500/15 text-gray-200 border-white/15 font-bold'
                               }`}
                             >
-                              <div className="text-[11px] truncate">{st.shortTitleRu}</div>
+                              <div className="text-[11px] truncate">{user.language === 'ru' ? st.shortTitleRu : st.titleEn}</div>
                               <div className={`text-[9px] font-mono ${active ? 'text-black/80' : 'text-amber-300/80'}`}>{st.era}</div>
                             </button>
                           );
@@ -14066,6 +14305,14 @@ const getTodayChallenge = () => {
                           className="px-2 py-1 rounded-lg bg-teal-500/20 hover:bg-teal-500/30 border border-teal-400/40 text-teal-200 font-bold"
                         >
                           Старославянская кириллица (46 букв) ↗
+                        </a>
+                        <a
+                          href={CHURCH_SLAVONIC_FONT_INFO.naturalSciences49PdfUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="px-2 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 font-bold"
+                        >
+                          Буквица (49 букв • PDF) ↗
                         </a>
                       </div>
                     </div>
@@ -16071,8 +16318,67 @@ const getTodayChallenge = () => {
                        </button>
                      </div>
 
+                     {/* TOGGLE: PREVENT PROGRESS RESET IN PROFILE */}
+                     <div className="flex items-center justify-between p-3.5 bg-black/40 border border-gray-700 rounded-2xl">
+                       <div className="space-y-0.5 text-left">
+                         <span className="text-xs font-black text-white flex items-center gap-1.5">
+                           <span>🛡️</span>
+                           <span>{user.language === 'ru' ? 'Запретить сбросить прогресс' : 'Prevent Progress Reset'}</span>
+                         </span>
+                         <span className="text-[11px] text-gray-400 block font-medium">
+                           {user.language === 'ru'
+                             ? 'Блокирует сброс XP, серии дней, пройденных уроков и статистики практики'
+                             : 'Blocks resetting XP, daily streak, completed lessons, and practice stats'}
+                         </span>
+                       </div>
+                       <button
+                         type="button"
+                         aria-pressed={Boolean(user.preventProgressReset)}
+                         aria-label={user.language === 'ru' ? 'Запретить сбросить прогресс' : 'Prevent Progress Reset'}
+                         onClick={() => {
+                           playSound('click');
+                           const newVal = !Boolean(user.preventProgressReset);
+                           setUser(prev => {
+                             const updated = { ...prev, preventProgressReset: newVal };
+                             localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+                             return updated;
+                           });
+                           setToast(
+                             newVal
+                               ? (user.language === 'ru' ? '🔒 Запрет сброса прогресса включен!' : '🔒 Progress reset protection enabled!')
+                               : (user.language === 'ru' ? '🔓 Запрет сброса прогресса выключен' : '🔓 Progress reset protection disabled')
+                           );
+                         }}
+                         className={`w-12 h-7 rounded-full p-1 transition-colors duration-300 flex-shrink-0 cursor-pointer ${
+                           user.preventProgressReset ? 'bg-emerald-600 border border-emerald-400' : 'bg-gray-700 border border-gray-600'
+                         }`}
+                       >
+                         <div
+                           className={`w-5 h-5 bg-white rounded-full shadow-md transform transition-transform duration-300 ${
+                             user.preventProgressReset ? 'translate-x-5' : 'translate-x-0'
+                           }`}
+                         />
+                       </button>
+                     </div>
+
                      {/* ACTION BUTTONS: EXPERT TRANSFER & DATA DELETION */}
-                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
+                       <button
+                         type="button"
+                         onClick={() => {
+                           playSound('click');
+                           setShowResetProgressModal(true);
+                         }}
+                         className={`py-3 px-4 font-black text-xs uppercase tracking-wider rounded-2xl border-b-4 active:translate-y-0.5 transition-all flex items-center justify-center space-x-2 shadow cursor-pointer ${
+                           user.preventProgressReset
+                             ? 'bg-gray-800 text-amber-400 border-gray-900 hover:bg-gray-750'
+                             : 'bg-amber-600 hover:bg-amber-500 text-white border-amber-800'
+                         }`}
+                       >
+                         <span>{user.preventProgressReset ? '🔒' : '🔄'}</span>
+                         <span>{user.language === 'ru' ? 'Сбросить прогресс' : 'Reset Progress'}</span>
+                       </button>
+
                        <button
                          type="button"
                          onClick={() => {
@@ -16135,7 +16441,10 @@ const getTodayChallenge = () => {
               onSetLanguage={(newLang) => {
                 setUser((prev) => {
                   const updated: UserProgress = { ...prev, language: newLang as UserProgress['language'] };
-                  localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+                  try {
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+                    localStorage.setItem('duo_ui_lang_updated_at', Date.now().toString());
+                  } catch {}
                   return updated;
                 });
               }}
@@ -16192,7 +16501,7 @@ const getTodayChallenge = () => {
 
               {/* PWA APPLICATION & SECURITY UPDATE SECTION (FOR PC & MOBILE) */}
               <PwaUpdateSecuritySection 
-                systemInfo={detectSystemCompatibility()} 
+                systemInfo={systemInfo} 
                 onOpenSystemChecker={() => setShowSystemInfoModal(true)} 
                 lang={user.language} 
                 isBetaTester={Boolean(user.isBetaTester)}
@@ -16214,7 +16523,7 @@ const getTodayChallenge = () => {
                   </div>
                 </div>
 
-                {!isOutdatedBrowserDetected ? (
+                {!isOutdatedBrowserDetected && systemInfo.isModernSystem ? (
                   <div className="bg-emerald-950/70 border-2 border-emerald-500/70 p-4 rounded-2xl flex items-center space-x-3 text-emerald-200 text-xs md:text-sm font-bold shadow-md">
                     <span className="text-2xl">✅</span>
                     <div>
@@ -16244,6 +16553,67 @@ const getTodayChallenge = () => {
                   <div>
                     <span className="text-rose-300 font-black uppercase block text-xs tracking-wider mb-1">{t('riskLabel')}</span>
                     <span>{t('riskDesc')}</span>
+                  </div>
+                </div>
+
+                {/* DuoWindo6601 Mobile & Browser Deprecation Policy (Dec 10, 2026) */}
+                <div className="bg-red-950/35 border-2 border-red-500/50 p-5 rounded-2xl space-y-3.5">
+                  <div className="flex items-center justify-between flex-wrap gap-2">
+                    <h3 className="font-black text-xs text-red-200 uppercase tracking-wider flex items-center gap-2">
+                      <span>📅</span>
+                      <span>
+                        {user.language === 'ru'
+                          ? 'DuoWindo6601 — Прекращение поддержки с 10 декабря 2026 года'
+                          : 'DuoWindo6601 — Support Discontinuation (December 10, 2026)'}
+                      </span>
+                    </h3>
+                    <span className="text-[10px] bg-red-600 text-white px-2.5 py-0.5 rounded-full font-black uppercase">
+                      {user.language === 'ru' ? '10 декабря 2026 г.' : 'Dec 10, 2026'}
+                    </span>
+                  </div>
+
+                  <div className="space-y-2.5 text-xs">
+                    <div className="p-3.5 bg-black/40 border border-red-500/30 rounded-xl space-y-1">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-black text-white">🍏 iOS 12 и старее</span>
+                        <span className="text-[10px] bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full border border-emerald-500/30 font-black uppercase">
+                          {user.language === 'ru' ? 'Требует iOS 18.0+ / iOS 2.7' : 'Requires iOS 18.0+ / iOS 2.7'}
+                        </span>
+                      </div>
+                      <p className="text-gray-300 text-[11px] leading-relaxed">
+                        {user.language === 'ru'
+                          ? 'Приложение требует iOS 18.0 или новее (iOS 18 / iOS 2.7). Поддержка iOS 12 завершилась несколько лет назад, а уже установленные старые версии приложения перестают подключаться к серверам из-за устаревших протоколов безопасности.'
+                          : 'The app requires iOS 18.0 or newer (iOS 18 / iOS 2.7). Support for iOS 12 ended years ago, and older installed versions fail to connect to servers due to outdated security protocols.'}
+                      </p>
+                    </div>
+
+                    <div className="p-3.5 bg-black/40 border border-red-500/30 rounded-xl space-y-1">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-black text-white">🤖 Android 4.4–8.0</span>
+                        <span className="text-[10px] bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full border border-emerald-500/30 font-black uppercase">
+                          {user.language === 'ru' ? 'Требует Android 9 / 10 / 16+' : 'Requires Android 9 / 10 / 16+'}
+                        </span>
+                      </div>
+                      <p className="text-gray-300 text-[11px] leading-relaxed">
+                        {user.language === 'ru'
+                          ? 'Официальная поддержка старых версий Android 4.4–8.0 прекращена. Для стабильной работы актуального приложения DuoWindo6601 требуется более свежая версия ОС — Android 9 / 10 / 16+ (обычно Android 10 и выше).'
+                          : 'Official support for legacy Android 4.4–8.0 has ended. Stable operation of the latest DuoWindo6601 app requires Android 9 / 10 / 16+ (typically Android 10 and above).'}
+                      </p>
+                    </div>
+
+                    <div className="p-3.5 bg-black/40 border border-red-500/30 rounded-xl space-y-1">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-black text-white">🌐 Устаревшие браузеры & Internet Explorer</span>
+                        <span className="text-[10px] bg-amber-500/20 text-amber-300 px-2 py-0.5 rounded-full border border-amber-500/30 font-black uppercase">
+                          {user.language === 'ru' ? 'IE прекращён → Edge / Chrome / Safari / Firefox' : 'IE Ended → Edge / Chrome / Safari / Firefox'}
+                        </span>
+                      </div>
+                      <p className="text-gray-300 text-[11px] leading-relaxed">
+                        {user.language === 'ru'
+                          ? 'Поддержка Internet Explorer прекращена — требуется Microsoft Edge. Веб-версия DuoWindo6601 требует актуальные версии Google Chrome, Apple Safari, Mozilla Firefox или Microsoft Edge. На iOS 12 встроенный Safari больше не обновляется и не поддерживает современные веб-стандарты (JavaScript/WebAssembly), из-за чего сайт выдает ошибку «Browser not supported» или зависает при загрузке.'
+                          : 'Internet Explorer is discontinued — Microsoft Edge is required. DuoWindo6601 Web requires up-to-date Google Chrome, Apple Safari, Mozilla Firefox, or Microsoft Edge. Built-in Safari on iOS 12 no longer supports modern JavaScript/WebAssembly standards, causing "Browser not supported" errors or freezing on load.'}
+                      </p>
+                    </div>
                   </div>
                 </div>
 
@@ -16320,6 +16690,14 @@ const getTodayChallenge = () => {
                       <span className="text-[10px] bg-blue-500/20 text-blue-300 px-2 py-0.5 rounded uppercase font-black">{t('downloadBtn')}</span>
                     </a>
 
+                    <a href="https://www.apple.com/safari/" target="_blank" rel="noopener noreferrer" className="p-3 bg-gray-800 hover:bg-gray-700 rounded-xl flex items-center justify-between text-sky-300 transition-colors border border-gray-700">
+                      <div className="flex items-center space-x-2">
+                        <span className="text-xl">🧭</span>
+                        <span>Apple Safari (iOS 18+ / macOS)</span>
+                      </div>
+                      <span className="text-[10px] bg-sky-500/20 text-sky-300 px-2 py-0.5 rounded uppercase font-black">{t('downloadBtn')}</span>
+                    </a>
+
                     <a href="https://www.mozilla.org/firefox/" target="_blank" rel="noopener noreferrer" className="p-3 bg-gray-800 hover:bg-gray-700 rounded-xl flex items-center justify-between text-amber-300 transition-colors border border-gray-700">
                       <div className="flex items-center space-x-2">
                         <span className="text-xl">🦊</span>
@@ -16328,18 +16706,10 @@ const getTodayChallenge = () => {
                       <span className="text-[10px] bg-amber-500/20 text-amber-300 px-2 py-0.5 rounded uppercase font-black">{t('downloadBtn')}</span>
                     </a>
 
-                    <a href="https://browser.yandex.ru/" target="_blank" rel="noopener noreferrer" className="p-3 bg-gray-800 hover:bg-gray-700 rounded-xl flex items-center justify-between text-red-300 transition-colors border border-gray-700">
-                      <div className="flex items-center space-x-2">
-                        <span className="text-xl">🔴</span>
-                        <span>Яндекс Браузер</span>
-                      </div>
-                      <span className="text-[10px] bg-red-500/20 text-red-300 px-2 py-0.5 rounded uppercase font-black">{t('downloadBtn')}</span>
-                    </a>
-
                     <a href="https://www.microsoft.com/edge" target="_blank" rel="noopener noreferrer" className="p-3 bg-gray-800 hover:bg-gray-700 rounded-xl flex items-center justify-between text-teal-300 transition-colors border border-gray-700">
                       <div className="flex items-center space-x-2">
                         <span className="text-xl">🌀</span>
-                        <span>Microsoft Edge</span>
+                        <span>Microsoft Edge (вместо IE)</span>
                       </div>
                       <span className="text-[10px] bg-teal-500/20 text-teal-300 px-2 py-0.5 rounded uppercase font-black">{t('downloadBtn')}</span>
                     </a>
@@ -16515,6 +16885,19 @@ const getTodayChallenge = () => {
         language={user.language || 'ru'}
         playSound={playSound}
         setToast={setToast}
+      />
+
+      {/* LEARNING PROGRESS RESET CONFIRMATION MODAL */}
+      <ResetProgressModal
+        isOpen={showResetProgressModal}
+        onClose={() => setShowResetProgressModal(false)}
+        onConfirmReset={handleResetLearningProgress}
+        language={user.language || 'ru'}
+        isLightMode={isLightMode}
+        isResetProtected={Boolean(user.preventProgressReset)}
+        xp={user.xp || 0}
+        streak={user.streak || 0}
+        completedLessonsCount={Array.isArray(user.completedLessons) ? user.completedLessons.length : 0}
       />
 
       {/* EXPERT DATA TRANSFER & MIGRATION MODAL */}
@@ -17118,7 +17501,7 @@ const getTodayChallenge = () => {
               </div>
 
               <div className="flex justify-center">
-                <Mascot emotion="dance" className="w-32 h-32 md:w-36 md:h-36 drop-shadow-[0_12px_20px_rgba(0,0,0,0.65)]" variant={currentCourse.mascotVariant || 'default'} />
+                <Mascot emotion="celebrate" className="w-32 h-32 md:w-36 md:h-36 drop-shadow-[0_12px_20px_rgba(0,0,0,0.65)]" variant={currentCourse.mascotVariant || 'default'} />
               </div>
 
               <div>
@@ -17419,7 +17802,7 @@ const getTodayChallenge = () => {
                  <div className="flex items-center gap-2 min-w-0 flex-wrap">
                    <span className="text-base">☦️</span>
                    <span className={`${slavonicFontMode === 'kuhlenbach' ? 'font-kuhlenbach' : 'font-slavonic'} text-sm md:text-base font-bold text-amber-300 truncate`}>
-                     {getSlavonicStageMeta(slavonicStage).shortTitleRu} • {getSlavonicFontMeta(slavonicFontMode).name}
+                     {user.language === 'ru' ? getSlavonicStageMeta(slavonicStage).shortTitleRu : getSlavonicStageMeta(slavonicStage).titleEn} • {getSlavonicFontMeta(slavonicFontMode).name}
                    </span>
                    <div className="flex items-center gap-1 p-0.5 rounded-xl bg-black/50 border border-amber-500/30">
                      {SLAVONIC_LANGUAGE_STAGES.map((st) => (
@@ -17437,16 +17820,16 @@ const getTodayChallenge = () => {
                              ? 'bg-amber-500 text-black shadow'
                              : 'bg-transparent text-amber-200/80 hover:text-white'
                          }`}
-                         title={`${st.titleRu} (${st.era})`}
+                         title={`${user.language === 'ru' ? st.titleRu : st.titleEn} (${st.era})`}
                        >
-                         {st.shortTitleRu}
+                         {user.language === 'ru' ? st.shortTitleRu : st.titleEn}
                        </button>
                      ))}
                    </div>
                  </div>
                  <div className="flex items-center gap-1.5 flex-wrap">
                    <select
-                     aria-label="Выбрать шрифт OTF для урока"
+                     aria-label={user.language === 'ru' ? 'Выбрать шрифт OTF для урока' : 'Select OTF font for lesson'}
                      value={slavonicFontMode}
                      onChange={(e) => {
                        const next = e.target.value;
@@ -17485,7 +17868,7 @@ const getTodayChallenge = () => {
                            ? 'bg-amber-500 text-black shadow'
                            : 'bg-transparent text-amber-200/80 hover:text-white'
                        }`}
-                       title="Включить шрифт Ponomar-Regular.otf"
+                       title={user.language === 'ru' ? 'Включить шрифт Ponomar-Regular.otf' : 'Enable Ponomar-Regular.otf font'}
                      >
                        <span className="font-ponomar text-xs">А҆</span>
                        <span>Ponomar</span>
@@ -17502,10 +17885,10 @@ const getTodayChallenge = () => {
                            ? 'bg-indigo-500 text-white shadow'
                            : 'bg-transparent text-indigo-200/80 hover:text-white'
                        }`}
-                       title="Переключить на Гражданский шрифт Петра 1 (Kuhlenbach)"
+                       title={user.language === 'ru' ? 'Переключить на Гражданский шрифт Петра 1 (Kuhlenbach)' : 'Switch to Peter I Civil Font (Kuhlenbach)'}
                      >
                        <span className="font-kuhlenbach text-xs">А</span>
-                       <span>Петра 1</span>
+                       <span>{user.language === 'ru' ? 'Петра 1' : 'Peter I'}</span>
                      </button>
                    </div>
                    <a
@@ -18226,7 +18609,7 @@ const getTodayChallenge = () => {
                    </h2>
                    <div className="flex flex-col md:flex-row items-center space-y-6 md:space-y-0 md:space-x-12 mb-8 md:mb-12">
                      <div className="relative flex flex-col items-center flex-shrink-0">
-                        <Mascot emotion={feedback.status === 'wrong' ? 'confused' : (feedback.status === 'correct' ? 'dance' : 'neutral')} className="w-32 h-32 md:w-48 md:h-48" variant={currentCourse.mascotVariant} />
+                        <Mascot emotion={feedback.status === 'wrong' ? 'sad' : (feedback.status === 'correct' ? 'celebrate' : 'neutral')} className="w-32 h-32 md:w-48 md:h-48" variant={currentCourse.mascotVariant} />
                         {currentExercise.type === 'speech' && !isKlingonCourse && <button onClick={() => speakText(currentExercise.originalSentence, (NON_LANGUAGE_IDS.includes(currentCourse.id) || isBetaNonLanguageCourse(currentCourse.id)) ? (user.language || 'ru') : currentCourse.id, false, user.preferredVoice, user.voiceProvider)} className="md:hidden mt-4 bg-duo-card border-2 border-gray-700 p-3 px-4 rounded-2xl shadow-xl flex items-center space-x-2 active:scale-95 transition-transform"><VolumeIcon className="w-6 h-6 text-duo-blue" /><span className="font-bold text-lg">{currentExercise.originalSentence}</span></button>}
                         {currentExercise.type === 'speech' && !isKlingonCourse && <button onClick={() => speakText(currentExercise.originalSentence, (NON_LANGUAGE_IDS.includes(currentCourse.id) || isBetaNonLanguageCourse(currentCourse.id)) ? (user.language || 'ru') : currentCourse.id, false, user.preferredVoice, user.voiceProvider)} className="hidden md:flex absolute -top-4 -right-48 w-max max-w-xs bg-duo-card border-2 border-gray-700 p-4 rounded-2xl shadow-2xl animate-in zoom-in items-center space-x-3 hover:bg-gray-800 transition-colors active:scale-95"><VolumeIcon className="w-6 h-6 text-duo-blue" /><span className="font-bold text-lg border-b-2 border-dashed border-gray-500">{currentExercise.originalSentence}</span></button>}
                      </div>

@@ -629,8 +629,9 @@ export const speakWithOfflineVoice = async (
           }
         }
 
-        if (!match && targetPrefix === 'en' && voices.length > 0) {
-          match = voices.find((v) => v.lang.toLowerCase().startsWith('en')) || voices[0];
+        const latinPrefixes = new Set(['en', 'de', 'fr', 'es', 'it', 'pt', 'nl', 'sv', 'nb', 'no', 'da', 'fi', 'is', 'pl', 'cs', 'ro', 'eu', 'hu', 'tr', 'uz', 'az', 'tk', 'id', 'vi', 'eo', 'la', 'hv', 'tlh', 'nv', 'et', 'lv', 'lt']);
+        if (!match && voices.length > 0 && latinPrefixes.has(targetPrefix)) {
+          match = voices.find((v) => v.lang.toLowerCase().startsWith('en'));
         }
 
         return match;
@@ -639,9 +640,13 @@ export const speakWithOfflineVoice = async (
       const voices = synth.getVoices();
       if (voices.length > 0) {
         const picked = pickVoice(voices);
-        if (picked) utterance.voice = picked;
-        synth.speak(utterance);
-        return true;
+        if (picked) {
+          utterance.voice = picked;
+          synth.speak(utterance);
+          return true;
+        }
+        // No matching or safe Latin voice installed; use acoustic synthesis instead of unrelated OS default voice
+        return playOfflineAcousticCadence(routed.text, effectiveLang, slow, profile);
       }
 
       // If voices haven't loaded yet, try brief wait for onvoiceschanged, then speak or acoustic fallback
@@ -651,15 +656,13 @@ export const speakWithOfflineVoice = async (
         spoken = true;
         if (nextVoices.length > 0) {
           const picked = pickVoice(nextVoices);
-          if (picked) utterance.voice = picked;
-          synth.speak(utterance);
-        } else {
-          // Browsers without installed OS speech voices get acoustic cadence + direct utterance best effort
-          try {
+          if (picked) {
+            utterance.voice = picked;
             synth.speak(utterance);
-          } catch {}
-          void playOfflineAcousticCadence(routed.text, effectiveLang, slow, profile);
+            return;
+          }
         }
+        void playOfflineAcousticCadence(routed.text, effectiveLang, slow, profile);
       };
 
       synth.onvoiceschanged = () => {

@@ -582,7 +582,7 @@ if (typeof window !== 'undefined') {
   applySlavonicFontMode(getSlavonicFontMode());
 }
 
-export type SlavonicLanguageStage = 'proto' | 'ocs' | 'cs';
+export type SlavonicLanguageStage = 'proto' | 'ocs' | 'bukvitsa49' | 'cs';
 
 export interface SlavonicLanguageStageMeta {
   id: SlavonicLanguageStage;
@@ -608,7 +608,7 @@ export const SLAVONIC_LANGUAGE_STAGES: SlavonicLanguageStageMeta[] = [
     nativeSample: '*gordъ • *světъ • *slovo • *rǫka • *pętь',
     descriptionRu: 'Реконструированный предок всех славянских языков: закон открытого слога, редуцированные *ъ/*ь, носовые *ǫ/*ę и неполногласие (*tort).',
     lessonTopic: 'Праславянский язык: реконструкция (*gordъ, *světъ, *ǫ/*ę, *ъ/*ь и открытые слоги)',
-    alphabetTabIndex: 2,
+    alphabetTabIndex: 3,
     recommendedFont: 'monomakh',
     wikiUrl: 'https://ru.wikipedia.org/wiki/%D0%A6%D0%B5%D1%80%D0%BA%D0%BE%D0%B2%D0%BD%D0%BE%D1%81%D0%BB%D0%B0%D0%B2%D1%8F%D0%BD%D1%81%D0%BA%D0%B8%D0%B9_%D1%8F%D0%B7%D1%8B%D0%BA',
   },
@@ -621,9 +621,22 @@ export const SLAVONIC_LANGUAGE_STAGES: SlavonicLanguageStageMeta[] = [
     nativeSample: 'Ꙇскони бѣ слово • Мѫдръ чловѣкъ • Пѧть хлѣбъ',
     descriptionRu: 'Первый литературно-письменный славянский язык (Кирилл и Мефодий): старославянская кириллица из 46 букв, юсы Ѧ/Ѫ/Ѩ/Ѭ и числовые значения.',
     lessonTopic: 'Старославянский язык (IX–XI вв.): старославянская кириллица 46 букв, юсы Ѧ/Ѫ, глаголы и фразы',
-    alphabetTabIndex: 1,
+    alphabetTabIndex: 2,
     recommendedFont: 'shafarik',
     wikiUrl: 'https://ru.wikipedia.org/wiki/%D0%A1%D1%82%D0%B0%D1%80%D0%BE%D1%81%D0%BB%D0%B0%D0%B2%D1%8F%D0%BD%D1%81%D0%BA%D0%B0%D1%8F_%D0%BA%D0%B8%D1%80%D0%B8%D0%BB%D0%BB%D0%B8%D1%86%D0%B0',
+  },
+  {
+    id: 'bukvitsa49',
+    titleRu: 'Версия: Буквица (49 букв)',
+    shortTitleRu: 'Буквица (49)',
+    titleEn: 'Bukvitsa (49 Letters • 7×7)',
+    era: '49 → 33 букв',
+    nativeSample: 'А Б В Г Д Є Е • Ж Ѕ Ꙁ И І Ї Ћ • … • Ѯ Ѱ Ѳ Ѵ Ӕ',
+    descriptionRu: 'Матрица 7×7 из 49 букв («Что было» → 33 буквы «Что осталось»): образное значение и омонимы (мир, коса, перо, ключ, лук) по статье s.natural-sciences.ru (2014, №11-1).',
+    lessonTopic: 'Версия Буквица (49 букв, матрица 7×7): образы букв, сокращение 49→33 и омонимы (мир, коса, ключ, перо, лук)',
+    alphabetTabIndex: 4,
+    recommendedFont: 'ponomar',
+    wikiUrl: 'https://s.natural-sciences.ru/pdf/2014/11-1/34326.pdf',
   },
   {
     id: 'cs',
@@ -634,7 +647,7 @@ export const SLAVONIC_LANGUAGE_STAGES: SlavonicLanguageStageMeta[] = [
     nativeSample: 'Словѣ́ньскїй ꙗ҆зы́къ • Блаже́нъ мꙋ́жъ • Свѣ́те ти́хїй',
     descriptionRu: 'Язык богослужения и духовной письменности (древнерусский, болгарский, сербский и синодальный изводы) с титлами и диакритикой.',
     lessonTopic: 'Церковнославянский язык (синодальный извод): чтение, перевод, титла и богослужебная лексика',
-    alphabetTabIndex: 0,
+    alphabetTabIndex: 1,
     recommendedFont: 'ponomar',
     wikiUrl: 'https://ru.wikipedia.org/wiki/%D0%A6%D0%B5%D1%80%D0%BA%D0%BE%D0%B2%D0%BD%D0%BE%D1%81%D0%BB%D0%B0%D0%B2%D1%8F%D0%BD%D1%81%D0%BA%D0%B8%D0%B9_%D1%8F%D0%B7%D1%8B%D0%BA',
   },
@@ -644,10 +657,12 @@ export const SLAVONIC_STAGE_STORAGE_KEY = 'duo_slavonic_stage_mode';
 export const SLAVONIC_STAGE_CHANGE_EVENT = 'duowindo_slavonic_stage_change';
 
 export const isValidSlavonicLanguageStage = (val: unknown): val is SlavonicLanguageStage =>
-  val === 'proto' || val === 'ocs' || val === 'cs';
+  val === 'proto' || val === 'ocs' || val === 'bukvitsa49' || val === 'cs';
 
 export const getSlavonicStageMeta = (stage: SlavonicLanguageStage): SlavonicLanguageStageMeta =>
-  SLAVONIC_LANGUAGE_STAGES.find((s) => s.id === stage) || SLAVONIC_LANGUAGE_STAGES[2];
+  SLAVONIC_LANGUAGE_STAGES.find((s) => s.id === stage) ||
+  SLAVONIC_LANGUAGE_STAGES.find((s) => s.id === 'cs') ||
+  SLAVONIC_LANGUAGE_STAGES[3];
 
 export const getSlavonicLanguageStage = (): SlavonicLanguageStage => {
   try {
@@ -678,6 +693,7 @@ export const CHURCH_SLAVONIC_FONT_INFO = {
   toolsUrl: 'https://sci.ponomar.net/ru/tools.html',
   wikiChurchSlavonicUrl: 'https://ru.wikipedia.org/wiki/%D0%A6%D0%B5%D1%80%D0%BA%D0%BE%D0%B2%D0%BD%D0%BE%D1%81%D0%BB%D0%B0%D0%B2%D1%8F%D0%BD%D1%81%D0%BA%D0%B8%D0%B9_%D1%8F%D0%B7%D1%8B%D0%BA',
   wikiOldSlavonicCyrillicUrl: 'https://ru.wikipedia.org/wiki/%D0%A1%D1%82%D0%B0%D1%80%D0%BE%D1%81%D0%BB%D0%B0%D0%B2%D1%8F%D0%BD%D1%81%D0%BA%D0%B0%D1%8F_%D0%BA%D0%B8%D1%80%D0%B8%D0%BB%D0%BB%D0%B8%D1%86%D0%B0',
+  naturalSciences49PdfUrl: 'https://s.natural-sciences.ru/pdf/2014/11-1/34326.pdf',
   otfArchiveUrl: 'https://www.ponomar.net/files/fonts-churchslavonic.zip',
   repoUrl: 'https://github.com/slavonic/Ponomar',
   kuhlenbachPortalUrl: 'https://www.fonts.uprock.ru/fonts/kuhlenbach',

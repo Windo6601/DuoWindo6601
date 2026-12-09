@@ -40,6 +40,8 @@
         "isBetaTester": { "type": "boolean", "description": "Whether the user has joined DuoWindo6601 App Beta Testing" },
         "betaJoinedAt": { "type": "string", "format": "date-time", "description": "Timestamp when user joined app beta testing" },
         "betaTestedCourses": { "type": "array", "description": "Course IDs tested during beta" },
+        "preventAccountDeletion": { "type": "boolean", "description": "Whether account and data deletion is locked" },
+        "preventProgressReset": { "type": "boolean", "description": "Whether learning progress reset is prohibited" },
         "createdAt": { "type": "string", "format": "date-time", "description": "Profile creation timestamp" },
         "updatedAt": { "type": "string", "format": "date-time", "description": "Profile last update timestamp" }
       },

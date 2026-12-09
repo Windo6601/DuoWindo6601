@@ -1340,124 +1340,144 @@ export const buildCourseLessonQueue = (options: LessonQueueOptions): Exercise[] 
   } else {
     // Regional Russian & custom cultural courses fallback
     const regionLabel = course.localName || course.name;
+    const regionLabelEn = course.name || regionLabel;
     if (difficulty === 'easy') {
       sourceList = [
         {
           original: `Добро пожаловать в ${regionLabel}!`,
+          originalEn: `Welcome to ${regionLabelEn}!`,
           target: `Мы рады видеть вас в ${regionLabel}!`,
-          targetEn: `Welcome to ${course.name}!`,
+          targetEn: `We are glad to see you in ${regionLabelEn}!`,
           bank: ['Мы', 'рады', 'видеть', 'вас', 'в', `${regionLabel}!`, 'дома'],
-          bankEn: ['Welcome', 'to', `${course.name}!`, 'home']
+          bankEn: ['We', 'are', 'glad', 'to', 'see', 'you', 'in', `${regionLabelEn}!`]
         },
         {
           original: `В нашем крае много красивых рек, лесов и музеев.`,
+          originalEn: `There are many beautiful rivers, forests, and museums in our region.`,
           target: `В этом регионе бережно хранят природу и историю.`,
-          targetEn: `Our region has many beautiful rivers, forests, and museums.`,
+          targetEn: `This region carefully preserves nature and history.`,
           bank: ['В', 'этом', 'регионе', 'бережно', 'хранят', 'природу', 'и', 'историю.'],
-          bankEn: ['Our', 'region', 'has', 'many', 'beautiful', 'rivers,', 'forests,', 'and', 'museums.']
+          bankEn: ['This', 'region', 'carefully', 'preserves', 'nature', 'and', 'history.']
         },
         {
           original: `Местные жители славятся тёплым гостеприимством.`,
+          originalEn: `Local residents are famous for their warm hospitality.`,
           target: `Горожане всегда искренне приветливы к гостям.`,
-          targetEn: `Local residents are famous for their warm hospitality.`,
+          targetEn: `Townspeople are always sincerely welcoming to guests.`,
           bank: ['Горожане', 'всегда', 'искренне', 'приветливы', 'к', 'гостям.'],
-          bankEn: ['Local', 'residents', 'are', 'famous', 'for', 'their', 'warm', 'hospitality.']
+          bankEn: ['Townspeople', 'are', 'always', 'sincerely', 'welcoming', 'to', 'guests.']
         },
         {
           original: `Каждое лето туристы посещают исторические памятники региона.`,
+          originalEn: `Every summer tourists visit historical monuments of the region.`,
           target: `Путешественники с интересом изучают культурное наследие края.`,
-          targetEn: `Every summer tourists visit historical monuments of the region.`,
+          targetEn: `Travelers explore the cultural heritage of the region with interest.`,
           bank: ['Путешественники', 'с', 'интересом', 'изучают', 'культурное', 'наследие', 'края.'],
-          bankEn: ['Every', 'summer', 'tourists', 'visit', 'historical', 'monuments', 'of', 'the', 'region.']
+          bankEn: ['Travelers', 'explore', 'the', 'cultural', 'heritage', 'of', 'the', 'region.']
         },
         {
           original: `Мы гордимся богатыми традициями нашей земли.`,
+          originalEn: `We are proud of the rich traditions of our land.`,
           target: `Жители уважают обычаи и культуру родного края.`,
-          targetEn: `We are proud of the rich traditions of our land.`,
+          targetEn: `Residents respect the customs and culture of their homeland.`,
           bank: ['Жители', 'уважают', 'обычаи', 'и', 'культуру', 'родного', 'края.'],
-          bankEn: ['We', 'are', 'proud', 'of', 'the', 'rich', 'traditions', 'of', 'our', 'land.']
+          bankEn: ['Residents', 'respect', 'the', 'customs', 'and', 'culture', 'of', 'their', 'homeland.']
         }
-      ];
+      ] as any;
     } else if (difficulty === 'medium') {
       sourceList = [
         {
           original: `Исторические маршруты через ${regionLabel} знакомят путешественников с древней архитектурой и природой.`,
+          originalEn: `Historical routes through ${regionLabelEn} introduce travelers to ancient architecture and nature.`,
           target: `Экскурсии по региону раскрывают уникальные памятники зодчества и пейзажи.`,
-          targetEn: `Historical routes through ${course.name} introduce travelers to ancient architecture and nature.`,
+          targetEn: `Regional tours reveal unique architectural monuments and landscapes.`,
           bank: ['Экскурсии', 'по', 'региону', 'раскрывают', 'уникальные', 'памятники', 'зодчества', 'и', 'пейзажи.'],
-          bankEn: ['Historical', 'routes', 'introduce', 'travelers', 'to', 'ancient', 'architecture', 'and', 'nature.']
+          bankEn: ['Regional', 'tours', 'reveal', 'unique', 'architectural', 'monuments', 'and', 'landscapes.']
         },
         {
           original: `Хотя дорога через заповедник была долгой, природа подарила незабываемые впечатления.`,
+          originalEn: `Although the road through the reserve was long, nature gave unforgettable impressions.`,
           target: `Несмотря на длинный путь, заповедные пейзажи оставили яркие воспоминания.`,
-          targetEn: `Although the road through the reserve was long, nature gave unforgettable impressions.`,
+          targetEn: `Despite the long path, the protected landscapes left vivid memories.`,
           bank: ['Несмотря', 'на', 'длинный', 'путь,', 'заповедные', 'пейзажи', 'оставили', 'яркие', 'воспоминания.'],
-          bankEn: ['Although', 'the', 'road', 'was', 'long,', 'nature', 'gave', 'unforgettable', 'impressions.']
+          bankEn: ['Despite', 'the', 'long', 'path,', 'the', 'landscapes', 'left', 'vivid', 'memories.']
         },
         {
           original: `В краеведческом музее представлены редкие рукописи, народные костюмы и старинные карты.`,
+          originalEn: `The local history museum presents rare manuscripts, folk costumes, and old maps.`,
           target: `Экспозиция музея бережно хранит письменные памятники и этнографические коллекции.`,
-          targetEn: `The local history museum presents rare manuscripts, folk costumes, and old maps.`,
+          targetEn: `The museum exhibition carefully preserves written monuments and ethnographic collections.`,
           bank: ['Экспозиция', 'музея', 'бережно', 'хранит', 'письменные', 'памятники', 'и', 'этнографические', 'коллекции.'],
-          bankEn: ['The', 'museum', 'presents', 'rare', 'manuscripts,', 'folk', 'costumes,', 'and', 'old', 'maps.']
+          bankEn: ['The', 'museum', 'preserves', 'written', 'monuments', 'and', 'ethnographic', 'collections.']
         },
         {
           original: `Регулярные фестивали народного творчества объединяют мастеров со всех уголков страны.`,
+          originalEn: `Regular folk art festivals bring together artisans from all corners of the country.`,
           target: `Культурные праздники собирают талантливых ремесленников и музыкантов вместе.`,
-          targetEn: `Regular folk art festivals bring together artisans from all corners of the country.`,
+          targetEn: `Cultural festivals gather talented artisans and musicians together.`,
           bank: ['Культурные', 'праздники', 'собирают', 'талантливых', 'ремесленников', 'и', 'музыкантов', 'вместе.'],
-          bankEn: ['Regular', 'folk', 'festivals', 'bring', 'together', 'artisans', 'across', 'the', 'country.']
+          bankEn: ['Cultural', 'festivals', 'gather', 'talented', 'artisans', 'and', 'musicians', 'together.']
         },
         {
           original: `Чистые озёра и вековые леса делают этот край привлекательным в любое время года.`,
+          originalEn: `Clear lakes and ancient forests make this region attractive in every season.`,
           target: `Живописные водоёмы и леса притягивают гостей зимой и летом.`,
-          targetEn: `Clear lakes and ancient forests make this region attractive in every season.`,
+          targetEn: `Picturesque waters and forests attract visitors in winter and summer.`,
           bank: ['Живописные', 'водоёмы', 'и', 'леса', 'притягивают', 'гостей', 'зимой', 'и', 'летом.'],
-          bankEn: ['Clear', 'lakes', 'and', 'ancient', 'forests', 'make', 'the', 'region', 'attractive.']
+          bankEn: ['Picturesque', 'waters', 'and', 'forests', 'attract', 'visitors', 'in', 'winter', 'and', 'summer.']
         }
-      ];
+      ] as any;
     } else {
       sourceList = [
         {
           original: `Сохранение регионального лингвистического и этнокультурного многообразия укрепляет связь между поколениями и обогащает мировую науку.`,
+          originalEn: `Preserving regional linguistic and cultural diversity strengthens generational ties and enriches global scholarship.`,
           target: `Бережное отношение к местным традициям и говорам сохраняет живую память народа для потомков.`,
-          targetEn: `Preserving regional linguistic and cultural diversity strengthens generational ties and enriches global scholarship.`,
+          targetEn: `Care for local traditions preserves living cultural memory for future generations.`,
           bank: ['Бережное', 'отношение', 'к', 'местным', 'традициям', 'сохраняет', 'живую', 'память', 'народа', 'для', 'потомков.'],
-          bankEn: ['Preserving', 'regional', 'linguistic', 'diversity', 'strengthens', 'generational', 'ties', 'and', 'scholarship.']
+          bankEn: ['Care', 'for', 'local', 'traditions', 'preserves', 'living', 'cultural', 'memory', 'for', 'future', 'generations.']
         },
         {
           original: `Исследователи подчёркивают, что диалектные особенности и топонимика края отражают многовековую историю переселений.`,
+          originalEn: `Researchers emphasize that dialect features and regional toponymy reflect centuries of historical migration.`,
           target: `Учёные отмечают, что географические названия и местная речь хранят следы древних эпох.`,
-          targetEn: `Researchers emphasize that dialect features and regional toponymy reflect centuries of historical migration.`,
+          targetEn: `Scholars note that geographical names and local speech preserve traces of ancient eras.`,
           bank: ['Учёные', 'отмечают,', 'что', 'географические', 'названия', 'и', 'местная', 'речь', 'хранят', 'следы', 'древних', 'эпох.'],
-          bankEn: ['Researchers', 'emphasize', 'dialect', 'features', 'and', 'toponymy', 'reflect', 'centuries', 'of', 'history.']
+          bankEn: ['Scholars', 'note', 'that', 'geographical', 'names', 'preserve', 'traces', 'of', 'ancient', 'eras.']
         },
         {
           original: `Несмотря на стремительную урбанизацию, традиционные ремёсла и устный фольклор продолжают вдохновлять современных художников.`,
+          originalEn: `Despite rapid urbanization, traditional crafts and oral folklore continue to inspire contemporary artists.`,
           target: `Даже в эпоху больших городов народное искусство остаётся живым источником вдохновения.`,
-          targetEn: `Despite rapid urbanization, traditional crafts and oral folklore continue to inspire contemporary artists.`,
+          targetEn: `Even in an era of big cities, folk art remains a living source of inspiration.`,
           bank: ['Даже', 'в', 'эпоху', 'больших', 'городов', 'народное', 'искусство', 'остаётся', 'источником', 'вдохновения.'],
-          bankEn: ['Despite', 'rapid', 'urbanization,', 'traditional', 'crafts', 'and', 'folklore', 'inspire', 'modern', 'artists.']
+          bankEn: ['Even', 'in', 'big', 'cities,', 'folk', 'art', 'remains', 'a', 'living', 'source', 'of', 'inspiration.']
         },
         {
           original: `Экологический туризм в охраняемых природных парках требует ответственного баланса между развитием и защитой биосферы.`,
+          originalEn: `Eco-tourism in protected nature parks requires a responsible balance between development and biosphere protection.`,
           target: `Устойчивое развитие туризма невозможно без строгой охраны редкой флоры и фауны.`,
-          targetEn: `Eco-tourism in protected nature parks requires a responsible balance between development and biosphere protection.`,
+          targetEn: `Sustainable tourism is impossible without strict protection of rare flora and fauna.`,
           bank: ['Устойчивое', 'развитие', 'туризма', 'невозможно', 'без', 'строгой', 'охраны', 'редкой', 'флоры', 'и', 'фауны.'],
-          bankEn: ['Eco-tourism', 'in', 'nature', 'parks', 'requires', 'balancing', 'development', 'and', 'biosphere', 'protection.']
+          bankEn: ['Sustainable', 'tourism', 'requires', 'strict', 'protection', 'of', 'rare', 'flora', 'and', 'fauna.']
         },
         {
           original: `Архивные экспедиции по малым городам открывают уникальные памятники деревянного зодчества и летописные хроники.`,
+          originalEn: `Archival expeditions across historic towns uncover unique wooden architecture and ancient chronicles.`,
           target: `Научные поездки в исторические поселения позволяют изучать древние постройки и редкие летописи.`,
-          targetEn: `Archival expeditions across historic towns uncover unique wooden architecture and ancient chronicles.`,
+          targetEn: `Research trips to historic towns allow studying ancient buildings and rare chronicles.`,
           bank: ['Научные', 'поездки', 'в', 'исторические', 'поселения', 'раскрывают', 'древние', 'постройки', 'и', 'редкие', 'летописи.'],
-          bankEn: ['Archival', 'expeditions', 'across', 'historic', 'towns', 'uncover', 'wooden', 'architecture', 'and', 'chronicles.']
+          bankEn: ['Research', 'trips', 'allow', 'studying', 'ancient', 'buildings', 'and', 'rare', 'chronicles.']
         }
-      ];
+      ] as any;
     }
   }
 
   const isNonRuUi = Boolean(userLanguage && userLanguage !== 'ru');
+  const getOriginalText = (entry: CurriculumEntry & { originalEn?: string }): string => {
+    if (isNonRuUi && entry.originalEn) return entry.originalEn;
+    return entry.original;
+  };
   const getTargetText = (entry: CurriculumEntry): string => {
     if (isNonRuUi && entry.targetEn) return entry.targetEn;
     return entry.target;
@@ -1575,17 +1595,18 @@ export const buildCourseLessonQueue = (options: LessonQueueOptions): Exercise[] 
       const missingWord = words[blankIdx] || baseSentence;
       const maskedWords = words.map((w, idx) => (idx === blankIdx ? '___' : w));
       const distractors = (getWordBank(item) || []).filter(w => w.toLowerCase() !== missingWord.toLowerCase()).slice(0, 4);
+      const resolvedOriginal = getOriginalText(item);
       readingList.push({
         id: cryptoId(),
         type: 'reading',
-        originalSentence: item.original,
+        originalSentence: resolvedOriginal,
         targetTranslation: missingWord,
         wordBank: ensureCompleteWordBank(missingWord, [missingWord, ...distractors]),
         difficultyLevel: difficulty,
         isCached: true,
         readingData: {
           title: isRuUi ? `Офлайн-чтение • ${course.localName || course.name}` : `Offline Reading • ${course.name}`,
-          text: `${item.original}\n\n${maskedWords.join(' ')}`,
+          text: `${resolvedOriginal}\n\n${maskedWords.join(' ')}`,
           mode: 'fill-blanks',
           blanks: [{ id: 'b1', word: missingWord }],
         },
@@ -1670,13 +1691,14 @@ export const buildCourseLessonQueue = (options: LessonQueueOptions): Exercise[] 
       type = exercises.length % 2 === 1 ? 'listening' : 'translation';
     }
 
+    const resolvedOriginal = getOriginalText(item);
     const resolvedTarget = getTargetText(item);
     const resolvedBank = getWordBank(item);
 
     exercises.push({
       id: cryptoId(),
       type,
-      originalSentence: item.original,
+      originalSentence: resolvedOriginal,
       targetTranslation: resolvedTarget,
       wordBank: ensureCompleteWordBank(resolvedTarget, resolvedBank),
       difficultyLevel: difficulty
@@ -1686,12 +1708,13 @@ export const buildCourseLessonQueue = (options: LessonQueueOptions): Exercise[] 
   // Fallback safety: ensure queue length is always at least 5
   while (exercises.length < 5 && sourceList.length > 0) {
     const fallbackItem = sourceList[exercises.length % sourceList.length];
+    const resolvedOriginal = getOriginalText(fallbackItem);
     const resolvedTarget = getTargetText(fallbackItem);
     const resolvedBank = getWordBank(fallbackItem);
     exercises.push({
       id: cryptoId(),
       type: 'translation',
-      originalSentence: fallbackItem.original,
+      originalSentence: resolvedOriginal,
       targetTranslation: resolvedTarget,
       wordBank: ensureCompleteWordBank(resolvedTarget, resolvedBank),
       difficultyLevel: difficulty

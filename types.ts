@@ -254,6 +254,7 @@ export interface UserProgress {
   fontFamily?: AppFontFamily;
   arabicFontFamily?: ArabicFontType;
   preventAccountDeletion?: boolean;
+  preventProgressReset?: boolean;
   hasClaimedSuperTrial?: boolean;
   superTrialClaimedAt?: string;
   superTrialExpiresAt?: string;

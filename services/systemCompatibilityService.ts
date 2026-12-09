@@ -77,9 +77,9 @@ export function detectSystemCompatibility(simMode: SimulationMode = 'real'): Sys
 
   if (simMode === 'old_browser') {
     return {
-      osName: 'Windows 10',
+      osName: 'Windows 10 / Legacy Browser',
       osVersion: '10.0 (NT)',
-      browserName: 'Internet Explorer / Old Browser',
+      browserName: 'Internet Explorer / Safari (iOS 12)',
       browserVersion: 11,
       isWindowsXpOrVista: false,
       isOldAndroid: false,
@@ -90,9 +90,9 @@ export function detectSystemCompatibility(simMode: SimulationMode = 'real'): Sys
       isModernSystem: false,
       pwaUpdateSupported: false,
       pwaSecuritySupported: false,
-      pwaStatusMessage: '🛑 Старые Системы — Не получится: Устаревший браузер (IE / Legacy) не поддерживает PWA Service Worker, Web App Manifest и современные алгоритмы безопасности.',
+      pwaStatusMessage: '🛑 Прекращение поддержки (10 декабря 2026 г.): Internet Explorer и устаревшие браузеры больше не поддерживаются — требуется Google Chrome, Apple Safari, Mozilla Firefox или Microsoft Edge. Отсутствует поддержка JavaScript/WebAssembly («Browser not supported»).',
       warningType: 'old_browser',
-      detailsReason: 'Используется устаревший веб-браузер, не поддерживающий стандарты HTML5, ES6 и PWA. Обновление PWA и безопасность не получатся.'
+      detailsReason: 'Прекращение поддержки Internet Explorer и устаревших браузеров (10 декабря 2026 г.). Веб-версия DuoWindo6601 требует актуальные браузеры: Google Chrome, Apple Safari, Mozilla Firefox или Microsoft Edge. Устаревшие движки без JavaScript/WebAssembly выдают ошибку «Browser not supported» или зависают при загрузке.'
     };
   }
 
@@ -100,8 +100,8 @@ export function detectSystemCompatibility(simMode: SimulationMode = 'real'): Sys
     return {
       osName: 'Windows 7 / 8 / 10 / 11',
       osVersion: '10.0 (NT)',
-      browserName: 'Chrome / Edge',
-      browserVersion: 125,
+      browserName: 'Chrome / Edge / Firefox / Safari',
+      browserVersion: 131,
       isWindowsXpOrVista: false,
       isOldAndroid: false,
       isIOS: false,
@@ -111,18 +111,18 @@ export function detectSystemCompatibility(simMode: SimulationMode = 'real'): Sys
       isModernSystem: true,
       pwaUpdateSupported: true,
       pwaSecuritySupported: true,
-      pwaStatusMessage: '✅ Новый Систем: Обновление приложения DuoWindo6601 Progressive Web App (PWA) и Обновление безопасности активны и полностью поддерживаются!',
+      pwaStatusMessage: '✅ Новый Систем: Обновление приложения DuoWindo6601 Progressive Web App (PWA) и Обновление безопасности активны (Google Chrome / Microsoft Edge / Firefox)!',
       warningType: 'none',
-      detailsReason: 'Новая система полностью поддерживается (Windows 7/8/8.1/10/11 + современный браузер Chrome/Edge/Firefox). PWA обновляется автоматически.'
+      detailsReason: 'Новая система полностью поддерживается (Windows 7/8/8.1/10/11 + актуальный Google Chrome, Microsoft Edge или Mozilla Firefox). PWA и WebAssembly активны.'
     };
   }
 
   if (simMode === 'android_old') {
     return {
-      osName: 'Android (Старая версия)',
-      osVersion: '5.1 (Lollipop)',
-      browserName: 'Android WebKit Browser',
-      browserVersion: 44,
+      osName: 'Android (Старая версия 4.4–8.0)',
+      osVersion: '4.4 - 8.0 (Oreo / Lollipop)',
+      browserName: 'Android WebKit / Legacy Chrome',
+      browserVersion: 60,
       isWindowsXpOrVista: false,
       isOldAndroid: true,
       isIOS: false,
@@ -132,18 +132,18 @@ export function detectSystemCompatibility(simMode: SimulationMode = 'real'): Sys
       isModernSystem: false,
       pwaUpdateSupported: false,
       pwaSecuritySupported: false,
-      pwaStatusMessage: '🛑 Старые Системы — Не получится: Версия Android 4.4 - 7.1 устарела. Обновление DuoWindo6601 PWA и патчи безопасности не поддерживаются.',
+      pwaStatusMessage: '🛑 С 10 декабря 2026 г. поддержка Android 4.4–8.0 прекращена: обновление DuoWindo6601 и патчи безопасности не поддерживаются. Требуется Android 9 / 10 / 16+.',
       warningType: 'old_android',
-      detailsReason: 'Прекращена поддержка старых версий Android (4.4 - 7.1). Требуется Новый Систем (Android 8.0+) и актуальный Chrome Mobile.'
+      detailsReason: 'Android 4.4–8.0 (10 декабря 2026 г.): официальная поддержка старых версий Android прекращена. Для стабильной работы актуального приложения DuoWindo6601 требуется более свежая версия ОС — Android 9 / 10 / 16+ (обычно Android 10 и выше).'
     };
   }
 
   if (simMode === 'android_new') {
     return {
       osName: 'Android (Новая версия)',
-      osVersion: '14.0 / 15.0',
-      browserName: 'Chrome Mobile',
-      browserVersion: 125,
+      osVersion: '10.0 / 16.0 (Android 9/10/16+)',
+      browserName: 'Google Chrome Mobile',
+      browserVersion: 131,
       isWindowsXpOrVista: false,
       isOldAndroid: false,
       isIOS: false,
@@ -153,17 +153,17 @@ export function detectSystemCompatibility(simMode: SimulationMode = 'real'): Sys
       isModernSystem: true,
       pwaUpdateSupported: true,
       pwaSecuritySupported: true,
-      pwaStatusMessage: '✅ Новый Систем: Android 8.0 - 15.0+ полностью поддерживает обновление приложения DuoWindo6601 PWA и обновление безопасности.',
+      pwaStatusMessage: '✅ Новый Систем: Android 9 / 10 / 16+ (рекомендуется Android 10 и выше) полностью поддерживает приложение DuoWindo6601 PWA и обновления безопасности.',
       warningType: 'none',
-      detailsReason: 'Современная система Android (8.0+) и Chrome Mobile полностью поддерживаются без предупреждений.'
+      detailsReason: 'Современная система Android (9 / 10 / 16+, рекомендуется Android 10 и выше) и Google Chrome полностью поддерживаются после 10 декабря 2026 г.'
     };
   }
 
   if (simMode === 'ios_old') {
     return {
-      osName: 'Apple iOS / iPad (Старая система)',
-      osVersion: '12.5 (Legacy iOS/iPadOS)',
-      browserName: 'Mobile Safari (Legacy WebKit)',
+      osName: 'Apple iOS / iPad (iOS 12 и старее)',
+      osVersion: '12.5.7 (Legacy iOS/iPadOS)',
+      browserName: 'Built-in Safari (Legacy WebKit)',
       browserVersion: 12,
       isWindowsXpOrVista: false,
       isOldAndroid: false,
@@ -174,18 +174,18 @@ export function detectSystemCompatibility(simMode: SimulationMode = 'real'): Sys
       isModernSystem: false,
       pwaUpdateSupported: false,
       pwaSecuritySupported: false,
-      pwaStatusMessage: '🛑 Старые Системы — Не получится: iOS / iPadOS < 14.0 устарели. На старых iPad/iPhone невозможно обновить приложение DuoWindo6601 PWA и получить обновления безопасности из-за отсутствия современного Service Worker Cache и Web Crypto API.',
+      pwaStatusMessage: '🛑 Прекращение с 10 декабря 2026 г. (iOS 12 и старее): приложение требует iOS 18.0+ / iOS 2.7. Старые версии теряют связь с серверами, а Safari выдает «Browser not supported» (нет JS/WebAssembly).',
       warningType: 'old_ios',
-      detailsReason: 'Старая версия iOS / iPadOS (< 14.0). Для старых систем обновление PWA и патчи безопасности не получатся. Требуется Новый Систем iOS / iPadOS 15.0+.'
+      detailsReason: 'iOS 12 и старее (10 декабря 2026 г.): приложение DuoWindo6601 требует iOS 18.0 или новее (iOS 18 / iOS 2.7). Поддержка iOS 12 завершилась, старые версии перестают подключаться к серверам из-за устаревших протоколов безопасности, а встроенный Safari больше не поддерживает современные веб-стандарты (JavaScript/WebAssembly), из-за чего сайт выдает ошибку «Browser not supported» или зависает.'
     };
   }
 
   if (simMode === 'ios_new') {
     return {
       osName: 'Apple iOS or iPad (Новый Систем)',
-      osVersion: '17.5 / 18.0 (iPadOS / iOS)',
-      browserName: 'Mobile Safari 17+',
-      browserVersion: 17,
+      osVersion: '18.0 / iOS 2.7 (iOS / iPadOS)',
+      browserName: 'Apple Safari 18+',
+      browserVersion: 18,
       isWindowsXpOrVista: false,
       isOldAndroid: false,
       isIOS: true,
@@ -195,9 +195,9 @@ export function detectSystemCompatibility(simMode: SimulationMode = 'real'): Sys
       isModernSystem: true,
       pwaUpdateSupported: true,
       pwaSecuritySupported: true,
-      pwaStatusMessage: '✅ Новый Систем: iOS / iPadOS 15.0 - 18.0+ полностью поддерживают установку и обновление DuoWindo6601 Progressive Web App (PWA) и обновление безопасности!',
+      pwaStatusMessage: '✅ Новый Систем: iOS 18.0+ / iOS 2.7 полностью поддерживают приложение DuoWindo6601, защищённое соединение с сервером, WebAssembly и PWA-обновления!',
       warningType: 'none',
-      detailsReason: 'Новая система Apple iOS / iPadOS (iPad и iPhone) полностью поддерживается. Доступна установка PWA на экран «Домой», Service Worker кэширование и обновления.'
+      detailsReason: 'Новая система Apple iOS 18.0+ / iOS 2.7 (iPhone и iPad) с актуальным Apple Safari полностью поддерживается. Доступны современные протоколы безопасности, JavaScript/WebAssembly и PWA.'
     };
   }
 
@@ -216,18 +216,18 @@ export function detectSystemCompatibility(simMode: SimulationMode = 'real'): Sys
       isModernSystem: false,
       pwaUpdateSupported: false,
       pwaSecuritySupported: false,
-      pwaStatusMessage: '🛑 Старые Системы — Не получится: Устаревшая версия macOS (10.9-10.12) или старый Linux. Обновление PWA и безопасность ограничены.',
+      pwaStatusMessage: '🛑 Старые Системы — Не получится: Устаревшая версия macOS (10.9-10.12) или старый Linux. Обновление PWA и WebAssembly ограничены.',
       warningType: 'old_mac_linux',
-      detailsReason: 'Устаревшая версия macOS (10.9-10.12) или Linux с неактуальным браузером. Требуется обновление браузера.'
+      detailsReason: 'Устаревшая версия macOS (10.9-10.12) или Linux с неактуальным браузером. Требуется актуальный Google Chrome, Apple Safari, Mozilla Firefox или Microsoft Edge.'
     };
   }
 
   if (simMode === 'mac_linux_new') {
     return {
       osName: 'macOS / Linux (Новая версия)',
-      osVersion: 'macOS 14 Sonoma / Modern Linux',
-      browserName: 'Safari 17 / Chrome 125 / Firefox 125',
-      browserVersion: 125,
+      osVersion: 'macOS 15 Sequoia / Modern Linux',
+      browserName: 'Apple Safari 18 / Chrome 131 / Firefox 132 / Edge',
+      browserVersion: 131,
       isWindowsXpOrVista: false,
       isOldAndroid: false,
       isIOS: false,
@@ -237,9 +237,9 @@ export function detectSystemCompatibility(simMode: SimulationMode = 'real'): Sys
       isModernSystem: true,
       pwaUpdateSupported: true,
       pwaSecuritySupported: true,
-      pwaStatusMessage: '✅ Новый Систем: macOS 11+ и Linux полностью поддерживают обновление DuoWindo6601 Progressive Web App (PWA) и обновление безопасности.',
+      pwaStatusMessage: '✅ Новый Систем: macOS 11+ и Linux с актуальным Safari / Chrome / Firefox / Edge полностью поддерживают DuoWindo6601 PWA и безопасность.',
       warningType: 'none',
-      detailsReason: 'Современные версии macOS (11+) и Linux с современными браузерами полностью поддерживаются.'
+      detailsReason: 'Современные версии macOS (11+) и Linux с актуальными браузерами (Google Chrome, Apple Safari, Mozilla Firefox, Microsoft Edge) полностью поддерживаются.'
     };
   }
 
@@ -249,7 +249,7 @@ export function detectSystemCompatibility(simMode: SimulationMode = 'real'): Sys
       osName: 'Modern System',
       osVersion: '1.0',
       browserName: 'Modern Browser',
-      browserVersion: 120,
+      browserVersion: 131,
       isWindowsXpOrVista: false,
       isOldAndroid: false,
       isIOS: false,
@@ -271,6 +271,7 @@ export function detectSystemCompatibility(simMode: SimulationMode = 'real'): Sys
 
   let osName = 'Неизвестная ОС';
   let osVersion = '';
+  let iosMajorVersion = 0;
   let isWindowsXpOrVista = false;
   let isOldAndroid = false;
   let isIOS = false;
@@ -287,13 +288,15 @@ export function detectSystemCompatibility(simMode: SimulationMode = 'real'): Sys
     const iosMatch = ua.match(/OS\s+([\d_]+)\s+like\s+Mac/);
     if (iosMatch) {
       osVersion = iosMatch[1].replace(/_/g, '.');
-      const major = parseFloat(osVersion);
-      if (major < 14.0) {
+      iosMajorVersion = parseFloat(osVersion);
+      // Policy effective Dec 10, 2026: iOS 12 and older are completely discontinued; app requires iOS 18.0+ / iOS 2.7
+      if (iosMajorVersion < 18.0) {
         isOldIOS = true;
       }
     } else if (isIPad && maxTouchPoints > 1) {
-      // Modern iPad running iPadOS 13+
-      osVersion = '15+';
+      // Modern iPad running desktop-class iPadOS Safari
+      osVersion = '18+';
+      iosMajorVersion = 18;
     }
   } else if (ua.includes('Windows NT 5.1') || ua.includes('Windows NT 5.2') || ua.includes('Mypal')) {
     osName = 'Windows XP / Server 2003';
@@ -321,7 +324,8 @@ export function detectSystemCompatibility(simMode: SimulationMode = 'real'): Sys
     if (androidMatch) {
       osVersion = androidMatch[1];
       const majorVersion = parseFloat(osVersion);
-      if (majorVersion < 8.0) {
+      // Policy effective Dec 10, 2026: Android 4.4–8.0 discontinued; requires Android 9 / 10 / 16+
+      if (majorVersion < 9.0) {
         isOldAndroid = true;
       }
     }
@@ -338,13 +342,13 @@ export function detectSystemCompatibility(simMode: SimulationMode = 'real'): Sys
     osName = 'Linux';
   }
 
-  // Browser Check
+  // Browser Check (Chrome, Safari, Firefox, Microsoft Edge vs discontinued Internet Explorer & legacy Safari)
   let browserName = 'Современный браузер';
   let browserVersion = 100;
   let isOldBrowser = false;
 
   if (ua.includes('MSIE') || ua.includes('Trident/')) {
-    browserName = 'Internet Explorer';
+    browserName = 'Internet Explorer (Прекращён)';
     browserVersion = 11;
     isOldBrowser = true;
   } else if (ua.includes('Mypal')) {
@@ -352,59 +356,71 @@ export function detectSystemCompatibility(simMode: SimulationMode = 'real'): Sys
     browserVersion = 78;
     isOldBrowser = true;
   } else {
-    const chromeMatch = ua.match(/Chrome\/(\d+)/);
-    const firefoxMatch = ua.match(/Firefox\/(\d+)/);
+    const edgMatch = ua.match(/Edg(?:e|A|iOS)?\/(\d+)/);
+    const chromeMatch = ua.match(/(?:Chrome|CriOS)\/(\d+)/);
+    const firefoxMatch = ua.match(/(?:Firefox|FxiOS)\/(\d+)/);
     const safariMatch = ua.match(/Version\/(\d+).*Safari/);
     const legacyEdgeMatch = ua.match(/Edge\/(\d+)/);
 
     if (legacyEdgeMatch) {
-      browserName = 'Legacy Edge';
+      browserName = 'Legacy Edge (Прекращён)';
       browserVersion = parseInt(legacyEdgeMatch[1], 10);
-      if (browserVersion < 80) isOldBrowser = true;
+      if (browserVersion < 90) isOldBrowser = true;
+    } else if (edgMatch) {
+      browserName = 'Microsoft Edge';
+      browserVersion = parseInt(edgMatch[1], 10);
+      if (browserVersion < 90) isOldBrowser = true;
     } else if (chromeMatch) {
-      browserName = 'Chrome';
+      browserName = 'Google Chrome';
       browserVersion = parseInt(chromeMatch[1], 10);
-      if (browserVersion < 80) isOldBrowser = true;
+      if (browserVersion < 90) isOldBrowser = true;
     } else if (firefoxMatch) {
-      browserName = 'Firefox';
+      browserName = 'Mozilla Firefox';
       browserVersion = parseInt(firefoxMatch[1], 10);
-      if (browserVersion < 78) isOldBrowser = true;
+      if (browserVersion < 90) isOldBrowser = true;
     } else if (safariMatch) {
-      browserName = 'Safari';
+      browserName = 'Apple Safari';
       browserVersion = parseInt(safariMatch[1], 10);
-      if (browserVersion < 13) isOldBrowser = true;
+      if (browserVersion < 14 || (isIOS && iosMajorVersion > 0 && iosMajorVersion <= 12)) {
+        isOldBrowser = true;
+      }
     }
   }
 
-  // Feature checks for missing ES6/HTML5 standard features
+  // Feature checks for missing ES6/HTML5/WebAssembly standard features
   const hasMissingFeatures = !window.fetch || 
                              !window.Promise || 
                              !window.Symbol || 
                              !Array.prototype.flat || 
-                             !window.customElements;
+                             !window.customElements ||
+                             typeof WebAssembly === 'undefined';
 
   if (hasMissingFeatures) {
     isOldBrowser = true;
   }
 
   let warningType: WarningType = 'none';
-  let detailsReason = `Система полностью поддерживается (${osName} ${osVersion} + современный браузер).`;
+  let detailsReason = `Система полностью поддерживается (${osName} ${osVersion} + ${browserName}). Актуально с 10 декабря 2026 г.`;
 
   if (isWindowsXpOrVista) {
     warningType = 'windows_xp_vista';
     detailsReason = `Прекращена поддержка браузера Mypal 78.0.3 XP, OneCore API и ${osName}. Прекращение Microsoft Speech API 4.0. Переход на Microsoft Speech API (SAPI) 5.3 вместе с современными Windows AI APIs для распознавания речи на устройстве. Старые Системы не получится обновить PWA.`;
   } else if (isOldAndroid) {
     warningType = 'old_android';
-    detailsReason = `Версия Android (${osVersion}) устарела. Минимально поддерживаемая версия Android: 8.0+. Старые Системы не получится обновить PWA.`;
+    detailsReason = `Android ${osVersion} (политика от 10 декабря 2026 г.): официальная поддержка старых версий Android 4.4–8.0 прекращена. Для стабильной работы актуального приложения DuoWindo6601 требуется Android 9 / 10 / 16+ (обычно Android 10 и выше).`;
   } else if (isOldIOS) {
     warningType = 'old_ios';
-    detailsReason = `Версия Apple iOS / iPadOS (${osVersion}) устарела (< 14.0). Старые Системы не получится обновить приложение DuoWindo6601 PWA и безопасность. Требуется iOS / iPadOS 15.0+.`;
+    if (iosMajorVersion > 0 && iosMajorVersion <= 12) {
+      detailsReason = `Apple iOS / iPadOS ${osVersion} (iOS 12 и старее • с 10 декабря 2026 г.): поддержка iOS 12 завершилась. Приложение DuoWindo6601 требует iOS 18.0+ / iOS 2.7. Старые версии теряют соединение с серверами из-за устаревших протоколов безопасности, а встроенный Safari больше не поддерживает JavaScript/WebAssembly («Browser not supported» или зависание).`;
+    } else {
+      detailsReason = `Apple iOS / iPadOS ${osVersion}: с 10 декабря 2026 г. приложение DuoWindo6601 требует iOS 18.0 или новее (iOS 18 / iOS 2.7) и актуальный Apple Safari с полной поддержкой WebAssembly и современных протоколов безопасности.`;
+    }
   } else if (isOldMacLinux) {
     warningType = 'old_mac_linux';
-    detailsReason = `Версия ${osName} (${osVersion}) или текущий браузер устарели. Обновите операционную систему или браузер.`;
+    detailsReason = `Версия ${osName} (${osVersion}) или текущий браузер устарели. Обновите ОС или установите актуальный Google Chrome, Apple Safari, Mozilla Firefox или Microsoft Edge.`;
   } else if (isOldBrowser) {
     warningType = 'old_browser';
-    detailsReason = `Браузер ${browserName} v${browserVersion} устарел. Рекомендуется обновить браузер. Старые Системы не получится обновить PWA.`;
+    detailsReason = `Браузер ${browserName} v${browserVersion} устарел (прекращение поддержки с 10 декабря 2026 г.). Internet Explorer и устаревший Safari не поддерживают современные стандарты JavaScript/WebAssembly («Browser not supported»). Требуется актуальный Google Chrome, Apple Safari, Mozilla Firefox или Microsoft Edge.`;
   }
 
   const isModernSystem = !isWindowsXpOrVista && !isOldAndroid && !isOldIOS && !isOldMacLinux && !isOldBrowser;
@@ -415,7 +431,7 @@ export function detectSystemCompatibility(simMode: SimulationMode = 'real'): Sys
   if (isModernSystem) {
     pwaStatusMessage = `✅ Новый Систем: Обновление приложения DuoWindo6601 Progressive Web App (PWA) и Обновление безопасности активны на ${osName}.`;
   } else {
-    pwaStatusMessage = `🛑 Старые Системы — Не получится: Обновление приложения DuoWindo6601 Progressive Web App (PWA) и Обновление безопасности недоступны на ${osName}. Отсутствует поддержка современных Web App стандартов.`;
+    pwaStatusMessage = `🛑 Старые Системы (10 декабря 2026 г.) — Не получится: на ${osName} (${browserName}) поддержка прекращена. Требуются Android 9/10/16+, iOS 18.0+/iOS 2.7 и актуальный Chrome / Safari / Firefox / Microsoft Edge.`;
   }
 
   return {

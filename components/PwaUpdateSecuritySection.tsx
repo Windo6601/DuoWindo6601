@@ -29,7 +29,7 @@ export const PwaUpdateSecuritySection: React.FC<PwaUpdateSecuritySectionProps> =
 }) => {
   const activeChannel: AppReleaseChannel = isBetaTester && installedChannel === 'beta' ? 'beta' : 'stable';
   const activeDisplayVersion = activeChannel === 'beta' ? APP_BETA_VERSION : APP_VERSION;
-  const isRu = lang !== 'en'; // Multi-lang support enabled
+  const isRu = lang === 'ru';
   const isModern = systemInfo.pwaUpdateSupported;
 
   const [isCheckingAppUpdate, setIsCheckingAppUpdate] = useState(false);
@@ -323,22 +323,22 @@ export const PwaUpdateSecuritySection: React.FC<PwaUpdateSecuritySectionProps> =
 
           <p className="text-xs font-bold leading-relaxed text-red-200/90">
             {isRu
-              ? `Для системы ${systemInfo.osName} (${systemInfo.browserName}) обновление приложения DuoWindo6601 Progressive Web App (PWA) и обновление безопасности НЕ ПОЛУЧИТСЯ. Старые операционные системы (Windows XP/Vista, Android 4.4-7.1, старые iOS/iPad <14) и устаревшие браузеры (IE11, Mypal 78 XP, старый Safari) не поддерживают современные Web App стандарты.`
-              : `On ${systemInfo.osName} (${systemInfo.browserName}) updating DuoWindo6601 PWA and security updates is NOT supported. Legacy platforms lack modern Web App and security standards.`}
+              ? `Для системы ${systemInfo.osName} (${systemInfo.browserName}) с 10 декабря 2026 г. поддержка и обновления DuoWindo6601 PWA прекращены. Старые ОС (Android 4.4–8.0, iOS 12 и старее / < 18.0, Windows XP/Vista) и устаревшие браузеры (Internet Explorer, встроенный Safari на iOS 12 без JavaScript/WebAssembly) не поддерживаются — возможна ошибка «Browser not supported» или потеря связи с сервером.`
+              : `Effective December 10, 2026, DuoWindo6601 PWA updates are discontinued on ${systemInfo.osName} (${systemInfo.browserName}). Legacy systems (Android 4.4–8.0, iOS 12 & older / < 18.0, Windows XP/Vista) and outdated browsers (Internet Explorer, legacy Safari on iOS 12 lacking JS/WebAssembly) trigger "Browser not supported" or server connection failures.`}
           </p>
 
           <div className="bg-black/40 p-3 rounded-xl border border-red-500/40 text-[11px] space-y-1 text-red-300 font-semibold">
             <p className="font-black text-red-200 uppercase text-[10px] tracking-wider">
-              {isRu ? 'Технические причины блокировки на старых системах:' : 'Technical barriers on old systems:'}
+              {isRu ? 'Технические причины прекращения поддержки (10 декабря 2026 г.):' : 'Technical reasons for deprecation (Dec 10, 2026):'}
             </p>
-            <p>❌ {isRu ? 'Отсутствие W3C Service Worker v2 и CacheStorage API в устаревших браузерах' : 'No modern Service Worker v2 or CacheStorage API'}</p>
-            <p>❌ {isRu ? 'Несовместимость с современными TLS 1.3 сертификатами и Web Crypto API' : 'Incompatible with TLS 1.3 and Web Crypto API'}</p>
-            <p>❌ {isRu ? 'Устаревшие движки WebKit/Chromium/Gecko не поддерживают фоновую синхронизацию' : 'Legacy browser engines do not support background PWA sync'}</p>
+            <p>❌ {isRu ? 'iOS 12 и старее: устаревшие протоколы безопасности (потеря подключения к серверам) и отсутствие JavaScript/WebAssembly в Safari («Browser not supported»)' : 'iOS 12 & older: outdated security protocols drop server connections & legacy Safari lacks JS/WebAssembly'}</p>
+            <p>❌ {isRu ? 'Android 4.4–8.0: официальная поддержка старых версий Android прекращена — требуется Android 9 / 10 / 16+' : 'Android 4.4–8.0: official support discontinued — requires Android 9 / 10 / 16+'}</p>
+            <p>❌ {isRu ? 'Прекращение Internet Explorer: требуются актуальные Microsoft Edge, Google Chrome, Apple Safari или Mozilla Firefox' : 'Internet Explorer discontinued: requires up-to-date Microsoft Edge, Google Chrome, Apple Safari, or Mozilla Firefox'}</p>
           </div>
 
           <div className="pt-1 flex items-center justify-between flex-wrap gap-2">
             <span className="text-[11px] font-black text-amber-300">
-              👉 {isRu ? 'Требуется Новый Систем: Windows 7/8/10/11, Android 8.0+, iOS/iPad 15.0+, macOS 11+' : 'Required Modern System: Win 7/8/10/11, Android 8+, iOS/iPad 15+, macOS 11+'}
+              👉 {isRu ? 'Требуется: Android 9/10/16+ (обычно 10+), iOS 18.0+ / iOS 2.7, Chrome / Safari / Firefox / Edge' : 'Required: Android 9/10/16+ (10+), iOS 18.0+ / iOS 2.7, Chrome / Safari / Firefox / Edge'}
             </span>
             <button
               onClick={() => { playSound('click'); onOpenSystemChecker(); }}
@@ -686,8 +686,8 @@ export const PwaUpdateSecuritySection: React.FC<PwaUpdateSecuritySectionProps> =
       <div className="bg-black/30 p-3.5 rounded-2xl border border-gray-800 text-[11px] text-gray-400 flex items-center justify-between flex-wrap gap-2">
         <span>
           💡 {isRu 
-            ? 'Политика совместимости DuoWindo6601: Новые Системы получают обновления приложения и безопасности в реальном времени. На Старых Системах обновление не получится.'
-            : 'DuoWindo6601 Compatibility Policy: Modern Systems receive real-time PWA and security updates. Legacy systems are unsupported.'}
+            ? 'Политика совместимости DuoWindo6601 (с 10 декабря 2026 г.): поддерживаются Android 9/10/16+, iOS 18.0+ / iOS 2.7 и актуальные Chrome, Safari, Firefox, Microsoft Edge. Старые системы (Android 4.4–8.0, iOS 12 и старее, IE) прекращены.'
+            : 'DuoWindo6601 Compatibility Policy (effective Dec 10, 2026): Supports Android 9/10/16+, iOS 18.0+ / iOS 2.7, and modern Chrome, Safari, Firefox, and Microsoft Edge. Legacy Android 4.4–8.0, iOS 12 & older, and IE are discontinued.'}
         </span>
         <button
           onClick={() => { playSound('click'); onOpenSystemChecker(); }}
