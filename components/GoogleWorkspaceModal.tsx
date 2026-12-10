@@ -3,6 +3,9 @@ import {
   getWorkspaceAccessToken,
   signInWithGoogleWorkspace,
   disconnectWorkspace,
+  isWorkspaceDemoMode,
+  setWorkspaceDemoMode,
+  isWorkspaceConnected,
   listCalendarEvents,
   createCalendarEvent,
   deleteCalendarEvent,
@@ -38,8 +41,13 @@ export const GoogleWorkspaceModal: React.FC<GoogleWorkspaceModalProps> = ({
   const isRu = lang === 'ru';
   const [activeTab, setActiveTab] = useState<'calendar' | 'gmail' | 'contacts' | 'meet'>(initialTab);
   const [hasToken, setHasToken] = useState<boolean>(() => Boolean(getWorkspaceAccessToken()));
+  const [isDemo, setIsDemo] = useState<boolean>(() => isWorkspaceDemoMode());
+  const isConnected = hasToken || isDemo;
+
   const [isAuthenticating, setIsAuthenticating] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [showAccessDeniedGuide, setShowAccessDeniedGuide] = useState(false);
+  const [copiedNotice, setCopiedNotice] = useState<string | null>(null);
 
   // Calendar states
   const [calendarEvents, setCalendarEvents] = useState<CalendarEventItem[]>([]);
@@ -89,37 +97,64 @@ export const GoogleWorkspaceModal: React.FC<GoogleWorkspaceModalProps> = ({
     onConfirm: () => Promise<void>;
   } | null>(null);
 
-  // Load active tab data on auth change
+  // Load active tab data on auth/connection change
   useEffect(() => {
-    if (!hasToken) return;
+    if (!isConnected) return;
     if (activeTab === 'calendar') loadCalendar();
     else if (activeTab === 'gmail') loadGmail();
     else if (activeTab === 'contacts') loadContacts();
-  }, [hasToken, activeTab]);
+  }, [isConnected, activeTab]);
 
   const handleSignIn = async () => {
     playSound('click');
     setIsAuthenticating(true);
     setAuthError(null);
+    setShowAccessDeniedGuide(false);
     try {
       await signInWithGoogleWorkspace();
       setHasToken(true);
+      setIsDemo(false);
       playSound('correct');
     } catch (e: any) {
-      setAuthError(e?.message || 'Ошибка авторизации Google Workspace');
+      const msg = e?.message || 'Ошибка авторизации Google Workspace';
+      setAuthError(msg);
+      if (
+        msg.includes('403') ||
+        msg.includes('access_denied') ||
+        msg.includes('Testing') ||
+        msg.includes('closed')
+      ) {
+        setShowAccessDeniedGuide(true);
+      }
       playSound('wrong');
     } finally {
       setIsAuthenticating(false);
     }
   };
 
+  const handleEnableDemoMode = () => {
+    playSound('click');
+    setWorkspaceDemoMode(true);
+    setIsDemo(true);
+    setAuthError(null);
+    playSound('fanfare');
+  };
+
   const handleDisconnect = () => {
     playSound('click');
     disconnectWorkspace();
     setHasToken(false);
+    setIsDemo(false);
     setCalendarEvents([]);
     setGmailMessages([]);
     setContacts([]);
+  };
+
+  const handleCopyText = (text: string, label: string) => {
+    playSound('click');
+    navigator.clipboard.writeText(text);
+    setCopiedNotice(label);
+    setTimeout(() => setCopiedNotice(null), 3000);
   };
 
   // Calendar actions
@@ -345,11 +380,17 @@ export const GoogleWorkspaceModal: React.FC<GoogleWorkspaceModalProps> = ({
                   {isRu ? 'Google Workspace в DuoWindo6601' : 'Google Workspace Suite'}
                 </h3>
                 <span className={`text-[10px] font-black px-2.5 py-0.5 rounded-full uppercase tracking-wider ${
-                  hasToken 
-                    ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/50' 
+                  isConnected
+                    ? isDemo
+                      ? 'bg-purple-500/20 text-purple-300 border border-purple-500/50'
+                      : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/50'
                     : 'bg-amber-500/20 text-amber-300 border border-amber-500/50'
                 }`}>
-                  {hasToken ? (isRu ? '✅ Подключено' : '✅ Connected') : (isRu ? '⚠️ Требуется вход' : '⚠️ Connect Needed')}
+                  {isConnected
+                    ? isDemo
+                      ? (isRu ? '🧪 Демо-режим Workspace' : '🧪 Demo Mode')
+                      : (isRu ? '✅ Google OAuth (Подключено)' : '✅ Google Connected')
+                    : (isRu ? '⚠️ Требуется подключение' : '⚠️ Connect Needed')}
                 </span>
               </div>
               <p className="text-xs text-gray-400 font-bold mt-0.5">
@@ -361,7 +402,7 @@ export const GoogleWorkspaceModal: React.FC<GoogleWorkspaceModalProps> = ({
           </div>
 
           <div className="flex items-center gap-2">
-            {hasToken && (
+            {isConnected && (
               <button
                 onClick={handleDisconnect}
                 className="px-3 py-1.5 bg-gray-800 hover:bg-gray-700 text-gray-300 hover:text-white rounded-xl text-xs font-bold transition-all border border-gray-700 cursor-pointer"
@@ -379,51 +420,176 @@ export const GoogleWorkspaceModal: React.FC<GoogleWorkspaceModalProps> = ({
           </div>
         </div>
 
-        {/* AUTHENTICATION PROMPT IF NO TOKEN */}
-        {!hasToken ? (
-          <div className="p-6 bg-gradient-to-br from-blue-950/60 via-indigo-950/50 to-purple-950/60 border-2 border-blue-500/40 rounded-3xl text-center space-y-4 shadow-xl">
-            <div className="w-16 h-16 rounded-3xl bg-blue-600/30 border border-blue-400/40 flex items-center justify-center text-3xl mx-auto shadow-inner">
-              🔐
-            </div>
-            <div className="space-y-1.5 max-w-lg mx-auto">
+        {/* AUTHENTICATION PROMPT IF NOT CONNECTED */}
+        {!isConnected ? (
+          <div className="p-5 sm:p-6 bg-gradient-to-br from-blue-950/60 via-indigo-950/50 to-purple-950/60 border-2 border-blue-500/40 rounded-3xl space-y-4 shadow-xl">
+            <div className="text-center space-y-2 max-w-xl mx-auto">
+              <div className="w-14 h-14 rounded-2xl bg-blue-600/30 border border-blue-400/40 flex items-center justify-center text-3xl mx-auto shadow-inner">
+                🔐
+              </div>
               <h4 className="font-black text-base sm:text-lg text-white uppercase tracking-wider">
                 {isRu ? 'Подключите сервисы Google Workspace' : 'Connect Google Workspace Services'}
               </h4>
               <p className="text-xs text-blue-200/90 leading-relaxed font-medium">
                 {isRu
-                  ? 'С вашего разрешения DuoWindo6601 сможет планировать напоминания об уроках в Google Calendar, отправлять отчёты о прогрессе через Gmail, находить партнёров по учёбе в Контактах и создавать видеозвонки в Google Meet.'
-                  : 'With your permission, DuoWindo6601 can schedule study reminders in Google Calendar, send progress reports via Gmail, manage study partners in Contacts, and create video practice spaces in Google Meet.'}
+                  ? 'Синхронизируйте напоминания об уроках в Google Calendar, делитесь отчётами о прогрессе через Gmail, находите партнёров по учёбе в Контактах и создавайте звонки в Google Meet.'
+                  : 'Schedule study sessions in Google Calendar, send progress reports via Gmail, manage study partners in Contacts, and generate Google Meet video spaces.'}
               </p>
             </div>
 
             {authError && (
-              <p className="text-xs text-rose-300 bg-rose-950/80 border border-rose-500/50 p-2.5 rounded-xl font-bold max-w-md mx-auto">
-                {authError}
-              </p>
+              <div className="p-3 bg-rose-950/80 border border-rose-500/50 text-rose-200 text-xs rounded-2xl font-bold max-w-xl mx-auto">
+                <div className="flex items-center gap-2 mb-1 text-rose-300">
+                  <span className="text-base">⚠️</span>
+                  <span>{isRu ? 'Сообщение системы авторизации Google:' : 'Google Auth message:'}</span>
+                </div>
+                <p className="font-normal text-[11px] leading-relaxed">{authError}</p>
+              </div>
             )}
 
-            <div className="pt-2">
+            {/* Two Action Buttons: Real OAuth & Instant Demo Mode */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-xl mx-auto pt-1">
+              {/* Button 1: Google OAuth */}
               <button
                 onClick={handleSignIn}
                 disabled={isAuthenticating}
-                className="px-6 py-3.5 bg-white hover:bg-slate-100 text-slate-800 font-black text-xs uppercase tracking-wider rounded-2xl shadow-xl transition-all flex items-center justify-center space-x-3 mx-auto border border-slate-300 active:scale-95 cursor-pointer disabled:opacity-50"
+                className="p-3.5 bg-white hover:bg-slate-100 text-slate-800 font-black text-xs uppercase tracking-wider rounded-2xl shadow-xl transition-all flex items-center justify-center space-x-2.5 border border-slate-300 active:scale-95 cursor-pointer disabled:opacity-50"
               >
-                <svg className="w-5 h-5" viewBox="0 0 48 48">
+                <svg className="w-4 h-4 shrink-0" viewBox="0 0 48 48">
                   <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
                   <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
                   <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
                   <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
                 </svg>
-                <span>
+                <span className="truncate">
                   {isAuthenticating
-                    ? (isRu ? 'Подключение к Google...' : 'Connecting...')
-                    : (isRu ? 'Войти и разрешить доступ Google Workspace' : 'Sign in with Google Workspace')}
+                    ? (isRu ? 'Вход в Google...' : 'Connecting...')
+                    : (isRu ? 'Войти через Google' : 'Sign in with Google')}
                 </span>
               </button>
+
+              {/* Button 2: Sandbox / Demo Mode */}
+              <button
+                onClick={handleEnableDemoMode}
+                className="p-3.5 bg-gradient-to-r from-purple-600 to-indigo-600 hover:brightness-110 text-white font-black text-xs uppercase tracking-wider rounded-2xl shadow-xl transition-all flex items-center justify-center space-x-2 active:scale-95 cursor-pointer border border-purple-400/40"
+              >
+                <span>🧪</span>
+                <span className="truncate">{isRu ? 'Включить Демо-режим' : 'Enable Demo Mode'}</span>
+              </button>
+            </div>
+
+            {/* EXPLANATORY GUIDE FOR 403 ACCESS_DENIED & VA997217 */}
+            <div className="bg-black/50 border border-amber-500/40 rounded-2xl p-4 max-w-xl mx-auto space-y-2.5 text-xs text-left">
+              <div
+                onClick={() => setShowAccessDeniedGuide(!showAccessDeniedGuide)}
+                className="flex items-center justify-between cursor-pointer text-amber-300 font-bold select-none"
+              >
+                <div className="flex items-center gap-2">
+                  <span>🛡️</span>
+                  <span>
+                    {isRu
+                      ? 'Ошибка 403: access_denied? Как добавить va997217@gmail.com'
+                      : 'Error 403: access_denied? How to allow va997217@gmail.com'}
+                  </span>
+                </div>
+                <span className="text-xs text-gray-400">{showAccessDeniedGuide ? '▲ скрыть' : '▼ подробнее'}</span>
+              </div>
+
+              {(showAccessDeniedGuide || authError) && (
+                <div className="space-y-3 pt-2 text-gray-300 text-[11px] leading-relaxed border-t border-gray-800">
+                  <p className="bg-amber-950/40 p-2.5 rounded-xl border border-amber-500/30 text-amber-200">
+                    {isRu
+                      ? 'Google блокирует аккаунт «va997217@gmail.com», так как проект silicon-stone-ssjh2 находится в режиме тестирования (Testing). В этом режиме Google даёт доступ ТОЛЬКО тем почтовым адресам, которые внесены разработчиком в список «Тестовые пользователи».'
+                      : 'Google blocks "va997217@gmail.com" because cloud project silicon-stone-ssjh2 is in Testing mode, which allows only pre-approved test users.'}
+                  </p>
+
+                  <div className="space-y-1.5 font-sans">
+                    <span className="font-bold text-white block">{isRu ? 'Инструкция для разработчика / владельца проекта:' : 'How to approve the user in Google Cloud Console:'}</span>
+                    <ol className="list-decimal pl-5 space-y-1 text-gray-300">
+                      <li>
+                        {isRu ? 'Откройте Google Cloud Console по ссылке:' : 'Open Google Cloud Console:'}
+                        <div className="mt-1 flex items-center gap-1.5">
+                          <code className="bg-black/70 px-2 py-1 rounded text-[10px] text-blue-300 font-mono truncate">
+                            https://console.cloud.google.com/apis/credentials/consent?project=silicon-stone-ssjh2
+                          </code>
+                          <button
+                            onClick={() => handleCopyText('https://console.cloud.google.com/apis/credentials/consent?project=silicon-stone-ssjh2', 'url')}
+                            className="px-2 py-1 bg-gray-800 hover:bg-gray-700 text-blue-300 rounded text-[10px] shrink-0 font-bold"
+                          >
+                            {copiedNotice === 'url' ? '✓' : 'Копировать'}
+                          </button>
+                        </div>
+                      </li>
+                      <li>
+                        {isRu ? 'Перейдите в раздел «API и сервисы» → «Экран согласия OAuth» (OAuth consent screen).' : 'Navigate to APIs & Services -> OAuth consent screen.'}
+                      </li>
+                      <li>
+                        {isRu ? 'В блоке «Тестовые пользователи» (Test users) нажмите «+ Добавить пользователей» (+ ADD USERS).' : 'Under "Test users", click "+ ADD USERS".'}
+                      </li>
+                      <li>
+                        {isRu ? 'Добавьте email' : 'Add user email'}:
+                        <div className="mt-1 flex items-center gap-1.5">
+                          <code className="bg-black/70 px-2 py-1 rounded text-[10px] text-emerald-300 font-mono">
+                            va997217@gmail.com
+                          </code>
+                          <button
+                            onClick={() => handleCopyText('va997217@gmail.com', 'email')}
+                            className="px-2 py-1 bg-gray-800 hover:bg-gray-700 text-emerald-300 rounded text-[10px] shrink-0 font-bold"
+                          >
+                            {copiedNotice === 'email' ? '✓' : 'Копировать'}
+                          </button>
+                        </div>
+                      </li>
+                      <li>
+                        {isRu ? 'Нажмите «Сохранить» (Save). После этого вход заработает сразу!' : 'Click Save. Access will be unlocked immediately!'}
+                      </li>
+                    </ol>
+                  </div>
+
+                  <div className="pt-1 flex items-center justify-between flex-wrap gap-2">
+                    <span className="text-[10px] text-gray-400">
+                      {isRu ? 'Или нажмите «Включить Демо-режим», чтобы тестировать без Google:' : 'Or use Demo Mode without waiting:'}
+                    </span>
+                    <button
+                      onClick={handleEnableDemoMode}
+                      className="px-3 py-1.5 bg-purple-600 hover:bg-purple-500 text-white rounded-xl text-xs font-black uppercase tracking-wider shadow"
+                    >
+                      {isRu ? '🧪 Включить Демо-режим прямо сейчас' : '🧪 Enable Demo Mode Now'}
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         ) : (
           <>
+            {/* DEMO MODE ACTIVE NOTIFICATION BAR */}
+            {isDemo && (
+              <div className="p-3 bg-purple-950/70 border border-purple-500/50 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-2.5 text-xs">
+                <div className="flex items-center space-x-2 text-center sm:text-left">
+                  <span className="text-xl">🧪</span>
+                  <div>
+                    <span className="font-black text-purple-200">
+                      {isRu ? 'Активен Демо-режим Workspace' : 'Workspace Demo Mode Active'}
+                    </span>
+                    <p className="text-[11px] text-purple-300/80">
+                      {isRu
+                        ? 'Вы можете создавать события в Календаре, слать отчёты в Gmail, добавлять контакты и запускать звонки Meet без ошибки 403.'
+                        : 'Simulating Calendar, Gmail, Contacts, and Google Meet with full interactivity without 403 errors.'}
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  onClick={handleSignIn}
+                  disabled={isAuthenticating}
+                  className="px-3.5 py-1.5 bg-white hover:bg-slate-100 text-slate-800 rounded-xl font-bold text-xs shrink-0 shadow active:scale-95 cursor-pointer disabled:opacity-50"
+                >
+                  {isRu ? 'Войти в реальный Google' : 'Try Real Google OAuth'}
+                </button>
+              </div>
+            )}
+
             {/* WORKSPACE NAVIGATION TABS */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-gray-900/90 p-1.5 rounded-2xl border border-gray-800">
               <button

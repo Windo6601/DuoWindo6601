@@ -118,6 +118,8 @@ import { AiLimitSection } from './components/AiLimitSection';
 import { GeminiRefillSection } from './components/GeminiRefillSection';
 import { getTodayAiUsage, AiUsageStatus, isCustomApiKeySkipped } from './services/aiLimitManager';
 import { AuthModal } from './components/AuthModal';
+import { AccountSecurityModal, AccountSecurityTab } from './components/AccountSecurityModal';
+import { syncCurrentUserToRegistry } from './services/accountSwitchService';
 import { ChessInviteModal, ChessOpponent, getSampleChessOpponents, getSearchableChessOpponents } from './components/ChessInviteModal';
 import { ChessSettingsModal } from './components/ChessSettingsModal';
 import { ChessPieceTheme } from './components/ChessPieceIcon';
@@ -5828,6 +5830,8 @@ const getTodayChallenge = () => {
 
   // Registration, Login & Incognito Auth Modal states & handlers
   const [showRegisterModal, setShowRegisterModal] = useState<boolean>(false);
+  const [showAccountSecurityModal, setShowAccountSecurityModal] = useState<boolean>(false);
+  const [accountSecurityTab, setAccountSecurityTab] = useState<AccountSecurityTab>('switch');
   const [showIncognitoRestrictionsModal, setShowIncognitoRestrictionsModal] = useState<boolean>(false);
   const [showIncognitoExportModal, setShowIncognitoExportModal] = useState<boolean>(false);
   const [showFirebaseExportModal, setShowFirebaseExportModal] = useState<boolean>(false);
@@ -6102,6 +6106,16 @@ const getTodayChallenge = () => {
     setRegInitialTab(initialTab);
     setShowRegisterModal(true);
   };
+
+  const openAccountSecurity = (tab: AccountSecurityTab = 'switch') => {
+    playSound('click');
+    setAccountSecurityTab(tab);
+    setShowAccountSecurityModal(true);
+  };
+
+  useEffect(() => {
+    syncCurrentUserToRegistry(user, firebaseUser);
+  }, [user, firebaseUser]);
 
   useEffect(() => {
     const hasPrompted = localStorage.getItem('duo_reg_prompt_seen_6601');
@@ -15814,6 +15828,13 @@ const getTodayChallenge = () => {
                          <span>{t('registerAuth')}</span>
                       </button>
                       <button
+                        onClick={() => openAccountSecurity('switch')}
+                        className="px-5 py-2.5 bg-sky-600 hover:bg-sky-500 text-white rounded-2xl font-black text-xs uppercase tracking-wider border-b-4 border-sky-800 active:border-b-0 active:translate-y-1 transition-all flex items-center space-x-2 shadow-lg cursor-pointer"
+                      >
+                        <span>🔄</span>
+                        <span>{user.language === 'ru' ? 'Переключить аккаунт' : 'Switch Account'}</span>
+                      </button>
+                      <button
                         onClick={() => {
                           playSound('click');
                           handleOpenWorkspace('calendar');
@@ -16094,6 +16115,15 @@ const getTodayChallenge = () => {
                                      <span>{user.language === 'ru' ? 'Экспорт данных Firebase Firestore & Auth' : 'Export Firebase Firestore & Auth'}</span>
                                   </button>
 
+                                  {/* SWITCH ACCOUNT QUICK BUTTON */}
+                                  <button
+                                     onClick={() => openAccountSecurity('switch')}
+                                     className="w-full py-3 bg-sky-600 hover:bg-sky-500 text-white font-black rounded-2xl border-b-4 border-sky-800 active:border-b-0 active:translate-y-1 transition-all text-xs uppercase flex items-center justify-center space-x-2 shadow-lg cursor-pointer"
+                                  >
+                                     <span>🔄</span>
+                                     <span>{user.language === 'ru' ? 'Переключить аккаунт' : 'Switch Account'}</span>
+                                  </button>
+
                                   <button 
                                      onClick={handleSignOut} 
                                      className="w-full py-3 bg-red-600 hover:bg-red-500 text-white font-bold rounded-2xl border-b-4 border-red-800 active:border-b-0 active:translate-y-1 transition-all text-xs uppercase"
@@ -16210,6 +16240,14 @@ const getTodayChallenge = () => {
                                         <span>Google</span>
                                      </button>
                                   </div>
+
+                                  <button
+                                     onClick={() => openAccountSecurity('switch')}
+                                     className="w-full py-2.5 bg-sky-600/20 hover:bg-sky-600/30 text-sky-300 font-black rounded-2xl border border-sky-500/40 transition-all text-xs uppercase flex items-center justify-center space-x-2 cursor-pointer"
+                                  >
+                                     <span>🔄</span>
+                                     <span>{user.language === 'ru' ? 'Переключить сохранённый аккаунт' : 'Switch Saved Account'}</span>
+                                  </button>
                                </div>
                             )}
                          </div>
@@ -16262,6 +16300,79 @@ const getTodayChallenge = () => {
                      onOpenWorkspaceModal={handleOpenWorkspace}
                      lang={user.language}
                    />
+
+                   {/* ACCOUNT SWITCHING, PASSWORD, EMAIL & GOOGLE LINKING CARD */}
+                   <div className="w-full bg-duo-card rounded-3xl border-2 border-indigo-500/40 p-5 md:p-6 shadow-xl space-y-4 md:col-span-2">
+                     <div className="flex items-center justify-between border-b border-gray-800 pb-3 flex-wrap gap-2">
+                       <div className="flex items-center space-x-3">
+                         <div className="w-10 h-10 rounded-2xl bg-indigo-600/20 border border-indigo-500/40 flex items-center justify-center text-xl shadow shrink-0">
+                           🔐
+                         </div>
+                         <div className="text-left">
+                           <h3 className="text-base sm:text-lg font-black text-white uppercase tracking-wider">
+                             {user.language === 'ru'
+                               ? 'Аккаунт, Пароль, Email и Привязка Google'
+                               : 'Account Switch, Password, Email & Google Link'}
+                           </h3>
+                           <p className="text-[11px] text-gray-400 font-bold">
+                             {user.language === 'ru'
+                               ? 'Переключение аккаунтов, смена пароля, электронной почты и привязки к Google'
+                               : 'Switch accounts, change password, update email & manage Google link'}
+                           </p>
+                         </div>
+                       </div>
+
+                       <div className="flex items-center gap-2 flex-wrap">
+                         {firebaseUser?.providerData?.some((p) => p.providerId === 'google.com') || user.authProvider === 'google' ? (
+                           <span className="bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[10px] font-black px-2.5 py-1 rounded-xl uppercase tracking-wider">
+                             {user.language === 'ru' ? '🌐 Google привязан' : '🌐 Google Linked'}
+                           </span>
+                         ) : (
+                           <span className="bg-gray-800 text-gray-300 border border-gray-700 text-[10px] font-black px-2.5 py-1 rounded-xl uppercase tracking-wider">
+                             {user.language === 'ru' ? '🌐 Google не привязан' : '🌐 Google Not Linked'}
+                           </span>
+                         )}
+                       </div>
+                     </div>
+
+                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                       <button
+                         type="button"
+                         onClick={() => openAccountSecurity('switch')}
+                         className="py-3.5 px-4 bg-sky-600 hover:bg-sky-500 text-white font-black text-xs uppercase tracking-wider rounded-2xl border-b-4 border-sky-800 active:border-b-0 active:translate-y-0.5 transition-all flex items-center justify-center space-x-2 shadow cursor-pointer"
+                       >
+                         <span>🔄</span>
+                         <span>{user.language === 'ru' ? 'Переключить аккаунт' : 'Switch Account'}</span>
+                       </button>
+
+                       <button
+                         type="button"
+                         onClick={() => openAccountSecurity('password')}
+                         className="py-3.5 px-4 bg-amber-600 hover:bg-amber-500 text-white font-black text-xs uppercase tracking-wider rounded-2xl border-b-4 border-amber-800 active:border-b-0 active:translate-y-0.5 transition-all flex items-center justify-center space-x-2 shadow cursor-pointer"
+                       >
+                         <span>🔑</span>
+                         <span>{user.language === 'ru' ? 'Изменить пароль' : 'Change Password'}</span>
+                       </button>
+
+                       <button
+                         type="button"
+                         onClick={() => openAccountSecurity('email')}
+                         className="py-3.5 px-4 bg-purple-600 hover:bg-purple-500 text-white font-black text-xs uppercase tracking-wider rounded-2xl border-b-4 border-purple-800 active:border-b-0 active:translate-y-0.5 transition-all flex items-center justify-center space-x-2 shadow cursor-pointer"
+                       >
+                         <span>📧</span>
+                         <span>{user.language === 'ru' ? 'Изменить Email' : 'Change Email'}</span>
+                       </button>
+
+                       <button
+                         type="button"
+                         onClick={() => openAccountSecurity('google')}
+                         className="py-3.5 px-4 bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs uppercase tracking-wider rounded-2xl border-b-4 border-emerald-800 active:border-b-0 active:translate-y-0.5 transition-all flex items-center justify-center space-x-2 shadow cursor-pointer"
+                       >
+                         <span>🌐</span>
+                         <span>{user.language === 'ru' ? 'Привязка к Google' : 'Google Linking'}</span>
+                       </button>
+                     </div>
+                   </div>
 
                    {/* SECURITY & DATA MANAGEMENT CARD IN PROFILE */}
                    <div className="w-full bg-duo-card rounded-3xl border-2 border-gray-800 p-5 md:p-6 shadow-xl space-y-4 md:col-span-2">
@@ -16869,6 +16980,21 @@ const getTodayChallenge = () => {
         }}
       />
 
+      {/* ACCOUNT SWITCHING, PASSWORD, EMAIL & GOOGLE LINKING MODAL */}
+      <AccountSecurityModal
+        isOpen={showAccountSecurityModal}
+        onClose={() => setShowAccountSecurityModal(false)}
+        initialTab={accountSecurityTab}
+        user={user}
+        setUser={setUser}
+        firebaseUser={firebaseUser}
+        setFirebaseUser={setFirebaseUser}
+        playSound={playSound}
+        setToast={setToast}
+        onOpenAuthModal={openRegisterModal}
+        language={user.language}
+      />
+
       {/* INCOGNITO RESTRICTIONS MODAL */}
       <IncognitoRestrictionsModal
         isOpen={showIncognitoRestrictionsModal}
@@ -17342,6 +17468,38 @@ const getTodayChallenge = () => {
                   ? '🔒 Почта скрыта от других игроков в списках контактов.'
                   : '👁️ Почта видна контактам для совместной игры и шахматных дуэлей.'}
               </p>
+              <div className="flex flex-wrap gap-1.5 pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowEditProfileModal(false);
+                    openAccountSecurity('email');
+                  }}
+                  className="text-[10px] font-black px-2.5 py-1 rounded-lg bg-purple-600/20 hover:bg-purple-600/35 text-purple-300 border border-purple-500/40 cursor-pointer"
+                >
+                  📧 {user.language === 'ru' ? 'Сменить Email входа' : 'Change Login Email'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowEditProfileModal(false);
+                    openAccountSecurity('password');
+                  }}
+                  className="text-[10px] font-black px-2.5 py-1 rounded-lg bg-amber-600/20 hover:bg-amber-600/35 text-amber-300 border border-amber-500/40 cursor-pointer"
+                >
+                  🔑 {user.language === 'ru' ? 'Изменить пароль' : 'Change Password'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowEditProfileModal(false);
+                    openAccountSecurity('google');
+                  }}
+                  className="text-[10px] font-black px-2.5 py-1 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/35 text-emerald-300 border border-emerald-500/40 cursor-pointer"
+                >
+                  🌐 {user.language === 'ru' ? 'Привязка Google' : 'Google Link'}
+                </button>
+              </div>
             </div>
 
             {/* LINK / WEBSITE & PRIVACY TOGGLE */}

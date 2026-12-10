@@ -6,10 +6,20 @@ import {
   updateProfile, 
   sendPasswordResetEmail, 
   signInWithPopup, 
+  signOut,
   User as FirebaseUser 
 } from 'firebase/auth';
 import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { auth, db, googleProvider, handleFirestoreError, OperationType } from '../firebase';
+import {
+  SavedAccountRecord,
+  saveAccountToRegistry,
+  getSavedAccountsList,
+  findLocalAccountRecord,
+  removeAccountFromRegistry,
+  syncCurrentUserToRegistry,
+  createGoogleSelectAccountProvider,
+} from '../services/accountSwitchService';
 import { UserProgress, Course } from '../types';
 import { APP_VERSION, APP_PWA_CORE_VERSION } from '../services/appVersionService';
 import { 
@@ -171,6 +181,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [exportCopied, setExportCopied] = useState(false);
   const [recaptchaToken, setRecaptchaToken] = useState<string | null>(null);
   const [recaptchaError, setRecaptchaError] = useState<string | null>(null);
+  const [savedAccounts, setSavedAccounts] = useState<SavedAccountRecord[]>([]);
+  const [showAccountSwitcher, setShowAccountSwitcher] = useState(true);
 
   const isRu = user.language === 'ru';
   const isIframe = typeof window !== 'undefined' && window.self !== window.top;
@@ -353,6 +365,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       setNotAllowedProvider(null);
       setRecaptchaToken(null);
       setRecaptchaError(null);
+      syncCurrentUserToRegistry(user, firebaseUser);
+      setSavedAccounts(getSavedAccountsList());
 
       if (initialTab === 'register') {
         setDisplayName(user.name !== 'Ученик 6601' && user.name !== 'Ученик' && !user.name.includes('Гость') ? user.name : '');
@@ -403,65 +417,116 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
   // Helper to save registered account locally
   const saveAccountLocally = (acc: { email: string; username: string; name: string; userProgress: UserProgress; password?: string }) => {
-    try {
-      const existingStr = localStorage.getItem(REGISTERED_ACCOUNTS_KEY);
-      const accounts = existingStr ? JSON.parse(existingStr) : {};
-      if (acc.email) {
-        accounts[acc.email.toLowerCase()] = acc;
-      }
-      if (acc.username) {
-        accounts[acc.username.toLowerCase().replace(/^@/, '')] = acc;
-      }
-      localStorage.setItem(REGISTERED_ACCOUNTS_KEY, JSON.stringify(accounts));
-    } catch (e) {
-      console.warn('Failed to save account locally:', e);
-    }
+    saveAccountToRegistry(acc);
+    setSavedAccounts(getSavedAccountsList());
   };
 
   // Helper to find local account by email or username
   const findLocalAccount = (ident: string): { email?: string; username?: string; name?: string; userProgress?: UserProgress; password?: string } | null => {
-    try {
-      const existingStr = localStorage.getItem(REGISTERED_ACCOUNTS_KEY);
-      const cleanIdent = ident.trim().toLowerCase().replace(/^@/, '');
-      if (existingStr) {
-        const accounts = JSON.parse(existingStr);
-        if (accounts[cleanIdent]) return accounts[cleanIdent];
+    return findLocalAccountRecord(ident);
+  };
 
-        // Deep search through all keys & records
-        for (const k of Object.keys(accounts)) {
-          const acc = accounts[k];
-          if (!acc) continue;
-          if (
-            (acc.email && acc.email.toLowerCase() === cleanIdent) ||
-            (acc.username && acc.username.toLowerCase().replace(/^@/, '') === cleanIdent) ||
-            (acc.name && acc.name.toLowerCase() === cleanIdent)
-          ) {
-            return acc;
-          }
-        }
-      }
+  const isCurrentActiveSavedAccount = (acc: SavedAccountRecord) => {
+    const curEmail = (firebaseUser?.email || user.email || '').trim().toLowerCase();
+    const curUsername = (user.username || '').trim().toLowerCase().replace(/^@/, '');
+    if (curEmail && acc.email && curEmail === acc.email.toLowerCase()) return true;
+    if (curUsername && acc.username && curUsername === acc.username.toLowerCase()) return true;
+    return false;
+  };
 
-      // Also check current user progress in localStorage
-      const currentSaved = localStorage.getItem('duowindo_user_progress_v3');
-      if (currentSaved) {
-        const curr = JSON.parse(currentSaved);
-        if (
-          (curr.email && curr.email.toLowerCase() === cleanIdent) ||
-          (curr.username && curr.username.toLowerCase().replace(/^@/, '') === cleanIdent) ||
-          (curr.name && curr.name.toLowerCase() === cleanIdent)
-        ) {
-          return {
-            email: curr.email,
-            username: curr.username,
-            name: curr.name,
-            userProgress: curr,
-          };
-        }
-      }
-      return null;
-    } catch (e) {
-      return null;
+  const handleSwitchSavedAccount = async (acc: SavedAccountRecord) => {
+    if (isCurrentActiveSavedAccount(acc)) {
+      setToast(isRu ? 'Этот аккаунт уже активен' : 'This account is already active');
+      return;
     }
+
+    setLoading(true);
+    setErrorMessage(null);
+    playSound('click');
+
+    try {
+      syncCurrentUserToRegistry(user, firebaseUser);
+
+      if (acc.authProvider !== 'google' && acc.email && acc.password && isAppOnlineNow()) {
+        try {
+          const cred = await signInWithEmailAndPassword(auth, acc.email, acc.password);
+          setFirebaseUser(cred.user);
+          const userDocRef = doc(db, 'users', cred.user.uid);
+          const snap = await getDoc(userDocRef);
+          const cloudData = snap.exists() ? (snap.data() as Partial<UserProgress>) : {};
+          const merged: UserProgress = {
+            ...acc.userProgress,
+            ...cloudData,
+            email: cred.user.email || acc.email,
+            authProvider: 'email',
+          };
+          setUser(merged);
+          localStorage.setItem('duowindo_user_progress_v3', JSON.stringify(merged));
+          saveAccountLocally({
+            email: merged.email || acc.email,
+            username: merged.username || acc.username,
+            name: merged.name,
+            password: acc.password,
+            userProgress: merged,
+          });
+          playSound('success');
+          triggerConfetti();
+          setToast(isRu ? `🔄 Аккаунт переключён: ${merged.name}` : `🔄 Switched account: ${merged.name}`);
+          onClose();
+          return;
+        } catch (err) {
+          console.warn('[AuthModal] Background Firebase switch fallback:', err);
+        }
+      }
+
+      if (firebaseUser && acc.email && firebaseUser.email?.toLowerCase() !== acc.email.toLowerCase()) {
+        try {
+          await signOut(auth);
+          setFirebaseUser(null);
+        } catch {}
+      }
+
+      const restored: UserProgress = {
+        ...user,
+        ...acc.userProgress,
+        name: acc.name || acc.userProgress.name || 'Ученик',
+        username: acc.username || acc.userProgress.username,
+        email: acc.email || acc.userProgress.email,
+        authProvider: acc.authProvider || 'email',
+      };
+
+      setUser(restored);
+      localStorage.setItem('duowindo_user_progress_v3', JSON.stringify(restored));
+      localStorage.setItem('duo_reg_prompt_seen_6601', 'true');
+      saveAccountLocally({
+        email: restored.email || '',
+        username: restored.username || '',
+        name: restored.name,
+        password: acc.password,
+        userProgress: restored,
+      });
+
+      playSound('success');
+      triggerConfetti();
+      setToast(
+        isRu
+          ? `🔄 Аккаунт переключён: ${restored.name}${restored.username ? ` (@${restored.username})` : ''}`
+          : `🔄 Switched to ${restored.name}`
+      );
+      onClose();
+    } catch (err: any) {
+      setErrorMessage(err?.message || (isRu ? 'Не удалось переключить аккаунт' : 'Failed to switch account'));
+      playSound('wrong');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleRemoveSavedAccount = (acc: SavedAccountRecord) => {
+    playSound('click');
+    removeAccountFromRegistry(acc.email || acc.username);
+    setSavedAccounts(getSavedAccountsList());
+    setToast(isRu ? `Аккаунт ${acc.name} удалён из списка` : `Removed ${acc.name}`);
   };
 
   // Instant 1-click fallback to local account when Firebase Auth provider is disabled (online only)
@@ -958,9 +1023,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   };
 
   // ==========================================
-  // HANDLER: GOOGLE SIGN-IN
+  // HANDLER: GOOGLE SIGN-IN / SWITCH ACCOUNT
   // ==========================================
-  const handleGoogleAuth = async () => {
+  const handleGoogleAuth = async (forceSelectAccount: boolean = false) => {
     setErrorMessage(null);
     setRecaptchaError(null);
 
@@ -983,7 +1048,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     playSound('click');
 
     try {
-      const result = await signInWithPopup(auth, googleProvider);
+      syncCurrentUserToRegistry(user, firebaseUser);
+      const providerToUse = forceSelectAccount ? createGoogleSelectAccountProvider() : googleProvider;
+      const result = await signInWithPopup(auth, providerToUse);
       setFirebaseUser(result.user);
 
       // Load or create profile in Firestore
@@ -1346,6 +1413,89 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           </div>
         )}
 
+        {/* ACCOUNT SWITCHER PANEL (AVAILABLE IN LOGIN, REGISTER, AND GOOGLE TABS) */}
+        {activeTab !== 'incognito' && savedAccounts.length > 0 && (
+          <div className="bg-gray-950/85 border border-indigo-500/40 rounded-2xl p-3 space-y-2">
+            <button
+              type="button"
+              onClick={() => { playSound('click'); setShowAccountSwitcher(!showAccountSwitcher); }}
+              className="w-full flex items-center justify-between text-xs font-black text-indigo-300 uppercase tracking-wider cursor-pointer"
+            >
+              <span className="flex items-center gap-1.5">
+                <span>🔄</span>
+                <span>{isRu ? `Переключить аккаунт (${savedAccounts.length})` : `Switch Account (${savedAccounts.length})`}</span>
+              </span>
+              <span className="text-[10px] text-gray-400">
+                {showAccountSwitcher ? (isRu ? '▲ скрыть' : '▲ hide') : (isRu ? '▼ показать' : '▼ show')}
+              </span>
+            </button>
+
+            {showAccountSwitcher && (
+              <div className="space-y-1.5 max-h-36 overflow-y-auto no-scrollbar pt-1 border-t border-gray-800/80">
+                {savedAccounts.map(acc => {
+                  const isCurrent = isCurrentActiveSavedAccount(acc);
+                  return (
+                    <div
+                      key={acc.id}
+                      className={`p-2 rounded-xl border flex items-center justify-between gap-2 text-xs ${
+                        isCurrent
+                          ? 'bg-indigo-950/40 border-indigo-500/60'
+                          : 'bg-gray-900/80 border-gray-800 hover:border-gray-600'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <div className={`w-7 h-7 rounded-lg ${acc.avatarColor || 'bg-duo-blue'} flex items-center justify-center text-sm shrink-0 overflow-hidden`}>
+                          {acc.avatarUrl ? (
+                            <img src={acc.avatarUrl} alt="" className="w-full h-full object-cover" />
+                          ) : (
+                            <span>{acc.avatarIcon || acc.name?.slice(0, 1) || '👤'}</span>
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          <div className="font-bold text-white truncate flex items-center gap-1 text-[11px]">
+                            <span className="truncate">{acc.name}</span>
+                            <span>{acc.authProvider === 'google' ? '🌐' : '✉️'}</span>
+                          </div>
+                          <div className="text-[10px] text-gray-400 truncate font-mono">
+                            {acc.email || (acc.username ? `@${acc.username}` : '')}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-1 shrink-0">
+                        {isCurrent ? (
+                          <span className="px-2 py-0.5 bg-indigo-500/20 text-indigo-300 border border-indigo-500/40 rounded text-[9px] font-black uppercase">
+                            {isRu ? 'Текущий' : 'Current'}
+                          </span>
+                        ) : (
+                          <>
+                            <button
+                              type="button"
+                              disabled={loading}
+                              onClick={() => handleSwitchSavedAccount(acc)}
+                              className="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-[10px] font-black uppercase cursor-pointer"
+                            >
+                              {isRu ? 'Переключить' : 'Switch'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveSavedAccount(acc)}
+                              className="p-1 bg-red-950/60 hover:bg-red-900 text-red-300 rounded text-[10px] cursor-pointer"
+                              title={isRu ? 'Удалить из списка' : 'Remove'}
+                            >
+                              ✕
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+
         {/* ========================================== */}
         {/* TAB 1: LOGIN (EMAIL / USERNAME + PASSWORD) */}
         {/* ========================================== */}
@@ -1507,20 +1657,32 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   </span>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={handleGoogleAuth}
-                  disabled={loading}
-                  className="w-full py-3 bg-white hover:bg-gray-100 text-gray-900 font-black rounded-2xl border-b-4 border-gray-300 active:border-b-0 active:translate-y-1 transition-all text-xs uppercase tracking-wider shadow-md flex items-center justify-center space-x-2.5 cursor-pointer"
-                >
-                  <svg className="w-4 h-4" viewBox="0 0 24 24">
-                    <path fill="#EA4335" d="M12 5c1.6 0 3 .6 4.1 1.7l3.1-3.1C17.3 1.8 14.8 1 12 1 7.5 1 3.7 3.6 1.9 7.3l3.7 2.9C6.5 7.3 9 5 12 5z" />
-                    <path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.7-.2-2.3H12v4.6h6.5c-.3 1.5-1.1 2.8-2.4 3.7l3.7 2.9c2.2-2 3.7-5 3.7-8.9z" />
-                    <path fill="#FBBC05" d="M5.6 14.8c-.2-.7-.4-1.5-.4-2.3s.2-1.6.4-2.3L1.9 7.3C.7 9.7 0 12.3 0 15.1c0 2.8.7 5.4 1.9 7.8l3.7-2.9z" />
-                    <path fill="#34A853" d="M12 23c3.2 0 6-1.1 8-3l-3.7-2.9c-1.1.7-2.5 1.2-4.3 1.2-3 0-5.5-2.3-6.4-5.2L1.9 16c1.8 3.7 5.6 7 10.1 7z" />
-                  </svg>
-                  <span>{isRu ? 'Войти через Google' : 'Sign in with Google'}</span>
-                </button>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleGoogleAuth(false)}
+                    disabled={loading}
+                    className="w-full py-3 bg-white hover:bg-gray-100 text-gray-900 font-black rounded-2xl border-b-4 border-gray-300 active:border-b-0 active:translate-y-1 transition-all text-xs uppercase tracking-wider shadow-md flex items-center justify-center space-x-2 cursor-pointer"
+                  >
+                    <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
+                      <path fill="#EA4335" d="M12 5c1.6 0 3 .6 4.1 1.7l3.1-3.1C17.3 1.8 14.8 1 12 1 7.5 1 3.7 3.6 1.9 7.3l3.7 2.9C6.5 7.3 9 5 12 5z" />
+                      <path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.7-.2-2.3H12v4.6h6.5c-.3 1.5-1.1 2.8-2.4 3.7l3.7 2.9c2.2-2 3.7-5 3.7-8.9z" />
+                      <path fill="#FBBC05" d="M5.6 14.8c-.2-.7-.4-1.5-.4-2.3s.2-1.6.4-2.3L1.9 7.3C.7 9.7 0 12.3 0 15.1c0 2.8.7 5.4 1.9 7.8l3.7-2.9z" />
+                      <path fill="#34A853" d="M12 23c3.2 0 6-1.1 8-3l-3.7-2.9c-1.1.7-2.5 1.2-4.3 1.2-3 0-5.5-2.3-6.4-5.2L1.9 16c1.8 3.7 5.6 7 10.1 7z" />
+                    </svg>
+                    <span>{isRu ? 'Войти через Google' : 'Sign in with Google'}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleGoogleAuth(true)}
+                    disabled={loading}
+                    className="w-full py-3 bg-indigo-600 hover:bg-indigo-500 text-white font-black rounded-2xl border-b-4 border-indigo-800 active:border-b-0 active:translate-y-1 transition-all text-xs uppercase tracking-wider shadow-md flex items-center justify-center space-x-1.5 cursor-pointer"
+                  >
+                    <span>🔄</span>
+                    <span>{isRu ? 'Другой Google' : 'Switch Google'}</span>
+                  </button>
+                </div>
 
                 {/* SWITCH TO REGISTER LINK */}
                 <div className="pt-2 text-center border-t border-gray-800/80">
@@ -1796,7 +1958,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
             <button
               type="button"
-              onClick={handleGoogleAuth}
+              onClick={() => handleGoogleAuth(false)}
               disabled={loading}
               className="w-full py-4 bg-duo-blue hover:brightness-110 disabled:opacity-50 text-white font-black rounded-2xl border-b-4 border-duo-blueDark active:border-b-0 active:translate-y-1 transition-all uppercase text-xs tracking-wider shadow-lg flex items-center justify-center space-x-2.5 cursor-pointer"
             >
@@ -1807,6 +1969,16 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 <path fill="#34A853" d="M12 23c3.2 0 6-1.1 8-3l-3.7-2.9c-1.1.7-2.5 1.2-4.3 1.2-3 0-5.5-2.3-6.4-5.2L1.9 16c1.8 3.7 5.6 7 10.1 7z" />
               </svg>
               <span>{loading ? (isRu ? 'Вход в аккаунт...' : 'Signing in...') : (isRu ? 'Войти через аккаунт Google' : 'Sign in with Google Account')}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleGoogleAuth(true)}
+              disabled={loading}
+              className="w-full py-3 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white font-black rounded-2xl border-b-4 border-indigo-800 active:border-b-0 active:translate-y-1 transition-all uppercase text-xs tracking-wider shadow-lg flex items-center justify-center space-x-2 cursor-pointer"
+            >
+              <span>🔄</span>
+              <span>{isRu ? 'Переключить / выбрать другой аккаунт Google' : 'Switch / Choose Another Google Account'}</span>
             </button>
 
             {isOperationNotAllowed && (

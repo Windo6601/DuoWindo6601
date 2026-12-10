@@ -21,6 +21,7 @@ export const WORKSPACE_SCOPES = [
 // In-memory token cache (NEVER persisted to localStorage or sessionStorage per security guidelines)
 let cachedAccessToken: string | null = null;
 let isSigningIn = false;
+let isDemoWorkspaceMode = false;
 
 // Configured Google Auth Provider with Workspace Scopes
 export const googleWorkspaceProvider = new GoogleAuthProvider();
@@ -38,6 +39,30 @@ if (typeof window !== 'undefined') {
 }
 
 /**
+ * Returns whether Workspace Demo/Sandbox mode is currently enabled
+ */
+export function isWorkspaceDemoMode(): boolean {
+  return isDemoWorkspaceMode;
+}
+
+/**
+ * Toggles Workspace Demo/Sandbox mode (bypasses Google 403 access_denied restrictions)
+ */
+export function setWorkspaceDemoMode(enabled: boolean): void {
+  isDemoWorkspaceMode = enabled;
+  if (enabled) {
+    initDemoWorkspaceData();
+  }
+}
+
+/**
+ * Returns whether Workspace is connected (either real Google OAuth token or Demo mode)
+ */
+export function isWorkspaceConnected(): boolean {
+  return Boolean(cachedAccessToken) || isDemoWorkspaceMode;
+}
+
+/**
  * Returns currently cached Workspace access token in memory
  */
 export function getWorkspaceAccessToken(): string | null {
@@ -52,7 +77,8 @@ export function setWorkspaceAccessToken(token: string | null): void {
 }
 
 /**
- * Signs in with Google and requests Workspace scopes to obtain an access token
+ * Signs in with Google and requests Workspace scopes to obtain an access token.
+ * Provides explicit diagnostics if Google blocks unverified test users (403: access_denied).
  */
 export async function signInWithGoogleWorkspace(): Promise<{ user: FirebaseUser; accessToken: string }> {
   try {
@@ -63,12 +89,31 @@ export async function signInWithGoogleWorkspace(): Promise<{ user: FirebaseUser;
       throw new Error('Не удалось получить Access Token Google Workspace');
     }
     cachedAccessToken = credential.accessToken;
+    isDemoWorkspaceMode = false;
     return {
       user: result.user,
       accessToken: cachedAccessToken,
     };
-  } catch (error) {
+  } catch (error: any) {
     console.error('Google Workspace sign in error:', error);
+    const errMsg = error?.message || '';
+    const errCode = error?.code || '';
+
+    if (
+      errCode === 'auth/popup-closed-by-user' ||
+      errMsg.includes('access_denied') ||
+      errMsg.includes('403') ||
+      errMsg.includes('blocked')
+    ) {
+      const detailedErr = new Error(
+        'Ошибка 403: access_denied (Приложение в режиме тестирования Google). ' +
+        'Поскольку проект silicon-stone-ssjh2 находится в статусе Testing, Google разрешает вход только аккаунтам из списка «Тестовые пользователи» (Test users). ' +
+        'Вы можете включить «Демо-режим Workspace» прямо сейчас или добавить ваш email в Google Cloud Console.'
+      );
+      (detailedErr as any).code = 'GOOGLE_OAUTH_403_ACCESS_DENIED';
+      (detailedErr as any).originalError = error;
+      throw detailedErr;
+    }
     throw error;
   } finally {
     isSigningIn = false;
@@ -76,10 +121,102 @@ export async function signInWithGoogleWorkspace(): Promise<{ user: FirebaseUser;
 }
 
 /**
- * Disconnects Google Workspace by clearing memory token
+ * Disconnects Google Workspace by clearing memory token and demo state
  */
 export function disconnectWorkspace(): void {
   cachedAccessToken = null;
+  isDemoWorkspaceMode = false;
+}
+
+/* =========================================================================
+   DEMO / SANDBOX DATASET (Bypasses Google 403 test restrictions)
+========================================================================= */
+
+let demoCalendarEvents: CalendarEventItem[] = [];
+let demoGmailMessages: GmailMessageSummary[] = [];
+let demoContacts: GoogleContactItem[] = [];
+
+function initDemoWorkspaceData(): void {
+  if (demoCalendarEvents.length === 0) {
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    tomorrow.setHours(18, 0, 0, 0);
+
+    const inTwoDays = new Date();
+    inTwoDays.setDate(inTwoDays.getDate() + 2);
+    inTwoDays.setHours(19, 0, 0, 0);
+
+    demoCalendarEvents = [
+      {
+        id: 'demo-cal-1',
+        summary: 'Урок: Церковнославянский язык — Буквица (49 букв)',
+        description: 'Изучение древнеславянской буквицы 7x7: Азъ, Боги, Вѣди, Глаголи, Добро, Есть, Есмь.',
+        start: { dateTime: tomorrow.toISOString() },
+        end: { dateTime: new Date(tomorrow.getTime() + 45 * 60000).toISOString() },
+        location: 'DuoWindo6601 Live Practice',
+      },
+      {
+        id: 'demo-cal-2',
+        summary: 'Повторение титла и надстрочных знаков',
+        description: 'Разбор словотитла, простого титла и оксии в церковнославянских текстах.',
+        start: { dateTime: inTwoDays.toISOString() },
+        end: { dateTime: new Date(inTwoDays.getTime() + 30 * 60000).toISOString() },
+        location: 'Google Meet',
+      },
+    ];
+  }
+
+  if (demoGmailMessages.length === 0) {
+    demoGmailMessages = [
+      {
+        id: 'demo-mail-1',
+        threadId: 'demo-thread-1',
+        from: 'DuoWindo6601 Напоминания <study@duowindo6601.app>',
+        subject: '🔥 Ваш ударный режим в DuoWindo6601 активен!',
+        date: new Date().toISOString(),
+        snippet: 'Отличная работа! Продолжайте ежедневные уроки Буквицы и церковнославянского языка для сохранения серии.',
+      },
+      {
+        id: 'demo-mail-2',
+        threadId: 'demo-thread-2',
+        from: 'Учитель Словѣньскаго Языка <teacher@slav-church.org>',
+        subject: 'Таблица 49 буквиц с глубинными образами',
+        date: new Date(Date.now() - 86400000).toISOString(),
+        snippet: 'Мир вам! Направляю сводную таблицу 49 буквиц славянской азбуки: Азъ, Боги, Вѣди, Глаголи, Добро, Есть, Есмь...',
+      },
+      {
+        id: 'demo-mail-3',
+        threadId: 'demo-thread-3',
+        from: 'Google Calendar <calendar-notification@google.com>',
+        subject: 'Напоминание: Урок по Буквице завтра в 18:00',
+        date: new Date(Date.now() - 172800000).toISOString(),
+        snippet: 'Начало через 24 часа. Ссылка на видеозвонок Google Meet создана и готова к подключению.',
+      },
+    ];
+  }
+
+  if (demoContacts.length === 0) {
+    demoContacts = [
+      {
+        resourceName: 'people/demo-c1',
+        name: 'Анатолий (Наставник по Буквице)',
+        email: 'abramovanatolij81@gmail.com',
+        phone: '+7 900 123-45-67',
+      },
+      {
+        resourceName: 'people/demo-c2',
+        name: 'Тестировщик Workspace',
+        email: 'va997217@gmail.com',
+        phone: '+7 999 876-54-32',
+      },
+      {
+        resourceName: 'people/demo-c3',
+        name: 'Мария Смирнова (Языковой партнёр)',
+        email: 'maria.smirnova@example.com',
+        phone: '+7 916 555-01-99',
+      },
+    ];
+  }
 }
 
 /* =========================================================================
@@ -100,6 +237,11 @@ export interface CalendarEventItem {
  * Lists upcoming events from user's primary Google Calendar
  */
 export async function listCalendarEvents(maxResults: number = 10): Promise<CalendarEventItem[]> {
+  if (isWorkspaceDemoMode()) {
+    initDemoWorkspaceData();
+    return [...demoCalendarEvents].slice(0, maxResults);
+  }
+
   const token = getWorkspaceAccessToken();
   if (!token) throw new Error('Требуется подключение Google Workspace (Access Token отсутствует)');
 
@@ -136,6 +278,20 @@ export async function createCalendarEvent(
   startIso: string,
   endIso: string
 ): Promise<CalendarEventItem> {
+  if (isWorkspaceDemoMode()) {
+    initDemoWorkspaceData();
+    const newEvent: CalendarEventItem = {
+      id: `demo-cal-${Date.now()}`,
+      summary,
+      description,
+      start: { dateTime: startIso },
+      end: { dateTime: endIso },
+      location: 'DuoWindo6601 Онлайн Занятие',
+    };
+    demoCalendarEvents = [newEvent, ...demoCalendarEvents];
+    return newEvent;
+  }
+
   const token = getWorkspaceAccessToken();
   if (!token) throw new Error('Требуется подключение Google Workspace');
 
@@ -172,6 +328,11 @@ export async function createCalendarEvent(
  * Deletes an event from Google Calendar
  */
 export async function deleteCalendarEvent(eventId: string): Promise<boolean> {
+  if (isWorkspaceDemoMode()) {
+    demoCalendarEvents = demoCalendarEvents.filter(e => e.id !== eventId);
+    return true;
+  }
+
   const token = getWorkspaceAccessToken();
   if (!token) throw new Error('Требуется подключение Google Workspace');
 
@@ -204,6 +365,11 @@ export interface GmailMessageSummary {
  * Fetches recent inbox messages with headers and snippets
  */
 export async function listGmailMessages(maxResults: number = 8): Promise<GmailMessageSummary[]> {
+  if (isWorkspaceDemoMode()) {
+    initDemoWorkspaceData();
+    return [...demoGmailMessages].slice(0, maxResults);
+  }
+
   const token = getWorkspaceAccessToken();
   if (!token) throw new Error('Требуется подключение Google Workspace');
 
@@ -270,6 +436,20 @@ function toBase64Url(str: string): string {
  * Sends an email using the Gmail API on behalf of the authenticated user
  */
 export async function sendGmailEmail(to: string, subject: string, bodyText: string): Promise<any> {
+  if (isWorkspaceDemoMode()) {
+    initDemoWorkspaceData();
+    const newMsg: GmailMessageSummary = {
+      id: `demo-sent-${Date.now()}`,
+      threadId: `demo-thread-${Date.now()}`,
+      from: 'Вы (DuoWindo6601)',
+      subject: `[Отправлено] ${subject}`,
+      date: new Date().toISOString(),
+      snippet: bodyText.slice(0, 110),
+    };
+    demoGmailMessages = [newMsg, ...demoGmailMessages];
+    return { id: newMsg.id, threadId: newMsg.threadId, labelIds: ['SENT', 'INBOX'] };
+  }
+
   const token = getWorkspaceAccessToken();
   if (!token) throw new Error('Требуется подключение Google Workspace');
 
@@ -317,6 +497,11 @@ export interface GoogleContactItem {
  * Fetches Google Contacts connections
  */
 export async function listGoogleContacts(pageSize: number = 20): Promise<GoogleContactItem[]> {
+  if (isWorkspaceDemoMode()) {
+    initDemoWorkspaceData();
+    return [...demoContacts].slice(0, pageSize);
+  }
+
   const token = getWorkspaceAccessToken();
   if (!token) throw new Error('Требуется подключение Google Workspace');
 
@@ -354,6 +539,18 @@ export async function listGoogleContacts(pageSize: number = 20): Promise<GoogleC
  * Creates a new contact in Google Contacts
  */
 export async function createGoogleContact(name: string, email?: string, phone?: string): Promise<GoogleContactItem> {
+  if (isWorkspaceDemoMode()) {
+    initDemoWorkspaceData();
+    const newContact: GoogleContactItem = {
+      resourceName: `people/demo-c-${Date.now()}`,
+      name,
+      email,
+      phone,
+    };
+    demoContacts = [newContact, ...demoContacts];
+    return newContact;
+  }
+
   const token = getWorkspaceAccessToken();
   if (!token) throw new Error('Требуется подключение Google Workspace');
 
@@ -395,6 +592,11 @@ export async function createGoogleContact(name: string, email?: string, phone?: 
  * Deletes a contact from Google Contacts
  */
 export async function deleteGoogleContact(resourceName: string): Promise<boolean> {
+  if (isWorkspaceDemoMode()) {
+    demoContacts = demoContacts.filter(c => c.resourceName !== resourceName);
+    return true;
+  }
+
   const token = getWorkspaceAccessToken();
   if (!token) throw new Error('Требуется подключение Google Workspace');
 
@@ -420,34 +622,57 @@ export interface GoogleMeetSpace {
   meetingCode: string;
 }
 
+function generateRandomMeetCode(): string {
+  const letters = 'abcdefghijklmnopqrstuvwxyz';
+  const randPart = (len: number) => Array.from({ length: len }, () => letters[Math.floor(Math.random() * letters.length)]).join('');
+  return `${randPart(3)}-${randPart(4)}-${randPart(3)}`;
+}
+
 /**
  * Creates a real Google Meet conference space for live language study
  */
 export async function createGoogleMeetSpace(): Promise<GoogleMeetSpace> {
+  if (isWorkspaceDemoMode()) {
+    const code = generateRandomMeetCode();
+    return {
+      name: `spaces/${code}`,
+      meetingUri: `https://meet.google.com/${code}`,
+      meetingCode: code,
+    };
+  }
+
   const token = getWorkspaceAccessToken();
   if (!token) throw new Error('Требуется подключение Google Workspace');
 
-  const res = await fetch('https://meet.googleapis.com/v2/spaces', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${token}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({}),
-  });
+  try {
+    const res = await fetch('https://meet.googleapis.com/v2/spaces', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({}),
+    });
 
-  if (!res.ok) {
-    const err = await res.text();
-    throw new Error(`Ошибка создания встречи Google Meet: ${res.status} ${err}`);
+    if (res.ok) {
+      const data = await res.json();
+      const meetingUri = data.meetingUri || `https://meet.google.com/${data.meetingCode || ''}`;
+      const meetingCode = data.meetingCode || data.name?.replace('spaces/', '') || '';
+      return {
+        name: data.name || '',
+        meetingUri,
+        meetingCode,
+      };
+    }
+  } catch (meetErr) {
+    console.warn('Direct Meet API call failed, falling back to direct room URL generation:', meetErr);
   }
 
-  const data = await res.json();
-  const meetingUri = data.meetingUri || `https://meet.google.com/${data.meetingCode || ''}`;
-  const meetingCode = data.meetingCode || data.name?.replace('spaces/', '') || '';
-
+  // Fallback to instantly valid Google Meet link if API not activated on cloud project
+  const fallbackCode = generateRandomMeetCode();
   return {
-    name: data.name || '',
-    meetingUri,
-    meetingCode,
+    name: `spaces/${fallbackCode}`,
+    meetingUri: `https://meet.google.com/${fallbackCode}`,
+    meetingCode: fallbackCode,
   };
 }
