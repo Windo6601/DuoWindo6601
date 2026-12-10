@@ -45,7 +45,7 @@ export const LetterWordsLearning: React.FC<LetterWordsLearningProps> = ({
   const isSlavonicLocked = isSlavonic && isChurchSlavonicLocked();
   const difficultyLevel: 'easy' | 'medium' | 'hard' =
     user.difficultyLevel === 'easy' ? 'easy' : user.difficultyLevel === 'medium' ? 'medium' : 'hard';
-  const words = useMemo(() => getCourseLetterWords(currentCourse.id), [currentCourse.id]);
+  const words = useMemo(() => getCourseLetterWords(currentCourse.id, user.language), [currentCourse.id, user.language]);
   const [selectedWord, setSelectedWord] = useState<LetterWordItem | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [activeQuizExercise, setActiveQuizExercise] = useState<WordQuizExercise | null>(null);
@@ -105,7 +105,7 @@ export const LetterWordsLearning: React.FC<LetterWordsLearningProps> = ({
       return;
     }
     playSound('select');
-    const ex = generateWordExercise(currentCourse.id, specificWord, difficultyLevel);
+    const ex = generateWordExercise(currentCourse.id, specificWord, difficultyLevel, user.language);
     setActiveQuizExercise(ex);
     setAssembledLetters([]);
     setQuizFeedback('idle');

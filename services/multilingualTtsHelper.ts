@@ -280,14 +280,27 @@ export const NON_LANGUAGE_COURSE_IDS = new Set([
   'math', 'chess', 'music', 'coding', 'art', 'logic', 'physics', 'astronomy', 'finance',
 ]);
 
+export const isCyrillicDominant = (text: string): boolean => {
+  const cyrMatches = text.match(/[\u0400-\u052F\u2DE0-\u2DFF\uA640-\uA69F]/g);
+  const cyrCount = cyrMatches ? cyrMatches.length : 0;
+  if (cyrCount === 0) return false;
+  const latMatches = text.match(/[A-Za-zÀ-ÖØ-öø-ÿĀ-ž]/g);
+  const latCount = latMatches ? latMatches.length : 0;
+  return cyrCount > latCount;
+};
+
 export function getActiveAppLanguage(): string {
   try {
     if (typeof localStorage !== 'undefined') {
-      const raw = localStorage.getItem('duo_user_progress_6601');
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        const lang = String(parsed?.language || '').trim().toLowerCase();
-        if (lang) return lang;
+      const direct = localStorage.getItem('duo_active_ui_language');
+      if (direct && direct.trim()) return direct.trim().toLowerCase();
+      for (const key of ['duowindo6601_user_progress_v1', 'duo_user_progress_6601']) {
+        const raw = localStorage.getItem(key);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          const lang = String(parsed?.language || '').trim().toLowerCase();
+          if (lang) return lang;
+        }
       }
     }
   } catch {}

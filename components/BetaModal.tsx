@@ -850,7 +850,15 @@ export const BetaModal: React.FC<BetaModalProps> = ({
                     if (onAttemptSwitchLanguage) {
                       onAttemptSwitchLanguage(lang.code);
                     } else {
-                      setUser(prev => ({ ...prev, language: lang.code as any }));
+                      setUser(prev => {
+                        const updated = { ...prev, language: lang.code as any };
+                        try {
+                          localStorage.setItem('duowindo6601_user_progress_v1', JSON.stringify(updated));
+                          localStorage.setItem('duo_user_progress_6601', JSON.stringify(updated));
+                          localStorage.setItem('duo_active_ui_language', String(lang.code || 'ru'));
+                        } catch {}
+                        return updated;
+                      });
                     }
                   }}
                   className={`px-3 py-1.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all border cursor-pointer ${

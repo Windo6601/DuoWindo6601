@@ -1615,17 +1615,54 @@ export const buildCourseLessonQueue = (options: LessonQueueOptions): Exercise[] 
     if (readingList.length > 0) return readingList;
   }
 
-  // Generate 5 real offline Sound Illusion exercises when exerciseType === 'illusion'
+  // Generate 5 real offline Sound Illusion / minimal-pair exercises tailored to course & userLanguage when exerciseType === 'illusion'
   if (options.exerciseType === 'illusion') {
     const isRuUi = userLanguage === 'ru';
+    const baseCourseId = (course.id || '').toLowerCase().split('_')[0];
+    const coursePairMap: Record<string, { sound: string; a: string; b: string; ans: 'A' | 'B'; expRu: string; expEn: string }> = {
+      es: { sound: 'Pero — Perro', a: 'Pero', b: 'Perro', ans: 'A', expRu: 'Испанская вибранта /r/ и раскатистая /rr/ различают смысл слова.', expEn: 'Spanish single tap /r/ vs trilled /rr/ distinguishes meaning.' },
+      de: { sound: 'Staat — Stadt', a: 'Staat', b: 'Stadt', ans: 'A', expRu: 'Долгота гласного [aː] против краткого [a] меняет слово в немецком.', expEn: 'Long vowel [aː] vs short [a] contrasts German words.' },
+      fr: { sound: 'Ou — U (dessous / dessus)', a: 'Dessous', b: 'Dessus', ans: 'A', expRu: 'Французские огублённые [u] и [y] формируются разным положением языка.', expEn: 'French rounded [u] vs front [y] depends on tongue fronting.' },
+      it: { sound: 'Casa — Cassa', a: 'Casa', b: 'Cassa', ans: 'A', expRu: 'Геминация согласного /ss/ удваивает длительность смычки.', expEn: 'Italian consonant gemination doubles /ss/ duration.' },
+      pt: { sound: 'Pão — Pau', a: 'Pão', b: 'Pau', ans: 'A', expRu: 'Носовой дифтонг ão резонирует через носовую полость.', expEn: 'Portuguese nasal diphthong ão contrasts with oral au.' },
+      ja: { sound: 'おばさん — おばあさん', a: 'おばさん (Obasan)', b: 'おばあさん (Obaasan)', ans: 'B', expRu: 'Долгий гласный (2 моры) меняет «тётя» на «бабушка».', expEn: 'Two-mora long vowel changes aunt into grandmother.' },
+      zh: { sound: '妈 (mā) — 马 (mǎ)', a: '妈 (mā)', b: '马 (mǎ)', ans: 'A', expRu: 'Первый ровный и третий нисходяще-восходящий тон меняют смысл.', expEn: 'Level 1st tone vs dipping 3rd tone changes lexical meaning.' },
+      ko: { sound: '달 (dal) — 딸 (ttal)', a: '달 (dal)', b: '딸 (ttal)', ans: 'B', expRu: 'Напряжённый согласный ㄸ произносится без придыхания.', expEn: 'Tense consonant ㄸ contrasts cleanly with plain ㄷ.' },
+      ar: { sound: 'قلب (qalb) — كلب (kalb)', a: 'قلب (qalb)', b: 'كلب (kalb)', ans: 'A', expRu: 'Увулярный қ и мягкий велярный k меняют смысл слова.', expEn: 'Uvular /q/ vs velar /k/ distinguishes heart from dog.' },
+      tr: { sound: 'On — Ön', a: 'On', b: 'Ön', ans: 'B', expRu: 'Переднерядный огублённый Ö сдвигает вторую форманту вверх.', expEn: 'Front-rounded Ö contrasts with back vowel O.' },
+      uk: { sound: 'Мило — Місто', a: 'Мило', b: 'Місто', ans: 'B', expRu: 'Высокий гласный [i] (і) отличается от более глубокого [ɪ] (и).', expEn: 'High fronted /i/ (і) contrasts with /ɪ/ (и).' },
+      kk: { sound: 'Қала — Ғалам', a: 'Қала', b: 'Ғалам', ans: 'A', expRu: 'Глухой увулярный Қ контрастирует со звонким проточным Ғ.', expEn: 'Voiceless uvular Қ contrasts with voiced fricative Ғ.' },
+      cu: { sound: 'Гра́дъ — Го́родъ', a: 'Гра́дъ', b: 'Го́родъ', ans: 'A', expRu: 'Неполногласие -ра- (ц.-слав.) против полногласия -оро-.', expEn: 'Slavonic non-pleophony -ra- contrasts with East Slavic -oro-.' },
+      la: { sound: 'Venit — Vēnit', a: 'Venit', b: 'Vēnit', ans: 'A', expRu: 'Долгота корневого гласного различает настоящее и прошедшее время.', expEn: 'Vowel quantity distinguishes present vs perfect tense.' },
+      eo: { sound: 'Paco — Paŝo', a: 'Paco', b: 'Paŝo', ans: 'A', expRu: 'Аффриката C [ts] контрастирует с шипящим Ŝ [ʃ].', expEn: 'Affricate C [ts] contrasts with postalveolar Ŝ [ʃ].' },
+      sv: { sound: 'Buss — Bus', a: 'Buss', b: 'Bus', ans: 'A', expRu: 'Двойной согласный укорачивает предшествующий гласный.', expEn: 'Geminate consonant shortens the preceding vowel.' },
+      cv: { sound: 'Ҫӑкӑр — Сахӑр', a: 'Ҫӑкӑр', b: 'Сахӑр', ans: 'A', expRu: 'Палатализованное чувашское «Ҫ» звучит мягко.', expEn: 'Palatalized Chuvash Ҫ contrasts cleanly with S.' },
+    };
+    const coursePair = coursePairMap[baseCourseId];
     const illusions = [
+      ...(coursePair ? [{
+        soundRu: coursePair.sound,
+        soundEn: coursePair.sound,
+        a: coursePair.a,
+        b: coursePair.b,
+        ans: coursePair.ans,
+        expRu: coursePair.expRu,
+        expEn: coursePair.expEn,
+      }] : [{
+        soundRu: 'Крот — Грот (фонемная пара)',
+        soundEn: 'Pat — Bat (voiced contrast)',
+        a: isRuUi ? 'Крот' : 'Pat',
+        b: isRuUi ? 'Грот' : 'Bat',
+        ans: 'A' as const,
+        expRu: 'Различение глухого /к/ и звонкого /г/ по времени начала голоса (VOT).',
+        expEn: 'Voiceless /p/ vs voiced /b/ contrast in voice onset time (VOT).',
+      }]),
       { soundRu: 'Брейнсторм — Грин нидл', soundEn: 'Brainstorm — Green Needle', a: 'Brainstorm', b: 'Green Needle', ans: 'A' as const, expRu: 'Знаменитая звуковая иллюзия: мозг слышит то слово, на которое смотрит.', expEn: 'Famous auditory illusion: you hear whichever phrase you read.' },
       { soundRu: 'Янни — Лорел', soundEn: 'Yanny — Laurel', a: 'Yanny', b: 'Laurel', ans: 'B' as const, expRu: 'Высокие и низкие частоты воспринимаются по-разному разными слушателями.', expEn: 'High vs low acoustic frequencies shape perception.' },
       { soundRu: 'Ба и Фа (Эффект Мак-Гурка)', soundEn: 'Ba or Fa (McGurk Effect)', a: isRuUi ? 'Ba / Ба' : 'Ba', b: isRuUi ? 'Fa / Фа' : 'Fa', ans: 'A' as const, expRu: 'Визуальная артикуляция влияет на воспринимаемый звук без интернета.', expEn: 'Visual articulation shifts perceived syllables (McGurk effect).' },
       { soundRu: 'Тон Шепарда (бесконечный подъём)', soundEn: 'Shepard Tone (endless rise)', a: isRuUi ? 'Высота растёт' : 'Pitch rises', b: isRuUi ? 'Одинаковый аккорд' : 'Static chord', ans: 'A' as const, expRu: 'Наложение октав создаёт иллюзию бесконечного повышения тона.', expEn: 'Overlapping octaves create an endless rising pitch illusion.' },
-      { soundRu: 'Крот — Грот (фонемная пара)', soundEn: 'Pat — Bat (voiced contrast)', a: isRuUi ? 'Крот' : 'Pat', b: isRuUi ? 'Грот' : 'Bat', ans: 'A' as const, expRu: 'Различение звонкого /г/ и глухого /к/ в начальной позиции.', expEn: 'Voiced vs voiceless initial stop consonant contrast.' },
     ];
-    return illusions.map(ill => {
+    return illusions.slice(0, 5).map(ill => {
       const soundText = isRuUi ? ill.soundRu : ill.soundEn;
       return {
         id: cryptoId(),

@@ -103,7 +103,8 @@ export const DuoWindo6601PracticeHub: React.FC<DuoWindo6601PracticeHubProps> = (
       onSwitchCourse(targetCourse);
     }
     if (mode === 'lesson') {
-      void startTraining('translation', `Офлайн-урок: ${activeTarget.localName || activeTarget.name}`);
+      const courseLabel = isRu ? (activeTarget.localName || activeTarget.name) : activeTarget.name;
+      void startTraining('translation', isRu ? `Офлайн-урок: ${courseLabel}` : `Offline lesson: ${courseLabel}`);
       return;
     }
     if (mode === 'learning') {
@@ -152,7 +153,7 @@ export const DuoWindo6601PracticeHub: React.FC<DuoWindo6601PracticeHubProps> = (
       ? t('unitReviewToast').replace('{unit}', String(user.currentUnit || 1))
       : (isRu ? `⚡ Повторение раздела ${user.currentUnit || 1}: +20 очков!` : `⚡ Unit ${user.currentUnit || 1} Review: +20 XP!`);
     setToast(unitMsg);
-    startTraining('translation', `Раздел ${user.currentUnit || 1}: закрепление материала`);
+    startTraining('translation', isRu ? `Раздел ${user.currentUnit || 1}: закрепление материала` : `Unit ${user.currentUnit || 1}: skill consolidation`);
   };
 
   // Handler: Mistakes practice
@@ -336,7 +337,7 @@ export const DuoWindo6601PracticeHub: React.FC<DuoWindo6601PracticeHubProps> = (
       <div className="text-left space-y-3 mb-8">
         <h3 className="text-xs font-black uppercase tracking-wider text-gray-400 px-2 flex items-center justify-between">
           <span>{t('skillsPractice') || (isRu ? 'ОТРАБОТКА НАВЫКОВ' : 'SKILL PRACTICE')}</span>
-          <span className="text-[10px] text-gray-500 font-bold">{currentCourse.localName}</span>
+          <span className="text-[10px] text-gray-500 font-bold">{isRu ? (currentCourse.localName || currentCourse.name) : currentCourse.name}</span>
         </h3>
 
         <div className="space-y-3">
@@ -450,7 +451,7 @@ export const DuoWindo6601PracticeHub: React.FC<DuoWindo6601PracticeHubProps> = (
                   {t('poemTitle') || (isRu ? 'Выучить стихотворение наизусть' : 'Memorize Poem by Heart')}
                 </h4>
                 <span className="bg-purple-500 text-white font-black text-[10px] px-2.5 py-0.5 rounded-full shadow-sm">
-                  {(user.learnedPoems || []).length > 0 ? `${user.learnedPoems?.length} выучено` : '+35 XP'}
+                  {(user.learnedPoems || []).length > 0 ? `${user.learnedPoems?.length} ${isRu ? 'выучено' : 'learned'}` : '+35 XP'}
                 </span>
               </div>
               <p className="text-xs text-gray-400 font-bold">
@@ -474,7 +475,7 @@ export const DuoWindo6601PracticeHub: React.FC<DuoWindo6601PracticeHubProps> = (
       <div className="text-left space-y-3 mb-10">
         <h3 className="text-xs font-black uppercase tracking-wider text-gray-400 px-2 flex items-center justify-between">
           <span>{t('storiesTitle') || (isRu ? 'КОЛЛЕКЦИИ ИСТОРИЙ' : 'STORY COLLECTIONS')}</span>
-          <span className="text-[10px] text-purple-400 font-black">+25 XP ZA STORY</span>
+          <span className="text-[10px] text-purple-400 font-black">{isRu ? '+25 XP ЗА ИСТОРИЮ' : '+25 XP PER STORY'}</span>
         </h3>
 
         <div
@@ -562,7 +563,7 @@ export const DuoWindo6601PracticeHub: React.FC<DuoWindo6601PracticeHubProps> = (
                       </h3>
                       {isArabicCourse ? (
                         <span className="bg-emerald-500 text-slate-950 text-[10px] font-black px-2.5 py-0.5 rounded-full uppercase tracking-wider">
-                          ЗАПАДНЫЕ 0-99 • ВОСТОЧНЫЕ ٠-٩٩
+                          {isRu ? 'ЗАПАДНЫЕ 0-99 • ВОСТОЧНЫЕ ٠-٩٩' : 'WESTERN 0-99 • EASTERN ٠-٩٩'}
                         </span>
                       ) : (
                         <span className="bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[10px] font-black px-2.5 py-0.5 rounded-full uppercase tracking-wider flex items-center gap-1">

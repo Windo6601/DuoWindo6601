@@ -787,6 +787,12 @@ const resolveSpeechLanguage = (text: string, lang: string): string => {
     return 'tlh';
   }
 
+  const activeCyrillicCourse = ['ru', 'uk', 'be', 'kk', 'ky', 'tg', 'tt', 'cv', 'cu', 'tab'].includes(baseLang) || rawLang.startsWith('rf-');
+  const hasCyrillic = /[\u0400-\u052F\u2DE0-\u2DFF\uA640-\uA69F]/.test(clean);
+  const cyrCount = (clean.match(/[\u0400-\u052F\u2DE0-\u2DFF\uA640-\uA69F]/g) || []).length;
+  const latCount = (clean.match(/[A-Za-zÀ-ÖØ-öø-ÿĀ-ž]/g) || []).length;
+  const cyrillicDominant = hasCyrillic && (cyrCount > latCount || (activeCyrillicCourse && cyrCount > 0 && latCount === 0));
+
   // 2. Non-language courses follow active UI language when matching script, avoiding forced Russian
   if (NON_LANGUAGE_COURSE_IDS.has(rawLang)) {
     if (/[\u0600-\u06FF]/.test(clean)) return 'ar';
@@ -798,14 +804,14 @@ const resolveSpeechLanguage = (text: string, lang: string): string => {
     if (/[\u0E00-\u0E7F]/.test(clean)) return 'th';
     if (/[\u0530-\u058F]/.test(clean)) return 'hy';
     if (/[\u10A0-\u10FF]/.test(clean)) return 'ka';
-    if (/[\u0400-\u052F]/.test(clean)) {
+    if (hasCyrillic && (activeUi === 'ru' || ['uk', 'kk', 'be', 'ky', 'tg', 'tt', 'cv'].includes(activeUi) || latCount === 0) && cyrCount >= latCount) {
       return ['ru', 'uk', 'kk', 'be', 'ky', 'tg', 'tt', 'cv'].includes(activeUi) ? activeUi : 'ru';
     }
     return activeUi && activeUi !== 'ru' ? activeUi : (/^[0-9+\-*/=^().,\s]+$/.test(clean) ? activeUi : 'en');
   }
 
-  // 3. Explicit non-Latin scripts override UI/default codes while preserving exact Cyrillic language courses
-  if (/[\u0400-\u052F\u2DE0-\u2DFF\uA640-\uA69F]/.test(clean)) {
+  // 3. Explicit non-Latin scripts override UI/default codes only when dominant (prevents single stray Cyrillic char forcing 'ru')
+  if (cyrillicDominant || (activeCyrillicCourse && hasCyrillic && cyrCount >= 2)) {
     if (baseLang === 'cu' || rawLang === 'church-slavonic') return 'cu';
     if (rawLang === 'rf-chuvash' || rawLang === 'rf-rep-21' || baseLang === 'cv') return 'cv';
     if (rawLang === 'rf-tatar' || rawLang === 'rf-rep-16' || baseLang === 'tt') return 'tt';
@@ -836,7 +842,7 @@ const resolveSpeechLanguage = (text: string, lang: string): string => {
     return baseLang;
   }
 
-  // 5. Switch to 'en' only when lang is empty or 'ru' and text is clearly ASCII English
+  // 5. Switch to 'en' (or activeUi) when lang is empty or 'ru' and text is clearly ASCII/Latin
   const englishWords = [
     'hello', 'welcome', 'thank', 'thanks', 'good', 'morning', 'afternoon', 'evening', 'night',
     'how', 'are', 'you', 'what', 'where', 'when', 'why', 'who', 'yes', 'apple', 'banana',
@@ -847,7 +853,7 @@ const resolveSpeechLanguage = (text: string, lang: string): string => {
     englishWords.some((w) => new RegExp(`\\b${w}\\b`, 'i').test(clean));
 
   if ((!rawLang || baseLang === 'ru') && (hasEnglishWord || /^[a-zA-Z0-9\s.,!?'"\-]+$/.test(clean))) {
-    return 'en';
+    return activeUi && activeUi !== 'ru' && !hasEnglishWord ? activeUi : 'en';
   }
 
   return baseLang || activeUi || 'en';
@@ -941,10 +947,14 @@ const fallbackSpeak = (text: string, lang: string = 'en', slow: boolean = false,
           if (matchingVoice) {
             utterance.voice = matchingVoice;
             window.speechSynthesis.speak(utterance);
-          } else if (voices.length === 0 && (targetPrefix === 'ru' || targetPrefix === 'en')) {
+          } else if (voices.length === 0 && targetPrefix === 'ru' && getActiveAppLanguage() === 'ru') {
             window.speechSynthesis.speak(utterance);
+          } else if (isAppOnlineNow()) {
+            // Avoid letting OS default (e.g. Russian on Russian Windows) read non-matching target languages; prefer server Google TTS online, acoustic offline.
+            void speakWithGoogleServerTts(cleanText, routed.lang || lang, slow).catch(() => {
+              void speakWithOfflineVoice(cleanText, routed.lang || lang, slow, { forceAcousticFallback: true });
+            });
           } else {
-            // Avoid letting OS default (e.g. Russian) read non-matching target languages; use acoustic cadence instead.
             void speakWithOfflineVoice(cleanText, routed.lang || lang, slow, { forceAcousticFallback: true });
           }
         } catch (e) {
@@ -1014,7 +1024,7 @@ export const speakWithGrokAudio = async (text: string, lang: string = 'ru', slow
 export const getSelectedFishModel = (): string => {
   try {
     if (typeof window !== 'undefined') {
-      const raw = localStorage.getItem('duo_user_progress_6601');
+      const raw = localStorage.getItem('duowindo6601_user_progress_v1') || localStorage.getItem('duo_user_progress_6601');
       if (raw) {
         const parsed = JSON.parse(raw);
         const requested =
@@ -1092,7 +1102,7 @@ export const getSelectedSpeechGenPrefs = (): {
 } => {
   try {
     if (typeof window !== 'undefined') {
-      const raw = localStorage.getItem('duo_user_progress_6601');
+      const raw = localStorage.getItem('duowindo6601_user_progress_v1') || localStorage.getItem('duo_user_progress_6601');
       if (raw) {
         const parsed = JSON.parse(raw);
         const voice = typeof parsed?.speechGenVoice === 'string' && parsed.speechGenVoice.trim()
@@ -1310,7 +1320,7 @@ export const speakWithFishAudio = async (
   let storedUser: any = null;
   try {
     if (typeof window !== 'undefined') {
-      const raw = localStorage.getItem('duo_user_progress_6601');
+      const raw = localStorage.getItem('duowindo6601_user_progress_v1') || localStorage.getItem('duo_user_progress_6601');
       if (raw) storedUser = JSON.parse(raw);
     }
   } catch {}
@@ -3809,14 +3819,16 @@ export const generateInterviewQuestion = async (topic: string = "general program
     }
 };
 
-export const getInterviewHint = async (question: string): Promise<string> => {
+export const getInterviewHint = async (question: string, userLanguage: string = 'ru'): Promise<string> => {
     assertOnlineOrThrow();
+    const uiLangName = getSpeakerLanguageName(userLanguage);
+    const isRuUi = userLanguage === 'ru';
     try {
         const ai = createGenAiClient();
         const response = await fetchWithTimeout(callGeminiWithRetry(async () => {
             return ai.models.generateContent({
                 model: MODEL_FREE,
-                contents: `Provide a detailed, well-structured cheat-sheet reply guide (4–5 substantive bullet points with concrete concepts and trade-offs) for this prompt: "${question}".`
+                contents: `Provide a detailed, well-structured cheat-sheet reply guide (4–5 substantive bullet points with concrete concepts and trade-offs) for this prompt: "${question}". Write the entire guide STRICTLY in ${uiLangName}.${!isRuUi ? ` NEVER use Russian unless it is explicitly quoted inside the question.` : ''}`
             });
         }), 15000);
         const text = response.text?.trim();
@@ -3827,7 +3839,7 @@ export const getInterviewHint = async (question: string): Promise<string> => {
             notifyNetworkOffline();
             throw new Error(OFFLINE_INTERNET_REQUIRED_MESSAGE);
         }
-        throw e instanceof Error ? e : new Error('Ошибка подсказки AI');
+        throw e instanceof Error ? e : new Error(isRuUi ? 'Ошибка подсказки AI' : 'AI hint error');
     }
 };
 
@@ -3841,8 +3853,9 @@ export const generateVideoCallRoleplayResponse = async (
 ): Promise<{ text: string; correction?: string }> => {
     assertOnlineOrThrow();
     const cleanLanguage = sanitizeSubjectName(language);
-    const isNonLang = /матем|музык|шахмат|программ|рисован|каллиграф|логик|физик|астроном|финанс|math|music|chess|programming|art|logic|physics|astronomy|finance/i.test(language);
+    const isNonLang = NON_LANGUAGE_COURSE_IDS.has(language.toLowerCase().trim()) || /матем|музык|шахмат|программ|рисован|каллиграф|логик|физик|астроном|финанс|math|music|chess|programming|art|logic|physics|astronomy|finance/i.test(language);
     const uiLangName = getSpeakerLanguageName(userLanguage);
+    const isRuUi = userLanguage === 'ru';
     const targetSpeakLang = isNonLang ? uiLangName : cleanLanguage;
     const spokenLengthRule = difficultyLevel === 'hard'
       ? 'Use 4–5 rich, expressive, complex multi-clause sentences split into 2 clear paragraphs (\\n\\n) with advanced vocabulary and thoughtful follow-up questions. Never output just 1 short line.'
@@ -3855,14 +3868,15 @@ export const generateVideoCallRoleplayResponse = async (
         const context = history.slice(-6).map(m => `${m.role === 'user' ? 'User' : 'DuoWindo6601'}: ${m.text}`).join('\n');
         const isArabic = !isNonLang && (cleanLanguage.toLowerCase().includes('араб') || cleanLanguage.toLowerCase().includes('arabic'));
         const isInitialGreeting = userText === '__START_VIDEO_CALL__';
+        const nonRuGuard = !isRuUi ? ' NEVER output Russian text.' : '';
         const basePrompt = isInitialGreeting
           ? (isNonLang
               ? `You are DuoWindo6601, an AI tutor starting a LIVE interactive Video Call about "${cleanLanguage}". Topic: "${topic}".
-Greet the student warmly in ${targetSpeakLang} and ask an engaging, substantive opening question about "${cleanLanguage}". ${spokenLengthRule}
+Greet the student warmly STRICTLY in ${targetSpeakLang} and ask an engaging, substantive opening question about "${cleanLanguage}". ${spokenLengthRule}${nonRuGuard}
 Return JSON with { "text": "..." }`
               : `You are DuoWindo6601, an AI language tutor starting a LIVE interactive Video Call with a student learning ${targetSpeakLang}.
 Topic: "${topic}".
-Greet the student naturally and warmly STRICTLY in ${targetSpeakLang} and dive directly into a concrete realistic question about "${topic}". ${spokenLengthRule} STRICT PROHIBITION: never emit generic one-line English conversation-practice stubs.
+Greet the student naturally and warmly STRICTLY in ${targetSpeakLang} and dive directly into a concrete realistic question about "${topic}". ${spokenLengthRule} STRICT PROHIBITION: never emit generic one-line English conversation-practice stubs.${!isRuUi && targetSpeakLang.toLowerCase() !== 'russian' ? ' NEVER output Russian text.' : ''}
 Return JSON with { "text": "..." }`)
           : (isNonLang
               ? `You are DuoWindo6601, an AI tutor in a LIVE Video Call teaching "${cleanLanguage}".
@@ -3870,16 +3884,16 @@ Topic: "${topic}".
 Recent conversation:
 ${context}
 User said during video call: "${userText}"
-Reply naturally, richly, and warmly in ${targetSpeakLang}. ${spokenLengthRule} Return JSON with { "text": "...", "correction": "..." }`
+Reply naturally, richly, and warmly STRICTLY in ${targetSpeakLang} (and write any correction in ${uiLangName}). ${spokenLengthRule}${nonRuGuard} Return JSON with { "text": "...", "correction": "..." }`
               : `You are DuoWindo6601, an AI language tutor in a LIVE interactive Video Call with a student learning ${targetSpeakLang}. 
 Current topic/scenario: "${topic}".
 Recent conversation:
 ${context}
 User said during video call: "${userText}"
 
-Reply naturally, richly, and directly as DuoWindo6601 STRICTLY in ${targetSpeakLang}. ${spokenLengthRule} STRICT PROHIBITION: never use generic short English filler or one-line praise stubs.
+Reply naturally, richly, and directly as DuoWindo6601 STRICTLY in ${targetSpeakLang}. ${spokenLengthRule} STRICT PROHIBITION: never use generic short English filler or one-line praise stubs.${!isRuUi && targetSpeakLang.toLowerCase() !== 'russian' ? ' NEVER output Russian text.' : ''}
 ${isArabic ? 'For Arabic language practice: when mentioning numbers, prices, or time, show dual numerals with European/Western digits on the left and Eastern Arabic digits on the right (e.g. 1 / ١, 5 / ٥, 10 / ١٠). Do not remove modern European digits.' : ''}
-If user made a language/grammar mistake, provide a detailed friendly correction.
+If user made a language/grammar mistake, provide a detailed friendly correction STRICTLY in ${uiLangName}.
 Return JSON with { "text": "...", "correction": "..." }`);
 
         const response = await fetchWithTimeout(callGeminiWithRetry(async () => {

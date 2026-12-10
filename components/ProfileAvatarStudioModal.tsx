@@ -540,7 +540,7 @@ export const ProfileAvatarStudioModal: React.FC<ProfileAvatarStudioModalProps> =
   setToast,
   isLightMode = false
 }) => {
-  const isRu = user.language !== 'en';
+  const isRu = user.language === 'ru';
   const [studioMode, setStudioMode] = useState<'builder' | 'presets' | 'photo'>(
     initialTab === 'photo'
       ? 'photo'

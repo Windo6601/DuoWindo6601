@@ -76,7 +76,9 @@ export const OfflineVoiceCard: React.FC<OfflineVoiceCardProps> = ({
         offlineVoiceUri: config.preferredSystemVoiceUri,
       };
       try {
-        localStorage.setItem(storageKey, JSON.stringify(updated));
+        const json = JSON.stringify(updated);
+        localStorage.setItem(storageKey, json);
+        localStorage.setItem('duowindo6601_user_progress_v1', json);
       } catch {}
       return updated;
     });
@@ -97,7 +99,9 @@ export const OfflineVoiceCard: React.FC<OfflineVoiceCardProps> = ({
         offlineVoiceProfile: profileId,
       };
       try {
-        localStorage.setItem(storageKey, JSON.stringify(updated));
+        const json = JSON.stringify(updated);
+        localStorage.setItem(storageKey, json);
+        localStorage.setItem('duowindo6601_user_progress_v1', json);
       } catch {}
       return updated;
     });
@@ -119,7 +123,9 @@ export const OfflineVoiceCard: React.FC<OfflineVoiceCardProps> = ({
         offlineVoiceUri: uri,
       };
       try {
-        localStorage.setItem(storageKey, JSON.stringify(updated));
+        const json = JSON.stringify(updated);
+        localStorage.setItem(storageKey, json);
+        localStorage.setItem('duowindo6601_user_progress_v1', json);
       } catch {}
       return updated;
     });

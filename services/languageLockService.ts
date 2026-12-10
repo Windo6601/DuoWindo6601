@@ -590,9 +590,12 @@ export interface SlavonicLanguageStageMeta {
   shortTitleRu: string;
   titleEn: string;
   era: string;
+  eraEn: string;
   nativeSample: string;
   descriptionRu: string;
+  descriptionEn: string;
   lessonTopic: string;
+  lessonTopicEn: string;
   alphabetTabIndex: number;
   recommendedFont: SlavonicFontMode;
   wikiUrl?: string;
@@ -605,9 +608,12 @@ export const SLAVONIC_LANGUAGE_STAGES: SlavonicLanguageStageMeta[] = [
     shortTitleRu: 'Праславянский',
     titleEn: 'Proto-Slavic (*praslověnьskъ)',
     era: '~I–IX вв. н. э.',
+    eraEn: '~1st–9th c. CE',
     nativeSample: '*gordъ • *světъ • *slovo • *rǫka • *pętь',
     descriptionRu: 'Реконструированный предок всех славянских языков: закон открытого слога, редуцированные *ъ/*ь, носовые *ǫ/*ę и неполногласие (*tort).',
+    descriptionEn: 'Reconstructed ancestor of all Slavic languages: open-syllable law, reduced yers *ъ/*ь, nasal vowels *ǫ/*ę, and liquid metathesis (*tort).',
     lessonTopic: 'Праславянский язык: реконструкция (*gordъ, *světъ, *ǫ/*ę, *ъ/*ь и открытые слоги)',
+    lessonTopicEn: 'Proto-Slavic reconstruction (*gordъ, *světъ, nasal *ǫ/*ę, yers *ъ/*ь, open syllables)',
     alphabetTabIndex: 3,
     recommendedFont: 'monomakh',
     wikiUrl: 'https://ru.wikipedia.org/wiki/%D0%A6%D0%B5%D1%80%D0%BA%D0%BE%D0%B2%D0%BD%D0%BE%D1%81%D0%BB%D0%B0%D0%B2%D1%8F%D0%BD%D1%81%D0%BA%D0%B8%D0%B9_%D1%8F%D0%B7%D1%8B%D0%BA',
@@ -618,9 +624,12 @@ export const SLAVONIC_LANGUAGE_STAGES: SlavonicLanguageStageMeta[] = [
     shortTitleRu: 'Старославянский',
     titleEn: 'Old Church Slavonic',
     era: 'IX–XI вв.',
+    eraEn: '9th–11th c.',
     nativeSample: 'Ꙇскони бѣ слово • Мѫдръ чловѣкъ • Пѧть хлѣбъ',
     descriptionRu: 'Первый литературно-письменный славянский язык (Кирилл и Мефодий): старославянская кириллица из 46 букв, юсы Ѧ/Ѫ/Ѩ/Ѭ и числовые значения.',
+    descriptionEn: 'First literary Slavic language (Saints Cyril and Methodius): 46-letter Old Cyrillic alphabet, yus letters Ѧ/Ѫ/Ѩ/Ѭ, and numeral values.',
     lessonTopic: 'Старославянский язык (IX–XI вв.): старославянская кириллица 46 букв, юсы Ѧ/Ѫ, глаголы и фразы',
+    lessonTopicEn: 'Old Church Slavonic (9th–11th c.): 46-letter Cyrillic, yus Ѧ/Ѫ, verbs and phrases',
     alphabetTabIndex: 2,
     recommendedFont: 'shafarik',
     wikiUrl: 'https://ru.wikipedia.org/wiki/%D0%A1%D1%82%D0%B0%D1%80%D0%BE%D1%81%D0%BB%D0%B0%D0%B2%D1%8F%D0%BD%D1%81%D0%BA%D0%B0%D1%8F_%D0%BA%D0%B8%D1%80%D0%B8%D0%BB%D0%BB%D0%B8%D1%86%D0%B0',
@@ -631,9 +640,12 @@ export const SLAVONIC_LANGUAGE_STAGES: SlavonicLanguageStageMeta[] = [
     shortTitleRu: 'Буквица (49)',
     titleEn: 'Bukvitsa (49 Letters • 7×7)',
     era: '49 → 33 букв',
+    eraEn: '49 → 33 letters',
     nativeSample: 'А Б В Г Д Є Е • Ж Ѕ Ꙁ И І Ї Ћ • … • Ѯ Ѱ Ѳ Ѵ Ӕ',
     descriptionRu: 'Матрица 7×7 из 49 букв («Что было» → 33 буквы «Что осталось»): образное значение и омонимы (мир, коса, перо, ключ, лук) по статье s.natural-sciences.ru (2014, №11-1).',
+    descriptionEn: '7×7 matrix of 49 historic/symbolic letters compared with the modern 33-letter alphabet, letter meanings, and Slavic homonyms.',
     lessonTopic: 'Версия Буквица (49 букв, матрица 7×7): образы букв, сокращение 49→33 и омонимы (мир, коса, ключ, перо, лук)',
+    lessonTopicEn: 'Bukvitsa (49 letters, 7×7 matrix): letter symbolism, 49→33 reduction, and homonyms',
     alphabetTabIndex: 4,
     recommendedFont: 'ponomar',
     wikiUrl: 'https://s.natural-sciences.ru/pdf/2014/11-1/34326.pdf',
@@ -644,9 +656,12 @@ export const SLAVONIC_LANGUAGE_STAGES: SlavonicLanguageStageMeta[] = [
     shortTitleRu: 'Церковнославянский',
     titleEn: 'Church Slavonic',
     era: 'XI в. — н. в.',
+    eraEn: '11th c. — present',
     nativeSample: 'Словѣ́ньскїй ꙗ҆зы́къ • Блаже́нъ мꙋ́жъ • Свѣ́те ти́хїй',
     descriptionRu: 'Язык богослужения и духовной письменности (древнерусский, болгарский, сербский и синодальный изводы) с титлами и диакритикой.',
+    descriptionEn: 'Liturgical and sacred Slavic writing language (Old East Slavic, Bulgarian, Serbian, and Synodal recensions) with titlos and diacritics.',
     lessonTopic: 'Церковнославянский язык (синодальный извод): чтение, перевод, титла и богослужебная лексика',
+    lessonTopicEn: 'Church Slavonic (Synodal recension): reading, translation, titlo marks, and liturgical vocabulary',
     alphabetTabIndex: 1,
     recommendedFont: 'ponomar',
     wikiUrl: 'https://ru.wikipedia.org/wiki/%D0%A6%D0%B5%D1%80%D0%BA%D0%BE%D0%B2%D0%BD%D0%BE%D1%81%D0%BB%D0%B0%D0%B2%D1%8F%D0%BD%D1%81%D0%BA%D0%B8%D0%B9_%D1%8F%D0%B7%D1%8B%D0%BA',

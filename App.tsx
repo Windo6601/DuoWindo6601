@@ -4659,7 +4659,7 @@ function App() {
       setScreen(AppScreen.LESSON);
       try {
         const fastTimeout = new Promise<never>((_, reject) =>
-          setTimeout(() => reject(new Error('AI_FAST_FALLBACK_TIMEOUT')), 6500)
+          setTimeout(() => reject(new Error('AI_FAST_FALLBACK_TIMEOUT')), 18000)
         );
         const aiMathTopicPrompt = isRuUi
           ? `${grade} класс, ${topicLabel}: длинная многошаговая олимпиадная задача в 3-4 строки`
@@ -4866,9 +4866,9 @@ const getTodayChallenge = () => {
     return ALL_APP_TRANSLATIONS[lang]?.[key] || ALL_APP_TRANSLATIONS['en']?.[key] || ALL_APP_TRANSLATIONS['ru']?.[key] || key;
   };
 
-  const getLocalizedCourseName = (c: any) => {
+  const getLocalizedCourseName = (c: any, overrideLang?: string) => {
     if (!c) return '';
-    const userLang = user.language;
+    const userLang = overrideLang || user.language;
     const lang = ALL_APP_TRANSLATIONS[userLang] ? userLang : (userLang || 'en');
     const directKey = `lang_${c.id}`;
     if (ALL_APP_TRANSLATIONS[lang]?.[directKey]) {
@@ -6837,7 +6837,14 @@ const getTodayChallenge = () => {
     };
   }, [screen, videoCameraOn, videoSelfViewOpen]);
 
-  useEffect(() => { localStorage.setItem(STORAGE_KEY, JSON.stringify(user)); }, [user]);
+  useEffect(() => {
+    try {
+      const json = JSON.stringify(user);
+      localStorage.setItem(STORAGE_KEY, json);
+      localStorage.setItem('duo_user_progress_6601', json);
+      localStorage.setItem('duo_active_ui_language', String(user.language || 'ru'));
+    } catch {}
+  }, [user]);
   useEffect(() => { localStorage.setItem('duo_course_id_6601', currentCourse.id); }, [currentCourse]);
   useEffect(() => { setTransTarget(currentCourse); }, [currentCourse]);
 
@@ -7022,7 +7029,8 @@ const getTodayChallenge = () => {
   }, [currentExercise?.roleplayData?.messages]);
 
   // ... (Video, Speech, Draw handlers same as before) ...
-  const startVideoCall = async (topic: string = "Заказ в кафе", fromLesson: boolean = false) => {
+  const startVideoCall = async (topic?: string, fromLesson: boolean = false) => {
+      const resolvedTopic = topic || (user.language === 'ru' ? 'Заказ в кафе' : 'Ordering at a Café');
       if (currentCourse.id === 'tlh') {
           playSound('wrong');
           setToast(
@@ -7056,7 +7064,7 @@ const getTodayChallenge = () => {
       }
       playSound('click');
       setLoading(true);
-      setVideoTopic(topic);
+      setVideoTopic(resolvedTopic);
       setVideoHint("");
       setVideoInputText("");
       setVideoQuestion("");
@@ -7067,7 +7075,7 @@ const getTodayChallenge = () => {
       try {
           const activeDifficulty: 'easy' | 'medium' | 'hard' = user.difficultyLevel === 'easy' ? 'easy' : user.difficultyLevel === 'medium' ? 'medium' : 'hard';
           const videoCourseLabel = user.language === 'ru' ? (currentCourse.localName || currentCourse.name) : (getLocalizedCourseName(currentCourse) || currentCourse.name);
-          const greetingRes = await generateVideoCallRoleplayResponse(topic, [], '__START_VIDEO_CALL__', videoCourseLabel, user.language, activeDifficulty);
+          const greetingRes = await generateVideoCallRoleplayResponse(resolvedTopic, [], '__START_VIDEO_CALL__', videoCourseLabel, user.language, activeDifficulty);
           const initialGreeting = greetingRes.text;
           setVideoQuestion(initialGreeting);
           setVideoTypingNonce(n => n + 1);
@@ -7076,7 +7084,7 @@ const getTodayChallenge = () => {
 
           if (videoSmartMode) {
               try {
-                  const hint = await getInterviewHint(`Topic: ${topic}. How should I reply to: "${initialGreeting}"?`);
+                  const hint = await getInterviewHint(`Topic: ${resolvedTopic}. How should I reply to: "${initialGreeting}"?`, user.language || 'ru');
                   setVideoHint(hint);
               } catch (e) {}
           }
@@ -7145,7 +7153,7 @@ const getTodayChallenge = () => {
           setUser(u => ({ ...u, xp: u.xp + 15 }));
 
           if (videoSmartMode) {
-              const hint = await getInterviewHint(`Topic: ${videoTopic}. Question: "${res.text}". What are good ways to reply?`);
+              const hint = await getInterviewHint(`Topic: ${videoTopic}. Question: "${res.text}". What are good ways to reply?`, user.language || 'ru');
               setVideoHint(hint);
           }
       } catch (e: any) {
@@ -7155,7 +7163,9 @@ const getTodayChallenge = () => {
           if (isOfflineErr) notifyNetworkOffline();
           setToast(
               isOfflineErr
-                  ? '📡 Нет подключения к интернету. Для работы DuoWindo6601 нужен интернет. Включите Wi-Fi или мобильные данные и попробуйте снова'
+                  ? (user.language === 'ru'
+                      ? '📡 Нет подключения к интернету. Для работы DuoWindo6601 нужен интернет. Включите Wi-Fi или мобильные данные и попробуйте снова'
+                      : '📡 No internet connection. DuoWindo6601 requires internet. Turn on Wi-Fi or mobile data and try again.')
                   : (e?.message || (user.language === 'ru' ? '⚠️ Ошибка ответа AI. Попробуйте снова.' : '⚠️ AI response error. Please try again.'))
           );
       } finally {
@@ -7164,7 +7174,7 @@ const getTodayChallenge = () => {
   };
 
   const startVideoInterview = async () => {
-      startVideoCall("Собеседование на работу");
+      startVideoCall(user.language === 'ru' ? 'Собеседование на работу' : 'Job Interview');
   };
 
   const speechCtxRef = useRef<{
@@ -7936,7 +7946,7 @@ const getTodayChallenge = () => {
     setLoading(true);
     setScreen(AppScreen.LESSON);
 
-    const withFastFallbackTimeout = <T,>(promise: Promise<T>, ms: number = 6500): Promise<T> =>
+    const withFastFallbackTimeout = <T,>(promise: Promise<T>, ms: number = 18000): Promise<T> =>
       Promise.race([
         promise,
         new Promise<never>((_, reject) =>
@@ -7980,7 +7990,7 @@ const getTodayChallenge = () => {
         const courseSubjectName = user.language === 'ru' ? currentCourse.localName : (getLocalizedCourseName(currentCourse) || currentCourse.name);
 
         setRoleplayInput("");
-        const ex = await withFastFallbackTimeout(startRoleplay(courseSubjectName, currentCourse.id, user.language, activeDifficulty), 9000);
+        const ex = await withFastFallbackTimeout(startRoleplay(courseSubjectName, currentCourse.id, user.language, activeDifficulty), 18000);
         const updatedQueue = [ex, ...initialQueue.slice(1)];
         setLessonSessionQueue(updatedQueue);
         setCurrentExercise(ex);
@@ -7996,7 +8006,7 @@ const getTodayChallenge = () => {
       } else if (type === 'drawing') {
         const courseSubjectName = user.language === 'ru' ? currentCourse.localName : (getLocalizedCourseName(currentCourse) || currentCourse.name);
         const ex = await withFastFallbackTimeout(generateDrawing(courseSubjectName, currentCourse.id, cleanedTopicOverride, user.language, activeDifficulty));
-        saveLessonToCache(currentCourse.id, ex);
+        saveLessonToCache(currentCourse.id, ex, user.language);
         const updatedQueue = [ex, ...initialQueue.slice(1)];
         setLessonSessionQueue(updatedQueue);
         setCurrentExercise(ex);
@@ -8012,7 +8022,7 @@ const getTodayChallenge = () => {
       } else if (type === 'reading') {
         const courseSubjectName = user.language === 'ru' ? currentCourse.localName : (getLocalizedCourseName(currentCourse) || currentCourse.name);
         const ex = await withFastFallbackTimeout(generateReading(courseSubjectName, currentCourse.id, user.language, activeDifficulty));
-        saveLessonToCache(currentCourse.id, ex);
+        saveLessonToCache(currentCourse.id, ex, user.language);
         const updatedQueue = [ex, ...initialQueue.slice(1)];
         setLessonSessionQueue(updatedQueue);
         setCurrentExercise(ex);
@@ -8024,7 +8034,7 @@ const getTodayChallenge = () => {
       } else {
         const courseSubjectName = user.language === 'ru' ? currentCourse.localName : (getLocalizedCourseName(currentCourse) || currentCourse.name);
         const ex = await withFastFallbackTimeout(generateExercise(courseSubjectName, currentCourse.id, isLanguageCourse, type, user.subscription === 'max', cleanedTopicOverride, user.language, activeDifficulty));
-        saveLessonToCache(currentCourse.id, ex);
+        saveLessonToCache(currentCourse.id, ex, user.language);
         const updatedQueue = [ex, ...initialQueue.slice(1)];
         setLessonSessionQueue(updatedQueue);
         setAvailableTokens(toWordTokens(ex.wordBank));
@@ -8546,8 +8556,10 @@ const getTodayChallenge = () => {
 
     const updatedUser = { ...user, language: nextLang as any };
     try {
-      localStorage.setItem('duo_user_progress_6601', JSON.stringify(updatedUser));
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedUser));
+      const json = JSON.stringify(updatedUser);
+      localStorage.setItem('duo_user_progress_6601', json);
+      localStorage.setItem(STORAGE_KEY, json);
+      localStorage.setItem('duo_active_ui_language', nextLang);
       localStorage.setItem('duo_ui_lang_updated_at', Date.now().toString());
     } catch {}
     setUser(updatedUser);
@@ -8622,7 +8634,7 @@ const getTodayChallenge = () => {
     }
 
     if (isAppOnlineNow() && currentCourse.id !== 'math') {
-      const subjectName = nextLang === 'ru' ? currentCourse.localName : (getLocalizedCourseName(currentCourse) || currentCourse.name);
+      const subjectName = nextLang === 'ru' ? currentCourse.localName : (getLocalizedCourseName(currentCourse, nextLang) || currentCourse.name);
       const isLangCourse = !NON_LANGUAGE_IDS.includes(currentCourse.id) && !isBetaNonLanguageCourse(currentCourse.id);
       void (async () => {
         try {
@@ -8637,6 +8649,7 @@ const getTodayChallenge = () => {
             aiEx = await generateExercise(subjectName, currentCourse.id, isLangCourse, baseType, user.subscription === 'max', undefined, nextLang, activeDiff);
           }
           if (aiEx) {
+            saveLessonToCache(currentCourse.id, aiEx, nextLang);
             setLessonSessionQueue(prev => [aiEx!, ...prev.slice(1)]);
             setCurrentExercise(aiEx);
             setAvailableTokens(wordsToTokens(aiEx.wordBank));
@@ -10788,7 +10801,10 @@ const getTodayChallenge = () => {
                                                 setUser(prev => {
                                                     const updated = { ...prev, language: l.code as any };
                                                     try {
-                                                      localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+                                                      const json = JSON.stringify(updated);
+                                                      localStorage.setItem(STORAGE_KEY, json);
+                                                      localStorage.setItem('duo_user_progress_6601', json);
+                                                      localStorage.setItem('duo_active_ui_language', String(l.code));
                                                       localStorage.setItem('duo_ui_lang_updated_at', Date.now().toString());
                                                     } catch {}
                                                     return updated;
@@ -12687,7 +12703,7 @@ const getTodayChallenge = () => {
                                 }
                             }}
                             className="p-2 bg-white/10 hover:bg-white/20 rounded-xl text-white transition-all active:scale-95"
-                            title="Назад"
+                            title={user.language === 'ru' ? 'Назад' : 'Back'}
                         >
                             <CloseIcon className="w-5 h-5"/>
                         </button>
@@ -12696,11 +12712,11 @@ const getTodayChallenge = () => {
                         </div>
                         <div>
                             <h3 className="font-black text-white text-base md:text-lg flex items-center space-x-2">
-                                <span>Видеозвонок DuoWindo6601</span>
+                                <span>{user.language === 'ru' ? 'Видеозвонок DuoWindo6601' : 'DuoWindo6601 Video Call'}</span>
                                 <span className="bg-yellow-400 text-black text-[10px] px-2 py-0.5 rounded-full font-black uppercase tracking-wider hidden sm:inline">AI Partner</span>
                             </h3>
                             <p className="text-xs text-purple-300 font-bold flex items-center space-x-2">
-                                <span>Тема:</span>
+                                <span>{user.language === 'ru' ? 'Тема:' : 'Topic:'}</span>
                                 <span className="text-white bg-purple-900/80 px-2 py-0.5 rounded border border-purple-500/30">{videoTopic}</span>
                             </p>
                         </div>
@@ -12710,16 +12726,16 @@ const getTodayChallenge = () => {
                         {/* Topic Selector Menu */}
                         <div className="hidden md:flex items-center space-x-1.5 bg-white/5 p-1 rounded-2xl border border-white/10">
                             {(isArabicCourse ? [
-                                { name: '☕ في المقهى', topic: 'Заказ в кафе и цены (1 / ١)' },
-                                { name: '🤝 التعارف', topic: 'Знакомство' },
-                                { name: '🛒 في السوق', topic: 'Рынок и покупки (1 / ١)' },
-                                { name: '🔢 الأرقام (1 / ١)', topic: 'Арабские цифры (1 / ١)' },
-                                { name: '💬 حوار حر', topic: 'Свободный разговор' }
+                                { name: '☕ في المقهى', topic: user.language === 'ru' ? 'Заказ в кафе и цены (1 / ١)' : 'Ordering at a Café & Prices (1 / ١)' },
+                                { name: '🤝 التعارف', topic: user.language === 'ru' ? 'Знакомство' : 'Introductions' },
+                                { name: '🛒 في السوق', topic: user.language === 'ru' ? 'Рынок и покупки (1 / ١)' : 'Market & Shopping (1 / ١)' },
+                                { name: '🔢 الأرقام (1 / ١)', topic: user.language === 'ru' ? 'Арабские цифры (1 / ١)' : 'Arabic Numerals (1 / ١)' },
+                                { name: '💬 حوار حر', topic: user.language === 'ru' ? 'Свободный разговор' : 'Free Conversation' }
                             ] : [
-                                { name: '☕ Кафе', topic: 'Заказ в кафе' },
-                                { name: '💼 Собеседование', topic: 'Собеседование на работу' },
-                                { name: '✈️ Аэропорт', topic: 'В аэропорту и регистрация' },
-                                { name: '💬 Беседа', topic: 'Свободная беседа о жизни' }
+                                { name: user.language === 'ru' ? '☕ Кафе' : '☕ Café', topic: user.language === 'ru' ? 'Заказ в кафе' : 'Ordering at a Café' },
+                                { name: user.language === 'ru' ? '💼 Собеседование' : '💼 Interview', topic: user.language === 'ru' ? 'Собеседование на работу' : 'Job Interview' },
+                                { name: user.language === 'ru' ? '✈️ Аэропорт' : '✈️ Airport', topic: user.language === 'ru' ? 'В аэропорту и регистрация' : 'At the Airport & Check-in' },
+                                { name: user.language === 'ru' ? '💬 Беседа' : '💬 Chat', topic: user.language === 'ru' ? 'Свободная беседа о жизни' : 'Casual Conversation' }
                             ]).map(item => (
                                 <button
                                     key={item.name}
@@ -13524,7 +13540,9 @@ const getTodayChallenge = () => {
 
                           <button
                               type="button"
-                              onClick={() => void startTraining('translation', `AI_PRACTICE:Шахматы — Раздел ${chessSection}: тактика, стратегия и эндшпили`)}
+                              onClick={() => void startTraining('translation', user.language === 'ru'
+                                ? `AI_PRACTICE:Шахматы — Раздел ${chessSection}: тактика, стратегия и эндшпили`
+                                : `AI_PRACTICE:Chess — Section ${chessSection}: tactics, strategy, and endgames`)}
                               className="w-full max-w-xs py-3 px-4 rounded-2xl bg-gradient-to-r from-emerald-700 to-teal-700 hover:brightness-110 border-b-4 border-emerald-900 text-white font-black text-xs uppercase tracking-wider shadow-xl transition-all cursor-pointer flex items-center justify-center gap-2 z-10"
                           >
                               <span>🧠</span>
@@ -13671,7 +13689,9 @@ const getTodayChallenge = () => {
                       <div className="flex flex-col space-y-4 w-full">
                           <button
                               type="button"
-                              onClick={() => void startTraining('translation', `AI_PRACTICE:Теория музыки и гармония — Раздел ${musicSection}`)}
+                              onClick={() => void startTraining('translation', user.language === 'ru'
+                                ? `AI_PRACTICE:Теория музыки и гармония — Раздел ${musicSection}`
+                                : `AI_PRACTICE:Music theory, notation & harmony — Section ${musicSection}`)}
                               className="w-full py-3.5 px-5 rounded-2xl bg-gradient-to-r from-pink-600 to-purple-600 hover:brightness-110 border-b-4 border-pink-900 text-white font-black text-xs uppercase tracking-wider shadow-xl transition-all cursor-pointer flex items-center justify-center gap-2"
                           >
                               <span>🎼</span>
@@ -14165,7 +14185,9 @@ const getTodayChallenge = () => {
                     <div className="grid grid-cols-2 gap-2.5 w-full">
                       <button
                         type="button"
-                        onClick={() => void startTraining('translation', 'AI_PRACTICE:Композиция, перспектива, светотень и теория цвета в живописи и каллиграфии')}
+                        onClick={() => void startTraining('translation', user.language === 'ru'
+                          ? 'AI_PRACTICE:Композиция, перспектива, светотень и теория цвета в живописи и каллиграфии'
+                          : 'AI_PRACTICE:Composition, perspective, shading, and color theory in painting and calligraphy')}
                         className="p-4 rounded-2xl bg-gray-800/90 hover:bg-gray-750 border-2 border-indigo-500/40 text-left transition-all cursor-pointer"
                       >
                         <div className="text-xl mb-1">📖</div>
@@ -14204,7 +14226,7 @@ const getTodayChallenge = () => {
                     <StreakSaverCountdown 
                       user={user} 
                       setUser={setUser} 
-                      onStartLesson={() => startTraining('translation', isSlavonicCourse ? getSlavonicStageMeta(slavonicStage).lessonTopic : undefined)} 
+                      onStartLesson={() => startTraining('translation', isSlavonicCourse ? (user.language === 'ru' ? getSlavonicStageMeta(slavonicStage).lessonTopic : getSlavonicStageMeta(slavonicStage).lessonTopicEn) : undefined)} 
                       onOpenShop={() => setScreen(AppScreen.SHOP)} 
                       playSound={playSound} 
                       setToast={setToast} 
@@ -14222,7 +14244,9 @@ const getTodayChallenge = () => {
                           <h2 className="text-3xl font-bold">{getLocalizedCourseName(currentCourse)}</h2>
                           {isSlavonicCourse && (
                             <p className="text-xs font-black text-amber-200 mt-1">
-                              Праславянский • Старославянский (46 букв) • Церковнославянский
+                              {user.language === 'ru'
+                                ? 'Праславянский • Старославянский (46 букв) • Церковнославянский'
+                                : 'Proto-Slavic • Old Church Slavonic (46 letters) • Church Slavonic'}
                             </p>
                           )}
                           {isBetaNonLanguageCourse(currentCourse.id) && (
@@ -14277,10 +14301,10 @@ const getTodayChallenge = () => {
                     <div className="w-full max-w-md bg-gradient-to-br from-amber-950/60 via-stone-900/90 to-black/80 border-2 border-amber-500/45 p-4 rounded-3xl mb-6 shadow-xl text-left space-y-2.5">
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-[11px] font-black uppercase tracking-wider text-amber-300">
-                          🕊️ Ступень языка (Бета • cu)
+                          {user.language === 'ru' ? '🕊️ Ступень языка (Бета • cu)' : '🕊️ Slavonic Stage (Beta • cu)'}
                         </span>
                         <span className="text-[10px] font-mono text-amber-200 bg-amber-500/15 border border-amber-500/30 px-2 py-0.5 rounded-full">
-                          {getSlavonicStageMeta(slavonicStage).era}
+                          {user.language === 'ru' ? getSlavonicStageMeta(slavonicStage).era : getSlavonicStageMeta(slavonicStage).eraEn}
                         </span>
                       </div>
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
@@ -14294,7 +14318,7 @@ const getTodayChallenge = () => {
                                 playSound('select');
                                 setSlavonicLanguageStage(st.id);
                                 setSlavonicStageState(st.id);
-                                setToast(user.language === 'ru' ? `Выбрана ступень: ${st.titleRu} (${st.era})` : `Selected stage: ${st.titleEn} (${st.era})`);
+                                setToast(user.language === 'ru' ? `Выбрана ступень: ${st.titleRu} (${st.era})` : `Selected stage: ${st.titleEn} (${st.eraEn})`);
                               }}
                               className={`p-2 rounded-xl border text-center transition-all cursor-pointer ${
                                 active
@@ -14303,7 +14327,7 @@ const getTodayChallenge = () => {
                               }`}
                             >
                               <div className="text-[11px] truncate">{user.language === 'ru' ? st.shortTitleRu : st.titleEn}</div>
-                              <div className={`text-[9px] font-mono ${active ? 'text-black/80' : 'text-amber-300/80'}`}>{st.era}</div>
+                              <div className={`text-[9px] font-mono ${active ? 'text-black/80' : 'text-amber-300/80'}`}>{user.language === 'ru' ? st.era : st.eraEn}</div>
                             </button>
                           );
                         })}
@@ -14312,7 +14336,7 @@ const getTodayChallenge = () => {
                         {getSlavonicStageMeta(slavonicStage).nativeSample}
                       </div>
                       <p className="text-[11px] text-gray-300 leading-snug">
-                        {getSlavonicStageMeta(slavonicStage).descriptionRu}
+                        {user.language === 'ru' ? getSlavonicStageMeta(slavonicStage).descriptionRu : getSlavonicStageMeta(slavonicStage).descriptionEn}
                       </p>
                       <div className="flex flex-wrap items-center gap-1.5 text-[10px] pt-0.5">
                         <a
@@ -14321,7 +14345,7 @@ const getTodayChallenge = () => {
                           rel="noopener noreferrer"
                           className="px-2 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 font-bold"
                         >
-                          Википедия: Церковнославянский ↗
+                          {user.language === 'ru' ? 'Википедия: Церковнославянский ↗' : 'Wikipedia: Church Slavonic ↗'}
                         </a>
                         <a
                           href={CHURCH_SLAVONIC_FONT_INFO.wikiOldSlavonicCyrillicUrl}
@@ -14329,7 +14353,7 @@ const getTodayChallenge = () => {
                           rel="noopener noreferrer"
                           className="px-2 py-1 rounded-lg bg-teal-500/20 hover:bg-teal-500/30 border border-teal-400/40 text-teal-200 font-bold"
                         >
-                          Старославянская кириллица (46 букв) ↗
+                          {user.language === 'ru' ? 'Старославянская кириллица (46 букв) ↗' : 'Old Church Slavonic Cyrillic (46) ↗'}
                         </a>
                         <a
                           href={CHURCH_SLAVONIC_FONT_INFO.naturalSciences49PdfUrl}
@@ -14337,7 +14361,7 @@ const getTodayChallenge = () => {
                           rel="noopener noreferrer"
                           className="px-2 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 font-bold"
                         >
-                          Буквица (49 букв • PDF) ↗
+                          {user.language === 'ru' ? 'Буквица (49 букв • PDF) ↗' : 'Bukvitsa (49 letters • PDF) ↗'}
                         </a>
                       </div>
                     </div>
@@ -14441,7 +14465,9 @@ const getTodayChallenge = () => {
                           type="button"
                           onClick={() => {
                               playSound('select');
-                              startTraining('translation', `Ежедневное повторение: Раздел ${langSection}`);
+                              startTraining('translation', user.language === 'ru'
+                                ? `Ежедневное повторение: Раздел ${langSection}`
+                                : `Daily review: Section ${langSection}`);
                               setToast(user.language === 'ru' ? `📚 Ежедневное повторение: Раздел ${langSection} (+20 XP)!` : `📚 Daily review (+20 XP)!`);
                           }}
                           className="w-full sm:w-auto px-5 py-2.5 rounded-2xl bg-amber-400 hover:bg-amber-300 text-black font-black text-xs uppercase tracking-wider shadow-lg active:scale-95 transition-all whitespace-nowrap shrink-0 cursor-pointer text-center"
@@ -14503,7 +14529,7 @@ const getTodayChallenge = () => {
                   )}
 
                   <div className="flex flex-col items-center space-y-12">
-                    <button onClick={() => startTraining('translation', isSlavonicCourse ? getSlavonicStageMeta(slavonicStage).lessonTopic : undefined)} className="w-28 h-28 rounded-full bg-duo-green border-b-8 border-duo-greenDark active:translate-y-2 active:border-b-0 transition-all flex items-center justify-center shadow-2xl hover:brightness-110 group cursor-pointer"><StarIcon className="w-14 h-14 text-white group-hover:scale-110 transition-transform" /></button>
+                    <button onClick={() => startTraining('translation', isSlavonicCourse ? (user.language === 'ru' ? getSlavonicStageMeta(slavonicStage).lessonTopic : getSlavonicStageMeta(slavonicStage).lessonTopicEn) : undefined)} className="w-28 h-28 rounded-full bg-duo-green border-b-8 border-duo-greenDark active:translate-y-2 active:border-b-0 transition-all flex items-center justify-center shadow-2xl hover:brightness-110 group cursor-pointer"><StarIcon className="w-14 h-14 text-white group-hover:scale-110 transition-transform" /></button>
                     <div className="w-3 h-12 bg-gray-800 rounded-full"></div>
 
                     {/* DUOWINDO6601RADIO PODCAST LISTENING NODE ON THE PATH */}
@@ -17195,7 +17221,12 @@ const getTodayChallenge = () => {
           onAttemptSwitchLanguage={(code) => handleAttemptSwitchLanguage(code, () => {
             setUser(prev => {
               const updated = { ...prev, language: code as any };
-              try { localStorage.setItem(STORAGE_KEY, JSON.stringify(updated)); } catch {}
+              try {
+                const json = JSON.stringify(updated);
+                localStorage.setItem(STORAGE_KEY, json);
+                localStorage.setItem('duo_user_progress_6601', json);
+                localStorage.setItem('duo_active_ui_language', String(code));
+              } catch {}
               return updated;
             });
           })}
@@ -17272,7 +17303,7 @@ const getTodayChallenge = () => {
                 <button 
                   onClick={() => avatarFileInputRef.current?.click()}
                   className="absolute -bottom-2 -right-2 p-3 bg-duo-blue hover:brightness-110 text-white rounded-2xl border-2 border-gray-900 shadow-lg active:scale-95 transition-transform"
-                  title="Загрузить фото"
+                  title={user.language === 'ru' ? 'Загрузить фото' : 'Upload photo'}
                 >
                   <CameraIcon className="w-5 h-5" />
                 </button>

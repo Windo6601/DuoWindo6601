@@ -41,12 +41,14 @@ export const AudioWhatHeardQuiz: React.FC<AudioWhatHeardQuizProps> = ({
   const difficultyLevel: 'easy' | 'medium' | 'hard' =
     user.difficultyLevel === 'easy' ? 'easy' : user.difficultyLevel === 'medium' ? 'medium' : 'hard';
 
-  // Match exercises for the active course cleanly, order by difficulty, and ensure >= 4 exercises
+  // Match exercises for the active course cleanly, order by difficulty, and NEVER pad non-Russian courses with Russian ('ru') audio
   const exercises: WhatYouHeardExercise[] = useMemo(() => {
-    const baseCourseId = (currentCourse.id || '').split('_')[0];
-    const courseSpecific = WHAT_YOU_HEARD_COLLECTION.filter(
-      ex => ex.courseId === currentCourse.id || ex.courseId === baseCourseId
-    );
+    const rawId = (currentCourse.id || '').toLowerCase();
+    const baseCourseId = rawId.split('_')[0];
+    const nonLangIds = new Set(['math', 'chess', 'music', 'coding', 'art', 'logic', 'physics', 'astronomy', 'finance']);
+    const isNonLangCourse = nonLangIds.has(rawId) || nonLangIds.has(baseCourseId);
+    const cyrillicCourses = new Set(['ru', 'uk', 'be', 'kk', 'ky', 'tg', 'tt', 'cv', 'cu', 'tab']);
+    const isCyrillicCourse = isNonLangCourse ? isRu : (cyrillicCourses.has(baseCourseId) || rawId.startsWith('rf-'));
 
     const sortByDifficulty = (list: WhatYouHeardExercise[]) => {
       if (difficultyLevel === 'medium') {
@@ -59,15 +61,27 @@ export const AudioWhatHeardQuiz: React.FC<AudioWhatHeardQuizProps> = ({
       });
     };
 
+    const targetLookupId = isNonLangCourse ? (isRu ? 'ru' : 'en') : baseCourseId;
+    const courseSpecific = WHAT_YOU_HEARD_COLLECTION.filter(
+      ex => ex.courseId === currentCourse.id || ex.courseId === targetLookupId
+    );
+
     const primary = sortByDifficulty(courseSpecific);
     if (primary.length >= 4) return primary;
 
     const existingIds = new Set(primary.map(ex => ex.id));
-    const supplement = sortByDifficulty(
-      WHAT_YOU_HEARD_COLLECTION.filter(ex => !existingIds.has(ex.id))
+    // Never leak Russian ('ru'/'cv'/'cu'/'uk'/'kk') minimal pairs into non-Cyrillic or non-Russian UI courses
+    const safeSupplement = sortByDifficulty(
+      WHAT_YOU_HEARD_COLLECTION.filter(ex => {
+        if (existingIds.has(ex.id)) return false;
+        if (!isCyrillicCourse && ['ru', 'cv', 'cu', 'uk', 'kk'].includes(ex.courseId)) return false;
+        if (isNonLangCourse) return ex.courseId === (isRu ? 'ru' : 'en');
+        return ex.courseId === 'en';
+      })
     );
-    return [...primary, ...supplement];
-  }, [currentCourse.id, difficultyLevel]);
+    const combined = [...primary, ...safeSupplement];
+    return combined.length > 0 ? combined : sortByDifficulty(WHAT_YOU_HEARD_COLLECTION.filter(ex => ex.courseId === (isRu ? 'ru' : 'en')));
+  }, [currentCourse.id, difficultyLevel, isRu]);
 
   const [currentIdx, setCurrentIdx] = useState<number>(0);
   const [selectedChoice, setSelectedChoice] = useState<'A' | 'B' | 'C' | null>(null);
@@ -126,9 +140,13 @@ export const AudioWhatHeardQuiz: React.FC<AudioWhatHeardQuizProps> = ({
     if (e) e.stopPropagation();
     if (!requireOnline()) return;
     playSound('click');
+    const nonLangIds = new Set(['math', 'chess', 'music', 'coding', 'art', 'logic', 'physics', 'astronomy', 'finance']);
+    const resolvedPlaybackLang = nonLangIds.has((currentCourse.id || '').toLowerCase())
+      ? (isRu ? 'ru' : (user.language || 'en'))
+      : (exerciseLang || currentExercise.courseId || currentCourse.id);
     speakText(
       text,
-      exerciseLang || currentExercise.courseId || currentCourse.id,
+      resolvedPlaybackLang,
       slow,
       user.preferredVoice,
       user.voiceProvider

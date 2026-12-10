@@ -532,8 +532,13 @@ export const speakWithOfflineVoice = async (
 
   const activeUiLang = getActiveAppLanguage();
   const rawLower = (lang || activeUiLang || 'en').toLowerCase().trim();
+  const cyrMatches = cleanText.match(/[\u0400-\u052F\u2DE0-\u2DFF\uA640-\uA69F]/g);
+  const cyrCount = cyrMatches ? cyrMatches.length : 0;
+  const latMatches = cleanText.match(/[A-Za-zÀ-ÖØ-öø-ÿĀ-ž]/g);
+  const latCount = latMatches ? latMatches.length : 0;
+  const cyrDominant = cyrCount > 0 && (cyrCount > latCount || (latCount === 0 && ['ru', 'uk', 'kk', 'be', 'ky', 'tg', 'tt', 'cv'].includes(activeUiLang)));
   const resolvedInputLang = NON_LANGUAGE_COURSE_IDS.has(rawLower)
-    ? (/[\u0400-\u052F]/.test(cleanText)
+    ? (cyrDominant && (cyrCount > latCount * 1.5 || activeUiLang === 'ru' || ['uk', 'kk', 'be', 'ky', 'tg', 'tt', 'cv'].includes(activeUiLang))
         ? (['ru', 'uk', 'kk', 'be', 'ky', 'tg', 'tt', 'cv'].includes(activeUiLang) ? activeUiLang : 'ru')
         : /[\u0600-\u06FF]/.test(cleanText)
           ? 'ar'
