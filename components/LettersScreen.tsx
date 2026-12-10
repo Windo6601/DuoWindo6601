@@ -134,6 +134,7 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
   const [klingonSpeechMode, setKlingonSpeechModeState] = useState<KlingonSpeechSource>(() => getKlingonSpeechMode());
   const [slavonicFontMode, setSlavonicFontModeState] = useState<SlavonicFontMode>(() => getSlavonicFontMode());
   const [slavonicStage, setSlavonicStageState] = useState<SlavonicLanguageStage>(() => getSlavonicLanguageStage());
+  const [slavonicBannerDismissed, setSlavonicBannerDismissed] = useState<boolean>(() => localStorage.getItem('duo_cu_letters_notice_dismissed') === 'true');
 
   const isOnline = useOnlineStatus();
 
@@ -1916,7 +1917,23 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
 
             {/* Writing Section Banner (Dec 5, 2026 for Church Slavonic 'cu'; Nov 1, 2026 unlocked for others) */}
             {currentCourse.id === 'cu' ? (
-              <div className={`w-full max-w-2xl mt-4 p-4 sm:p-5 rounded-3xl border-2 shadow-xl text-left space-y-3 animate-in fade-in ${
+              slavonicBannerDismissed ? (
+                <div className="mt-2 flex items-center justify-center">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSlavonicBannerDismissed(false);
+                      localStorage.removeItem('duo_cu_letters_notice_dismissed');
+                    }}
+                    className="text-xs font-bold text-amber-300/80 hover:text-amber-200 underline underline-offset-4 transition-colors cursor-pointer py-1 px-2"
+                  >
+                    {user.language === 'ru'
+                      ? `☦️ ${getSlavonicFontMeta(slavonicFontMode).name} — показать панель`
+                      : `☦️ ${getSlavonicFontMeta(slavonicFontMode).name} — show panel`}
+                  </button>
+                </div>
+              ) : (
+              <div className={`relative w-full max-w-2xl mt-4 p-4 sm:p-5 rounded-3xl border-2 shadow-xl text-left space-y-3 animate-in fade-in ${
                 isSlavonicLocked
                   ? 'bg-amber-950/50 border-amber-500/60'
                   : 'bg-emerald-950/40 border-emerald-500/50'
@@ -1936,15 +1953,29 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
                           : 'Dec 5, 2026 • Church Slavonic (Beta) Unlocked!')}
                     </span>
                   </div>
-                  <span className={`px-3 py-1 rounded-full text-[11px] font-black uppercase border ${
-                    isSlavonicLocked
-                      ? 'bg-amber-500/20 text-amber-200 border-amber-500/50'
-                      : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
-                  }`}>
-                    {user.language === 'ru'
-                      ? (isSlavonicLocked ? `⏳ Осталось дн.: ${daysUntilUnlock}` : '✅ 5 дек. 2026 • Открыто')
-                      : (isSlavonicLocked ? `⏳ Days left: ${daysUntilUnlock}` : '✅ Dec 5, 2026 • Open')}
-                  </span>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <span className={`px-3 py-1 rounded-full text-[11px] font-black uppercase border ${
+                      isSlavonicLocked
+                        ? 'bg-amber-500/20 text-amber-200 border-amber-500/50'
+                        : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
+                    }`}>
+                      {user.language === 'ru'
+                        ? (isSlavonicLocked ? `⏳ Осталось дн.: ${daysUntilUnlock}` : '✅ 5 дек. 2026 • Открыто')
+                        : (isSlavonicLocked ? `⏳ Days left: ${daysUntilUnlock}` : '✅ Dec 5, 2026 • Open')}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSlavonicBannerDismissed(true);
+                        localStorage.setItem('duo_cu_letters_notice_dismissed', 'true');
+                      }}
+                      aria-label={user.language === 'ru' ? 'Закрыть уведомление' : 'Close notification'}
+                      title={user.language === 'ru' ? 'Закрыть' : 'Close'}
+                      className="w-8 h-8 rounded-xl bg-black/50 hover:bg-black/80 border border-amber-500/40 text-amber-200 hover:text-white flex items-center justify-center transition-colors cursor-pointer active:scale-95"
+                    >
+                      <CloseIcon className="w-4 h-4" />
+                    </button>
+                  </div>
                 </div>
 
                 <div className="text-xs font-bold text-gray-200">
@@ -2317,6 +2348,7 @@ export const LettersScreen: React.FC<LettersScreenProps> = ({
                   </div>
                 </div>
               </div>
+              )
             ) : betaLockInfo ? (
               <div className="w-full max-w-lg mt-4 p-4 rounded-3xl bg-emerald-950/40 border-2 border-emerald-500/50 shadow-xl text-center space-y-2 animate-in fade-in">
                 <div className="flex items-center justify-center space-x-2 text-emerald-300 font-black text-xs sm:text-sm uppercase tracking-wider">

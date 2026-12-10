@@ -5656,6 +5656,9 @@ const getTodayChallenge = () => {
   const [androidDismissed, setAndroidDismissed] = useState(() => localStorage.getItem('duo_android_dismissed') === 'true');
   const [serverJsDismissed, setServerJsDismissed] = useState(() => localStorage.getItem('duo_serverjs_dismissed') === 'true');
   const [poemMilestoneDismissed, setPoemMilestoneDismissed] = useState(() => localStorage.getItem('duo_poem_milestone_dismissed') === 'true');
+  const [slavonicNoticeDismissed, setSlavonicNoticeDismissed] = useState(() => localStorage.getItem('duo_cu_lesson_notice_dismissed') === 'true');
+  const [slavonicPathDismissed, setSlavonicPathDismissed] = useState(() => localStorage.getItem('duo_cu_path_notice_dismissed') === 'true');
+  const [betaLessonNoticeDismissed, setBetaLessonNoticeDismissed] = useState(() => localStorage.getItem('duo_beta_lesson_notice_dismissed') === 'true');
 
   useEffect(() => {
     try {
@@ -14328,15 +14331,30 @@ const getTodayChallenge = () => {
                     </div>
                   )}
 
-                  {isSlavonicCourse && (
-                    <div className="w-full max-w-md bg-gradient-to-br from-amber-950/60 via-stone-900/90 to-black/80 border-2 border-amber-500/45 p-4 rounded-3xl mb-6 shadow-xl text-left space-y-2.5">
+                  {isSlavonicCourse && !slavonicPathDismissed && (
+                    <div className="relative w-full max-w-md bg-gradient-to-br from-amber-950/60 via-stone-900/90 to-black/80 border-2 border-amber-500/45 p-4 rounded-3xl mb-6 shadow-xl text-left space-y-2.5">
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-[11px] font-black uppercase tracking-wider text-amber-300">
                           {user.language === 'ru' ? '🕊️ Ступень языка (Бета • cu)' : '🕊️ Slavonic Stage (Beta • cu)'}
                         </span>
-                        <span className="text-[10px] font-mono text-amber-200 bg-amber-500/15 border border-amber-500/30 px-2 py-0.5 rounded-full">
-                          {user.language === 'ru' ? getSlavonicStageMeta(slavonicStage).era : getSlavonicStageMeta(slavonicStage).eraEn}
-                        </span>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <span className="text-[10px] font-mono text-amber-200 bg-amber-500/15 border border-amber-500/30 px-2 py-0.5 rounded-full">
+                            {user.language === 'ru' ? getSlavonicStageMeta(slavonicStage).era : getSlavonicStageMeta(slavonicStage).eraEn}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              playSound('click');
+                              setSlavonicPathDismissed(true);
+                              localStorage.setItem('duo_cu_path_notice_dismissed', 'true');
+                            }}
+                            aria-label={user.language === 'ru' ? 'Закрыть уведомление' : 'Close notification'}
+                            title={user.language === 'ru' ? 'Закрыть' : 'Close'}
+                            className="w-8 h-8 rounded-xl bg-black/50 hover:bg-black/80 border border-amber-500/40 text-amber-200 hover:text-white flex items-center justify-center transition-colors cursor-pointer active:scale-95"
+                          >
+                            <CloseIcon className="w-4 h-4" />
+                          </button>
+                        </div>
                       </div>
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
                         {SLAVONIC_LANGUAGE_STAGES.map((st) => {
@@ -18031,8 +18049,8 @@ const getTodayChallenge = () => {
              </div>
 
              {/* Beta Course Writing Restriction Notice during Lesson */}
-             {(currentCourse.id === 'cu' || isBetaWritingRestricted(currentCourse.id)) && (
-               <div className="w-full mb-3 px-3.5 py-2 bg-gradient-to-r from-amber-950/80 via-stone-900/90 to-purple-950/80 border-2 border-amber-500/60 rounded-2xl text-center flex flex-col sm:flex-row items-center justify-between gap-1.5 shrink-0 shadow-xl animate-in fade-in">
+             {(currentCourse.id === 'cu' || isBetaWritingRestricted(currentCourse.id)) && !betaLessonNoticeDismissed && (
+               <div className="relative w-full mb-3 pl-3.5 pr-12 py-2 bg-gradient-to-r from-amber-950/80 via-stone-900/90 to-purple-950/80 border-2 border-amber-500/60 rounded-2xl text-center flex flex-col sm:flex-row items-center justify-between gap-1.5 shrink-0 shadow-xl animate-in fade-in">
                  <div className="flex items-center space-x-2 text-amber-300 font-black text-xs sm:text-sm">
                    <span className="text-base">
                      {isBetaNonLanguageCourse(currentCourse.id)
@@ -18055,11 +18073,37 @@ const getTodayChallenge = () => {
                            : lessonUi.betaCuOpenNotice)
                        : lessonUi.betaLangOpenNotice}
                  </div>
+                 <button
+                   type="button"
+                   onClick={() => {
+                     playSound('click');
+                     setBetaLessonNoticeDismissed(true);
+                     localStorage.setItem('duo_beta_lesson_notice_dismissed', 'true');
+                   }}
+                   aria-label={user.language === 'ru' ? 'Закрыть уведомление' : 'Close notification'}
+                   title={user.language === 'ru' ? 'Закрыть' : 'Close'}
+                   className="absolute top-1.5 right-2 w-8 h-8 rounded-xl bg-black/50 hover:bg-black/80 border border-amber-500/40 text-amber-200 hover:text-white flex items-center justify-center transition-colors cursor-pointer active:scale-95"
+                 >
+                   <CloseIcon className="w-4 h-4" />
+                 </button>
                </div>
              )}
 
-             {isSlavonicCourse && currentExercise.type !== 'chess' && currentExercise.type !== 'ishihara' && (
-               <div className="mb-3 flex flex-wrap items-center justify-between gap-2 bg-stone-900/90 border border-amber-500/40 rounded-2xl px-3.5 py-2 flex-shrink-0">
+             {isSlavonicCourse && currentExercise.type !== 'chess' && currentExercise.type !== 'ishihara' && !slavonicNoticeDismissed && (
+               <div className="relative mb-3 flex flex-wrap items-center justify-between gap-2 bg-stone-900/90 border border-amber-500/40 rounded-2xl pl-3.5 pr-12 py-2 flex-shrink-0">
+                 <button
+                   type="button"
+                   onClick={() => {
+                     playSound('click');
+                     setSlavonicNoticeDismissed(true);
+                     localStorage.setItem('duo_cu_lesson_notice_dismissed', 'true');
+                   }}
+                   aria-label={user.language === 'ru' ? 'Закрыть уведомление Церковнославянский • Ponomar (OTF)' : 'Close Church Slavonic notification'}
+                   title={user.language === 'ru' ? 'Закрыть' : 'Close'}
+                   className="absolute top-2 right-2 w-8 h-8 rounded-xl bg-black/50 hover:bg-black/80 border border-amber-500/40 text-amber-200 hover:text-white flex items-center justify-center transition-colors cursor-pointer active:scale-95"
+                 >
+                   <CloseIcon className="w-4 h-4" />
+                 </button>
                  <div className="flex items-center gap-2 min-w-0 flex-wrap">
                    <span className="text-base">☦️</span>
                    <span className={`${slavonicFontMode === 'kuhlenbach' ? 'font-kuhlenbach' : 'font-slavonic'} text-sm md:text-base font-bold text-amber-300 truncate`}>
