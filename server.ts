@@ -121,7 +121,7 @@ app.use('/api/gemini-proxy', express.raw({ type: '*/*', limit: '50mb' }), async 
 
   const serverKey = (process.env.GEMINI_API_KEY || process.env.API_KEY || process.env.VITE_GEMINI_API_KEY || '').trim();
   const incomingKey = (headers['x-goog-api-key'] || '').trim();
-  const isValidIncomingKey = /^((AIza)[0-9A-Za-z_-]{20,}|(AQ\.)[0-9A-Za-z_.-]{20,})$/.test(incomingKey);
+  const isValidIncomingKey = /^((AIza)[0-9A-Za-z_-]{20,}|(AQ\.)[0-9A-Za-z_.-]{20,}|(__AIST)[0-9A-Za-z_.-]{10,})$/.test(incomingKey);
   if (!isValidIncomingKey) {
     if (serverKey) {
       headers['x-goog-api-key'] = serverKey;

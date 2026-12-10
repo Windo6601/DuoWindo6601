@@ -1520,10 +1520,60 @@ export const buildCourseLessonQueue = (options: LessonQueueOptions): Exercise[] 
   };
 
   const isSpecialInteractiveType =
+    options.exerciseType === 'roleplay' ||
     options.exerciseType === 'drawing' ||
     options.exerciseType === 'reading' ||
     options.exerciseType === 'illusion' ||
     options.exerciseType === 'ishihara';
+
+  // Generate an authentic interactive Roleplay dialogue exercise when exerciseType === 'roleplay'
+  if (options.exerciseType === 'roleplay') {
+    const isRuUi = userLanguage === 'ru';
+    const isNonLangCourse = Boolean(
+      course.isNonLanguage ||
+      ['math', 'music', 'chess', 'coding', 'art', 'logic', 'physics', 'astronomy', 'finance'].includes(courseId)
+    );
+    const courseLabel = isRuUi ? (course.localName || course.name) : (course.name || course.localName);
+    const sampleItem = sourceList[0];
+    const sampleLine = sampleItem
+      ? (isNonLangCourse ? getOriginalText(sampleItem) : sampleItem.original)
+      : '';
+    const scenarioTopic = options.topicOverride?.trim()
+      || (isNonLangCourse
+        ? `${courseLabel}: ${isRuUi ? 'Практический диалог с AI' : 'Interactive AI Dialogue'}`
+        : `${courseLabel}: ${isRuUi ? 'Живой ролевой диалог' : 'Live Roleplay Conversation'}`);
+
+    let openingMessage = '';
+    if (isNonLangCourse) {
+      openingMessage = isRuUi
+        ? `Привет! Давай начнём интерактивный ролевой разбор по курсу «${courseLabel}».\n\n${sampleLine ? `Для старта рассмотрим тему: «${sampleLine}». ` : ''}Как бы ты объяснил ключевую идею своими словами и какой пример приведёшь?`
+        : `Hello! Let's start an interactive roleplay session for "${courseLabel}".\n\n${sampleLine ? `For our opening prompt: "${sampleLine}". ` : ''}How would you explain the core idea in your own words and give one concrete example?`;
+    } else if (sampleLine) {
+      openingMessage = isRuUi
+        ? `${sampleLine}\n\n(Привет! Это Roleplays Max по курсу «${courseLabel}». Продолжи диалог на изучаемом языке — я отвечу и помогу разобрать грамматику!)`
+        : `${sampleLine}\n\n(Welcome to Roleplays Max for ${courseLabel}! Reply in the target language to continue the conversation and get detailed feedback.)`;
+    } else {
+      openingMessage = isRuUi
+        ? `Привет! Добро пожаловать в Roleplays Max (${courseLabel}). Напиши первую фразу в диалоге!`
+        : `Hello! Welcome to Roleplays Max (${courseLabel}). Send your first reply to begin!`;
+    }
+
+    return [
+      {
+        id: cryptoId(),
+        type: 'roleplay',
+        originalSentence: scenarioTopic,
+        targetTranslation: '',
+        wordBank: [],
+        difficultyLevel: difficulty,
+        roleplayData: {
+          topic: scenarioTopic,
+          messages: [{ role: 'model', text: openingMessage }],
+          userTurn: true,
+        },
+      },
+    ];
+  }
 
   // Generate 5 real offline Drawing/Writing exercises when exerciseType === 'drawing'
   if (options.exerciseType === 'drawing') {

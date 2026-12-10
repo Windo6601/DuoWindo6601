@@ -11,12 +11,12 @@ import {
 } from './multilingualTtsHelper.ts';
 
 export const MODEL_FREE = 'gemini-4-hydrogen';
-export const MODEL_PRO = 'gemini-4-argon';
-export const FAST_FALLBACK_MODEL = 'gemini-3.1-flash-lite';
-export const SECONDARY_FALLBACK_MODEL = 'gemini-4-hydrogen';
+export const MODEL_PRO = 'gemini-4-hydrogen';
+export const FAST_FALLBACK_MODEL = 'gemini-3.5-flash-lite';
+export const SECONDARY_FALLBACK_MODEL = 'gemini-3.1-flash-lite';
 export const TTS_MODEL = 'gemini-3.8-flash-lite-tts';
 export const TTS_FALLBACK_MODEL = 'gemini-3.8-flash-tts';
-export const LIVE_MODEL = 'gemini-3.8-live';
+export const LIVE_MODEL = 'gemini-4-live';
 
 const ALLOWED_LIVE_VOICES = new Set([
   'Zephyr',
@@ -66,9 +66,7 @@ function getModelChain(requestedModel: string, isAudioTtsRequest: boolean): stri
   }
 
   let chain: string[];
-  if (requestedModel === MODEL_PRO) {
-    chain = [MODEL_PRO, MODEL_FREE, FAST_FALLBACK_MODEL, SECONDARY_FALLBACK_MODEL];
-  } else if (requestedModel === MODEL_FREE) {
+  if (requestedModel === 'gemini-4-argon' || requestedModel === MODEL_PRO || requestedModel === MODEL_FREE) {
     chain = [MODEL_FREE, FAST_FALLBACK_MODEL, SECONDARY_FALLBACK_MODEL];
   } else if (requestedModel === FAST_FALLBACK_MODEL) {
     chain = [FAST_FALLBACK_MODEL, MODEL_FREE, SECONDARY_FALLBACK_MODEL];
@@ -150,7 +148,10 @@ async function withTimeout<T>(promise: Promise<T>, ms: number, label: string): P
 
 export function isValidGoogleApiKeyFormat(key?: string): boolean {
   const trimmed = String(key || '').trim();
-  return /^((AIza)[0-9A-Za-z_-]{20,}|(AQ\.)[0-9A-Za-z_.-]{20,})$/.test(trimmed);
+  if (!trimmed || trimmed === 'undefined' || trimmed === 'null' || trimmed === 'SYSTEM_FREE_TRAFFIC') {
+    return false;
+  }
+  return /^((AIza)[0-9A-Za-z_-]{20,}|(AQ\.)[0-9A-Za-z_.-]{20,}|(__AIST)[0-9A-Za-z_.-]{10,})$/.test(trimmed);
 }
 
 export function getRawServerEnvGeminiKey(): string {
@@ -352,7 +353,7 @@ export async function handleGeminiGenerate(req: Request, res: Response): Promise
     for (let idx = 0; idx < modelChain.length; idx++) {
       const candidateModel = modelChain[idx];
       const attemptConfig = buildModelConfig(mergedConfig, candidateModel, isAudioTtsRequest);
-      const timeoutMs = idx === 0 ? 15000 : 15000;
+      const timeoutMs = idx === 0 ? 10000 : 12000;
 
       try {
         response = await withTimeout(
@@ -993,7 +994,7 @@ export async function handleGeminiPing(req: Request, res: Response): Promise<voi
   let activeKey = apiKey;
   let retriedWithServerKey = false;
   const startTime = Date.now();
-  const pingModels = [FAST_FALLBACK_MODEL, MODEL_FREE];
+  const pingModels = [MODEL_FREE, FAST_FALLBACK_MODEL, SECONDARY_FALLBACK_MODEL];
 
   let lastError: any = null;
   for (let idx = 0; idx < pingModels.length; idx++) {

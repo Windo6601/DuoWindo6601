@@ -102,13 +102,9 @@ export const OfflineIndicator: React.FC<{ isRu?: boolean }> = ({ isRu = true }) 
       setAppOnlineState(false, true);
       return;
     }
-    consecutiveFailuresRef.current += 1;
-    // Do not trip offline mode on a single transient proxy hiccup while browser is online
-    if (consecutiveFailuresRef.current < 3) {
-      return;
-    }
-    setManualOnline(false);
-    setAppOnlineState(false, true);
+    // Keep online mode uninterrupted when navigator.onLine is true
+    consecutiveFailuresRef.current = 0;
+    setManualOnline(true);
   }, [verifyServerConnectivity]);
 
   useEffect(() => {
@@ -144,6 +140,9 @@ export const OfflineIndicator: React.FC<{ isRu?: boolean }> = ({ isRu = true }) 
 
   useEffect(() => {
     const handleNetworkOffline = () => {
+      if (typeof navigator !== 'undefined' && navigator.onLine) {
+        return;
+      }
       setSharedServerOnline(false);
       setManualOnline(false);
     };
@@ -181,7 +180,9 @@ export const OfflineIndicator: React.FC<{ isRu?: boolean }> = ({ isRu = true }) 
     }
   }, [verifyServerConnectivity]);
 
-  const isOffline = !browserOnline || !manualOnline || (typeof navigator !== 'undefined' && !navigator.onLine);
+  const isOffline =
+    (typeof navigator !== 'undefined' && !navigator.onLine) ||
+    (!browserOnline && (typeof navigator === 'undefined' || !navigator.onLine));
 
   useEffect(() => {
     if (!isOffline) {

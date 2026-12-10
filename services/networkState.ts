@@ -29,7 +29,12 @@ export function isAppOnlineNow(): boolean {
 }
 
 export function setAppOnlineState(online: boolean, emitEvent: boolean = true): void {
-  const next = Boolean(online) && (typeof navigator === 'undefined' || navigator.onLine);
+  const browserOffline = typeof navigator !== 'undefined' && !navigator.onLine;
+  // Never switch the app into global Offline Mode while the browser confirms internet is available.
+  if (!online && !browserOffline) {
+    return;
+  }
+  const next = Boolean(online) && !browserOffline;
   const changed = sharedServerOnline !== next;
   sharedServerOnline = next;
   if (changed) {

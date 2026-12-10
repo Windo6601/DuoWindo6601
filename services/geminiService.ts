@@ -52,9 +52,9 @@ export enum Modality {
 }
 
 export const MODEL_FREE = "gemini-4-hydrogen";
-export const MODEL_PRO = "gemini-4-argon";
+export const MODEL_PRO = "gemini-4-hydrogen";
 export const TTS_MODEL = "gemini-3.8-flash-lite-tts";
-export const LIVE_MODEL = "gemini-3.8-live";
+export const LIVE_MODEL = "gemini-4-live";
 
 const extractJsonSafe = <T = any>(rawText: string, fallback?: T): T => {
   if (!rawText || typeof rawText !== 'string') {
@@ -196,7 +196,7 @@ export interface ServerGeminiResponse {
 }
 
 const isValidGoogleApiKeyFormat = (key?: string): boolean => {
-  return /^((AIza)[0-9A-Za-z_-]{20,}|(AQ\.)[0-9A-Za-z_.-]{20,})$/.test(String(key || '').trim());
+  return /^((AIza)[0-9A-Za-z_-]{20,}|(AQ\.)[0-9A-Za-z_.-]{20,}|(__AIST)[0-9A-Za-z_.-]{10,})$/.test(String(key || '').trim());
 };
 
 /**
@@ -621,8 +621,8 @@ export const fetchWithTimeout = <T>(promise: Promise<T>, ms: number = 25000): Pr
  */
 export async function callGeminiWithRetry<T>(
   apiCall: () => Promise<T>,
-  retries: number = 3,
-  baseDelay: number = 800,
+  retries: number = 2,
+  baseDelay: number = 600,
   _skipLimitCheck: boolean = true
 ): Promise<T> {
   return geminiRateLimiter.enqueue(() => fetchGeminiWithRetry(apiCall, retries, baseDelay));
@@ -1726,7 +1726,9 @@ export const isRuntimeOnline = (): boolean => {
 };
 
 export const notifyNetworkOffline = (): void => {
-  setAppOnlineState(false, true);
+  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    setAppOnlineState(false, true);
+  }
 };
 
 export const assertOnlineOrThrow = (): void => {
@@ -1737,20 +1739,13 @@ export const assertOnlineOrThrow = (): void => {
 };
 
 export const isNetworkDisconnectError = (err: unknown): boolean => {
+  if (typeof navigator !== 'undefined' && !navigator.onLine) return true;
   if (!isAppOnlineNow()) return true;
   const msg = String((err as any)?.message || err || '').toLowerCase();
   return (
-    msg.includes('failed to fetch') ||
-    msg.includes('networkerror') ||
-    msg.includes('load failed') ||
     msg.includes('err_internet_disconnected') ||
     msg.includes('err_network_changed') ||
-    msg.includes('err_connection') ||
-    msg.includes('err_timed_out') ||
-    msg.includes('econnrefused') ||
     msg.includes('enetunreach') ||
-    msg.includes('network request failed') ||
-    msg.includes('network timeout') ||
     msg.includes('нет подключения к интернету') ||
     msg.includes('no internet connection')
   );
@@ -2619,13 +2614,13 @@ export const startRoleplay = async (
       }), 25000);
 
     try {
-        let firstMessage = await requestFirstMessage(difficultyLevel === 'hard' ? MODEL_PRO : MODEL_FREE);
+        let firstMessage = await requestFirstMessage(MODEL_FREE);
         if (
           isCannedConversationStub(firstMessage) ||
           (difficultyLevel === 'hard' && isHardOutputTooShort(firstMessage, 22, 130))
         ) {
           const retried = await requestFirstMessage(
-            MODEL_PRO,
+            MODEL_FREE,
             `CRITICAL RETRY: Your previous reply was either a banned short stub or too brief. Write 2 full paragraphs (at least 4–6 detailed sentences, 40+ words) STRICTLY in ${isNonLang ? uiLangName : cleanSubject} with concrete details and engaging questions!`
           );
           if (retried && !isCannedConversationStub(retried)) {
@@ -2729,13 +2724,13 @@ export const replyToRoleplay = async (
 
     try {
          assertOnlineOrThrow();
-         let data = await requestReply((isMax || difficultyLevel === 'hard') ? MODEL_PRO : MODEL_FREE);
+         let data = await requestReply(MODEL_FREE);
          if (
            isCannedConversationStub(data?.text || '') ||
            (difficultyLevel === 'hard' && isHardOutputTooShort(data?.text || '', 20, 120))
          ) {
            const retried = await requestReply(
-             MODEL_PRO,
+             MODEL_FREE,
              'CRITICAL RETRY: Your previous reply was too short or used a banned generic stub. Write 2 detailed paragraphs (4–6 rich sentences, 40+ words) directly engaging with the user message!'
            );
            if (retried?.text && !isCannedConversationStub(retried.text)) {
@@ -3925,13 +3920,13 @@ Return JSON with { "text": "...", "correction": "..." }`);
     };
 
     try {
-        let out = await requestVideoReply(difficultyLevel === 'hard' ? MODEL_PRO : MODEL_FREE);
+        let out = await requestVideoReply(MODEL_FREE);
         if (
           isCannedConversationStub(out.text) ||
           (difficultyLevel === 'hard' && isHardOutputTooShort(out.text, 20, 120))
         ) {
           const retried = await requestVideoReply(
-            MODEL_PRO,
+            MODEL_FREE,
             `CRITICAL RETRY: Your previous response was too short or used a banned generic greeting/stub. Write a detailed multi-sentence response (40+ words, 2 paragraphs) in ${targetSpeakLang}!`
           );
           if (retried.text && !isCannedConversationStub(retried.text)) {

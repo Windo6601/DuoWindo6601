@@ -6848,9 +6848,12 @@ const getTodayChallenge = () => {
   useEffect(() => { localStorage.setItem('duo_course_id_6601', currentCourse.id); }, [currentCourse]);
   useEffect(() => { setTransTarget(currentCourse); }, [currentCourse]);
 
-  // Keep offline mode and online mode mutually non-interfering: only pause internet-only video/mic streams on disconnect
+  // Keep offline mode and online mode mutually non-interfering: only pause internet-only video/mic streams on real browser disconnect
   useEffect(() => {
     const enforceOnlineOnlyCleanup = () => {
+      if (typeof navigator !== 'undefined' && navigator.onLine) {
+        return;
+      }
       if (recognitionRef.current) {
         try { recognitionRef.current.stop(); } catch {}
       }
@@ -7090,16 +7093,31 @@ const getTodayChallenge = () => {
           }
       } catch (e: any) {
           console.error(e);
-          const isOfflineErr = !isAppOnlineNow() || isNetworkDisconnectError(e) || String(e?.message || '').includes('Нет подключения к интернету');
+          const isRealBrowserOffline = typeof navigator !== 'undefined' && !navigator.onLine;
+          const isOfflineErr = isRealBrowserOffline || !isAppOnlineNow();
           if (isOfflineErr) {
               notifyNetworkOffline();
               setScreen(AppScreen.PATH);
+              setToast(`📡 ${OFFLINE_INTERNET_REQUIRED_MESSAGE}`);
+          } else {
+              const videoCourseLabel = user.language === 'ru' ? (currentCourse.localName || currentCourse.name) : (getLocalizedCourseName(currentCourse) || currentCourse.name);
+              const fallbackQueue = buildCourseLessonQueue({
+                  course: currentCourse,
+                  exerciseType: 'roleplay',
+                  difficulty: user.difficultyLevel || 'hard',
+                  userLanguage: user.language,
+                  topicOverride: resolvedTopic,
+              });
+              const fallbackGreeting =
+                  fallbackQueue[0]?.roleplayData?.messages?.[0]?.text ||
+                  (user.language === 'ru'
+                      ? `Привет! Это видеозвонок DuoWindo6601 по курсу «${videoCourseLabel}». Тема: «${resolvedTopic}». Нажмите микрофон или напишите сообщение, чтобы начать общение!`
+                      : `Hello! Welcome to DuoWindo6601 Video Call for "${videoCourseLabel}" (topic: "${resolvedTopic}"). Tap the mic or type a message to start speaking!`);
+              setVideoQuestion(fallbackGreeting);
+              setVideoTypingNonce(n => n + 1);
+              setVideoCallHistory([{ role: 'model', text: fallbackGreeting }]);
+              speakText(fallbackGreeting, speechLangId, false, user.preferredVoice, user.voiceProvider);
           }
-          setToast(
-              isOfflineErr
-                  ? `📡 ${OFFLINE_INTERNET_REQUIRED_MESSAGE}`
-                  : (e?.message || (user.language === 'ru' ? '⚠️ Ошибка подключения к AI видеозвонку' : '⚠️ AI Video Call connection error'))
-          );
       } finally {
           setLoading(false);
       }
@@ -7990,9 +8008,9 @@ const getTodayChallenge = () => {
         const courseSubjectName = user.language === 'ru' ? currentCourse.localName : (getLocalizedCourseName(currentCourse) || currentCourse.name);
 
         setRoleplayInput("");
-        const ex = await withFastFallbackTimeout(startRoleplay(courseSubjectName, currentCourse.id, user.language, activeDifficulty), 18000);
-        const updatedQueue = [ex, ...initialQueue.slice(1)];
-        setLessonSessionQueue(updatedQueue);
+        const ex = await withFastFallbackTimeout(startRoleplay(courseSubjectName, currentCourse.id, user.language, activeDifficulty), 26000);
+        setLessonSessionQueue([ex]);
+        setLessonSessionIndex(0);
         setCurrentExercise(ex);
         setRoleplayTypingNonce(n => n + 1);
         if (ex.roleplayData?.messages[0]) speakText(ex.roleplayData.messages[0].text, speechLangId, false, user.preferredVoice, user.voiceProvider);
@@ -8045,22 +8063,35 @@ const getTodayChallenge = () => {
       }
     } catch (e: any) {
       console.warn("API exercise generation failed or timed out, seamlessly falling back to curated curriculum:", e);
-      // Seamlessly fall back to pre-built 5-step queue instead of aborting back to PATH or finishing in 1 second
+      // Seamlessly fall back to pre-built queue matching the requested exercise type (never substituting roleplay with a regular translation lesson)
       const fallbackEx = initialQueue[0];
       setLessonSessionQueue(initialQueue);
       setLessonSessionIndex(0);
       setLessonSessionFinished(false);
       setCurrentExercise(fallbackEx);
       setAvailableTokens(toWordTokens(fallbackEx.wordBank));
-      if (fallbackEx.type === 'drawing') setShowTrace(true);
-      if (fallbackEx.type === 'listening' && fallbackEx.originalSentence) {
-        speakText(fallbackEx.originalSentence, speechLangId, false, user.preferredVoice, user.voiceProvider);
+      if (fallbackEx.type === 'roleplay') {
+        setRoleplayInput("");
+        setRoleplayTypingNonce(n => n + 1);
+        if (fallbackEx.roleplayData?.messages[0]) {
+          speakText(fallbackEx.roleplayData.messages[0].text, speechLangId, false, user.preferredVoice, user.voiceProvider);
+        }
+        setToast(
+          user.language === 'ru'
+            ? '💬 Roleplays Max готов! Напишите ответ в диалоге.'
+            : '💬 Roleplays Max ready! Send your reply.'
+        );
+      } else {
+        if (fallbackEx.type === 'drawing') setShowTrace(true);
+        if (fallbackEx.type === 'listening' && fallbackEx.originalSentence) {
+          speakText(fallbackEx.originalSentence, speechLangId, false, user.preferredVoice, user.voiceProvider);
+        }
+        setToast(
+          user.language === 'ru'
+            ? `⚡ Урок готов (${activeDifficulty === 'hard' ? 'Сложный • +35 XP' : activeDifficulty === 'medium' ? 'Средний • +28 XP' : 'Лёгкий • +20 XP'})`
+            : `⚡ Lesson ready (${activeDifficulty === 'hard' ? 'Hard' : activeDifficulty === 'medium' ? 'Medium' : 'Easy'})`
+        );
       }
-      setToast(
-        user.language === 'ru'
-          ? `⚡ Урок готов (${activeDifficulty === 'hard' ? 'Сложный • +35 XP' : activeDifficulty === 'medium' ? 'Средний • +28 XP' : 'Лёгкий • +20 XP'})`
-          : `⚡ Lesson ready (${activeDifficulty === 'hard' ? 'Hard' : activeDifficulty === 'medium' ? 'Medium' : 'Easy'})`
-      );
     } finally {
       setLessonLoading(false);
       setLoading(false);
@@ -19286,27 +19317,49 @@ const getTodayChallenge = () => {
                       }
                       playSound('click');
                       setShowLessonAiPartnerModal(false);
-                      if (currentExercise) {
+                      if (currentExercise && currentExercise.type !== 'roleplay') {
                         setLessonBackupExercise(currentExercise);
                       }
+                      const speechLangId = (NON_LANGUAGE_IDS.includes(currentCourse.id) || isBetaNonLanguageCourse(currentCourse.id)) ? (user.language || 'ru') : currentCourse.id;
+                      const activeDifficulty: 'easy' | 'medium' | 'hard' = user.difficultyLevel === 'easy' ? 'easy' : user.difficultyLevel === 'medium' ? 'medium' : 'hard';
+                      const partnerCourseSubject = user.language === 'ru' ? currentCourse.localName : (getLocalizedCourseName(currentCourse) || currentCourse.name);
+                      setRoleplayInput("");
+                      setFeedback({ status: 'idle', message: '' });
                       try {
                         setLessonLoading(true);
-                        const speechLangId = (NON_LANGUAGE_IDS.includes(currentCourse.id) || isBetaNonLanguageCourse(currentCourse.id)) ? (user.language || 'ru') : currentCourse.id;
-                        const activeDifficulty: 'easy' | 'medium' | 'hard' = user.difficultyLevel === 'easy' ? 'easy' : user.difficultyLevel === 'medium' ? 'medium' : 'hard';
-                        const ex = await startRoleplay(currentCourse.localName, currentCourse.id, user.language, activeDifficulty);
+                        const ex = await startRoleplay(partnerCourseSubject, currentCourse.id, user.language, activeDifficulty);
+                        setLessonSessionQueue([ex]);
+                        setLessonSessionIndex(0);
+                        setLessonSessionFinished(false);
                         setCurrentExercise(ex);
+                        setRoleplayTypingNonce(n => n + 1);
                         if (ex.roleplayData?.messages[0]) {
                           speakText(ex.roleplayData.messages[0].text, speechLangId, false, user.preferredVoice, user.voiceProvider);
                         }
                       } catch (e: any) {
                         console.error("Roleplay start error:", e);
                         const isOfflineErr = !isAppOnlineNow() || isNetworkDisconnectError(e) || String(e?.message || '').includes('Нет подключения к интернету');
-                        if (isOfflineErr) notifyNetworkOffline();
-                        setToast(
-                          isOfflineErr
-                            ? `📡 ${OFFLINE_INTERNET_REQUIRED_MESSAGE}`
-                            : (e?.message || (user.language === 'ru' ? '⚠️ Ошибка запуска Roleplay' : '⚠️ Roleplay start error'))
-                        );
+                        if (isOfflineErr) {
+                          notifyNetworkOffline();
+                          setToast(`📡 ${OFFLINE_INTERNET_REQUIRED_MESSAGE}`);
+                        } else {
+                          const fallbackQueue = buildCourseLessonQueue({
+                            course: currentCourse,
+                            exerciseType: 'roleplay',
+                            difficulty: activeDifficulty,
+                            userLanguage: user.language,
+                          });
+                          const fallbackEx = fallbackQueue[0];
+                          setLessonSessionQueue([fallbackEx]);
+                          setLessonSessionIndex(0);
+                          setLessonSessionFinished(false);
+                          setCurrentExercise(fallbackEx);
+                          setRoleplayTypingNonce(n => n + 1);
+                          if (fallbackEx?.roleplayData?.messages[0]) {
+                            speakText(fallbackEx.roleplayData.messages[0].text, speechLangId, false, user.preferredVoice, user.voiceProvider);
+                          }
+                          setToast(user.language === 'ru' ? '💬 Roleplays Max готов!' : '💬 Roleplays Max ready!');
+                        }
                       } finally {
                         setLessonLoading(false);
                       }
